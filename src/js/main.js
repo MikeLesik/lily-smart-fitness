@@ -222,8 +222,51 @@
     updatePeek();
   });
 
+  /* -----------------------------------------
+     8a. Длинный текст (отзывы, история в «Обо мне»): свёрнут, кнопка раскрывает целиком
+     -----------------------------------------
+     Кнопка [data-more] управляет текстом из aria-controls. Число строк задаёт CSS
+     (--clamp-lines). Текст, который длиннее всего на одну строку, виден полностью.
+     Без JS кнопка скрыта, а текст виден целиком.
+  */
+  var clampFitters = [];
+
+  document.querySelectorAll('button[data-more][aria-controls]').forEach(function (more) {
+    var text = document.getElementById(more.getAttribute('aria-controls'));
+    if (!text) return;
+
+    function fitText() {
+      if (more.getAttribute('aria-expanded') === 'true') return;
+      text.classList.remove('is-clamped');
+      var style = getComputedStyle(text);
+      var lineHeight = parseFloat(style.lineHeight);
+      var maxLines = (parseInt(style.getPropertyValue('--clamp-lines'), 10) || 6) + 1;
+      var isLong = lineHeight > 0 && Math.round(text.scrollHeight / lineHeight) > maxLines;
+      text.classList.toggle('is-clamped', isLong);
+      more.hidden = !isLong;
+    }
+
+    more.addEventListener('click', function () {
+      var open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      text.classList.toggle('is-clamped', !open);
+      more.textContent = open ? more.getAttribute('data-less') : more.getAttribute('data-more');
+    });
+
+    clampFitters.push(fitText);
+    fitText();
+  });
+
+  // Высота строк меняется, когда догружается шрифт
+  if (clampFitters.length && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      clampFitters.forEach(function (fn) { fn(); });
+    });
+  }
+
   window.addEventListener('resize', function () {
     peekUpdaters.forEach(function (fn) { fn(); });
+    clampFitters.forEach(function (fn) { fn(); });
   }, { passive: true });
 
   /* -----------------------------------------

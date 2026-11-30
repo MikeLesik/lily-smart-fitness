@@ -54,7 +54,9 @@
     font-size: var(--text-3xl);
   }
 
+  /* с планшета история видна целиком */
   .about-text {
+    --clamp-lines: 99;
     font-size: var(--text-base);
   }
 
@@ -176,11 +178,12 @@
     font-size: var(--text-sm);
   }
 
-  /* Отзывы: три колонки без ленты */
+  /* Отзывы: четыре колонки без ленты */
   .testimonials-scroll {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-md);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-lg) var(--space-md);
     overflow: visible;
   }
 
@@ -188,8 +191,9 @@
     display: none;
   }
 
-  .testimonial-card {
-    padding: var(--space-md);
+  /* в сетке высота не ограничена одним экраном: сворачиваем только очень длинный отзыв */
+  .testimonial-text {
+    --clamp-lines: 10;
   }
 }
 

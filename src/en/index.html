@@ -41,9 +41,9 @@
   <link rel="stylesheet" href="../css/reset.css?v=3">
   <link rel="stylesheet" href="../css/layout.css?v=6">
   <link rel="stylesheet" href="../css/hero.css?v=5">
-  <link rel="stylesheet" href="../css/components.css?v=10">
+  <link rel="stylesheet" href="../css/components.css?v=11">
   <link rel="stylesheet" href="../css/animations.css?v=3">
-  <link rel="stylesheet" href="../css/responsive.css?v=8">
+  <link rel="stylesheet" href="../css/responsive.css?v=9">
   <link rel="stylesheet" href="../css/workouts.css?v=10">
   <link rel="stylesheet" href="../css/buy.css?v=3">
   <script src="/js/analytics.js?v=1" defer></script>
@@ -177,8 +177,11 @@
     <div class="container">
       <div class="about-grid">
         <picture class="about-photo reveal">
-          <source type="image/webp" srcset="../assets/images/lily-about-480.webp?v=2 480w, ../assets/images/lily-about.webp?v=2 720w" sizes="(min-width: 768px) 22rem, 7.5rem">
-          <img src="../assets/images/lily-about-480.jpg?v=2" srcset="../assets/images/lily-about-480.jpg?v=2 480w, ../assets/images/lily-about.jpg?v=2 720w" sizes="(min-width: 768px) 22rem, 7.5rem" alt="Lily, nutritionist and personal trainer" width="480" height="600" loading="lazy" decoding="async">
+          <!-- телефон: крупный план; с 768 px кадр шире, с мячом -->
+          <source media="(min-width: 768px)" type="image/webp" srcset="../assets/images/lily-about.webp?v=3">
+          <source media="(min-width: 768px)" srcset="../assets/images/lily-about.jpg?v=3">
+          <source type="image/webp" srcset="../assets/images/lily-about-480.webp?v=3">
+          <img src="../assets/images/lily-about-480.jpg?v=3" alt="Lily Lesik on a padel court" width="480" height="600" loading="lazy" decoding="async">
         </picture>
 
         <div class="about-head reveal">
@@ -191,7 +194,8 @@
         </div>
 
         <div class="about-body reveal reveal-delay-1">
-          <p class="about-text">I&nbsp;work on&nbsp;nutrition and training together. In&nbsp;food the focus is on&nbsp;nutrient-dense meals, in&nbsp;workouts on&nbsp;technique and weak spots. No&nbsp;strict diets.</p>
+          <p class="about-text" id="about-story"><span>My&nbsp;body has been through every stage of&nbsp;change: severe anorexia at&nbsp;13, rapid weight gain at&nbsp;university, a&nbsp;toned shape that came with back pain and disc protrusions after a&nbsp;trainer at&nbsp;an&nbsp;elite Moscow club. Then pregnancy, back pain again after birth and two surgeries in&nbsp;a&nbsp;row.</span> <span>What brought full recovery and a&nbsp;life without pain was long study with the world’s leaders in&nbsp;movement. I&nbsp;see the body as&nbsp;one system, from the feet to&nbsp;the ribcage, and I&nbsp;start with the weak spots: that is&nbsp;the fastest way to&nbsp;build a&nbsp;strong body.</span></p>
+          <button type="button" class="about-more" aria-controls="about-story" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
 
           <ul class="about-stats">
             <li><span class="about-stat-num"><span class="count-up" data-target="5">5</span>+</span><span class="about-stat-label">years of practice</span></li>
@@ -207,8 +211,8 @@
   <!-- ========================================
        6. RESULTS
        ======================================== -->
-  <!-- hidden until real testimonials arrive, see docs/PLAN-MARKETING.md, section 4 -->
-  <section id="results" hidden class="section results" aria-labelledby="results-title">
+  <!-- real client reviews and photos, received 30.11.2026; a new review = one more card -->
+  <section id="results" class="section results" aria-labelledby="results-title">
     <div class="container">
       <div class="section-header reveal">
         <p class="section-eyebrow">Results</p>
@@ -218,41 +222,84 @@
       <div class="scroll-peek reveal">
         <div class="testimonials-scroll horizontal-scroll">
 
-          <!-- Testimonial 1 -->
-          <div class="testimonial-card">
-            <span class="testimonial-quote-mark" aria-hidden="true">&laquo;</span>
-            <p class="testimonial-text">In 3 months working with Lily, I didn't just lose 9 kg, I finally stopped thinking of food as the enemy.</p>
-            <p class="testimonial-author">Anna K.</p>
-            <p class="testimonial-meta">34 years old, Moscow</p>
-            <div class="testimonial-details">
-              Started with: chronic fatigue and yo-yo dieting<br>
-              Result: −9 kg, normalized sleep, no restrictive diets
-            </div>
-          </div>
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/01.webp?v=1">
+              <img src="../assets/images/reviews/01.jpg?v=1" alt="Karina: before and after home workouts" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-1">I gave birth just 6 months ago. I still don’t get proper sleep, my plate is often chaos and there is no time for the gym, so I trusted Lily and her home workouts. I’m not in my best shape yet, but I really like the result so far and it keeps me going: I can already wear my old jeans and feel confident. I’m glad I went for these workouts, just 20 minutes each.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-1" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Karina, Krasnodar</p>
+          </article>
 
-          <!-- Testimonial 2 -->
-          <div class="testimonial-card">
-            <span class="testimonial-quote-mark" aria-hidden="true">&laquo;</span>
-            <p class="testimonial-text">For the first time in my life, I actually enjoy working out. Lily explained what my body needed, and everything fell into place.</p>
-            <p class="testimonial-author">Maria L.</p>
-            <p class="testimonial-meta">29 years old, Berlin</p>
-            <div class="testimonial-details">
-              Started with: no exercise habit<br>
-              Result: consistent workouts 4 times a week for 6 months
-            </div>
-          </div>
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/02.webp?v=1">
+              <img src="../assets/images/reviews/02.jpg?v=1" alt="Inna: before and after, 5 weeks of training" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-2">My period pain is gone. I used to spend the first 2–3 days on painkillers, unable to move, and this time I didn’t even notice those days. I’m sure it happened thanks to our workouts.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-2" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Inna, Moscow</p>
+          </article>
 
-          <!-- Testimonial 3 -->
-          <div class="testimonial-card">
-            <span class="testimonial-quote-mark" aria-hidden="true">&laquo;</span>
-            <p class="testimonial-text">I stopped being afraid of carbs. I learned to listen to my body. Losing 6 kg was a nice bonus.</p>
-            <p class="testimonial-author">Elena R.</p>
-            <p class="testimonial-meta">41 years old, Tel Aviv</p>
-            <div class="testimonial-details">
-              Started with: strict restrictions and fear of food<br>
-              Result: −6 kg, healthy relationship with food, stable energy
-            </div>
-          </div>
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/03.webp?v=1">
+              <img src="../assets/images/reviews/03.jpg?v=1" alt="Maria: before and after training with Lily" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-3">I had a hybrid: home workouts plus the gym, and I’m keeping both up. Training with Lily showed me that my body can finally be different: more toned, more even and stronger. And I’m so happy about it!</p>
+            <button type="button" class="testimonial-more" aria-controls="review-3" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Maria, the Netherlands</p>
+          </article>
+
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/04.webp?v=1">
+              <img src="../assets/images/reviews/04.jpg?v=1" alt="Daria: posture before and after training with Lily" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-4">With Lily we worked on posture, a bit of definition and strength, and we nailed it 100%!</p>
+            <button type="button" class="testimonial-more" aria-controls="review-4" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Daria, the Netherlands</p>
+          </article>
+
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/07.webp?v=1">
+              <img src="../assets/images/reviews/07.jpg?v=1" alt="Lily’s client: before and after home workouts" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-5">I needed home workouts with a knowledgeable trainer: there is no time for the gym, but I do want a beautiful body. I didn’t expect home workouts could change my body this much, give me energy and take the load of a desk job off it.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-5" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+          </article>
+
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/08.webp?v=1">
+              <img src="../assets/images/reviews/08.jpg?v=1" alt="Maria: her clothes are now too big, next to her plates of food" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-6">Look how much we’ve shrunk. They used to be skin-tight.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-6" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Maria</p>
+            <p class="testimonial-meta">Her plates: fish, meat, pasta and even a burger. Clothes that used to be skin-tight are now too big.</p>
+          </article>
+
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/05.webp?v=1">
+              <img src="../assets/images/reviews/05.jpg?v=1" alt="Neck and shoulders before and after neck hump work" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-7">Neck hump work: 50 minutes.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-7" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+          </article>
+
+          <article class="testimonial-card">
+            <picture class="testimonial-photo">
+              <source type="image/webp" srcset="../assets/images/reviews/06.webp?v=1">
+              <img src="../assets/images/reviews/06.jpg?v=1" alt="Lily Lesik: during pregnancy and after recovery" width="720" height="576" loading="lazy" decoding="async">
+            </picture>
+            <p class="testimonial-text" id="review-8">Postpartum recovery with home workouts, by my own method.</p>
+            <button type="button" class="testimonial-more" aria-controls="review-8" aria-expanded="false" data-more="Read more" data-less="Show less" hidden>Read more</button>
+            <p class="testimonial-author">Lily Lesik, creator of the project</p>
+          </article>
 
         </div>
       </div>
@@ -522,7 +569,7 @@
 
 
   <!-- Scripts -->
-  <script src="../js/main.js?v=9"></script>
+  <script src="../js/main.js?v=10"></script>
   <script src="../js/buy.js?v=5"></script>
 
 </body>
