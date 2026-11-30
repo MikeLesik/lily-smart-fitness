@@ -467,11 +467,12 @@
     return mains.find(function (v) { return !isDone(v); }) || mains[0] || null;
   }
 
-  /** «1 тренировка · 22 мин» (только основные видео). Видео нет: «Скоро». */
+  /** «7 тренировок · 137 мин» (только основные видео). Бесплатный урок: только время, без счёта. Видео нет: «Скоро». */
   function countMeta(cat) {
     if (isSoon(cat)) return t.soon;
     var mains = mainVideos(cat);
     var n = mains.length;
+    if (cat.free) return duration(totalSec(mains));
     return n + '\u00a0' + plural(n, t.workoutForms) + SEP + duration(totalSec(mains));
   }
 
