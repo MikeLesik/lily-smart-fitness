@@ -103,7 +103,7 @@
   }
 
   .line-list li {
-    padding: var(--space-md) 0;
+    padding: var(--space-sm) 0;
   }
 
   .services-intro {

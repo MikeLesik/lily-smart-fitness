@@ -559,21 +559,20 @@
    =========================================== */
 
 .line-list li {
-  padding: 1rem 0;
+  padding: 0.625rem 0;
   border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.3;
 }
 
 .line-list li:last-child {
   border-bottom: 1px solid var(--border);
 }
 
-.line-list li {
-  font-size: var(--text-base);
-  line-height: 1.4;
-}
-
+/* ссылка под списком крупнее строк: это главное действие блока */
 .line-list-link {
   margin-top: 0.75rem;
+  font-size: 1.5rem;
 }
 
 /* ===========================================
