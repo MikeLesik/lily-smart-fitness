@@ -238,7 +238,6 @@ describe('неготовые видео (без providerVideoId)', () => {
   it('настоящий каталог: postpartum из 7 тренировок с «что понадобится», превью ссылаются на свои тренировки', async () => {
     setCatalogForTests(real);
     const c = catalog.categories.find((x) => x.slug === 'postpartum')!;
-    expect(catalog.categories[0].slug).toBe('postpartum');
     expect(c).toMatchObject({ published: true, free: false, price: { amount: 6900, currency: 'eur' }, accessDays: 30 });
     const mains = c.videos.filter((v) => !v.preview);
     expect(mains.map((v) => v.id)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `postpartum-0${n}`));
@@ -254,7 +253,8 @@ describe('неготовые видео (без providerVideoId)', () => {
     for (const slug of ['yagodicy', 'zaryadka']) expect(catalog.categories.find((x) => x.slug === slug)!.published).toBe(false);
     expect(catalog.bundles.find((b) => b.slug === 'all')!.published).toBe(false);
     const body = await (await call(getCatalog)).json<{ categories: Array<{ slug: string }>; bundles: unknown[] }>();
-    expect(body.categories.map((x) => x.slug)).toEqual(['postpartum', 'glutes', 'free']);
+    // Порядок на сайте = порядок в каталоге: «Круглые ягодицы» первые (решение Михаила 01.12.2026, они продаются)
+    expect(body.categories.map((x) => x.slug)).toEqual(['glutes', 'postpartum', 'free']);
     expect(body.bundles).toEqual([]);
   });
 });

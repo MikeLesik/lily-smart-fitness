@@ -2,6 +2,199 @@
   "_note": "Каталог: категории, тексты и цены. Видео без providerVideoId (UID в Cloudflare Stream) или без durationSec не готово: проиграть нельзя, а программа с неготовым видео показывается как «Скоро» и не продаётся. Когда все основные видео готовы, продажа открывается сама. accessDays: срок доступа после покупки в днях (нет поля = бессрочно). Набор продаётся, только если опубликовано минимум две платные программы. providerVideoId никогда не отдаётся в браузер.",
   "categories": [
     {
+      "slug": "glutes",
+      "title": {
+        "ru": "Круглые ягодицы",
+        "en": "Round glutes"
+      },
+      "subtitle": {
+        "ru": "Челлендж с резинкой и гантелью",
+        "en": "A challenge with a band and a dumbbell"
+      },
+      "cover": "/assets/images/programs/glutes.jpg",
+      "free": false,
+      "published": true,
+      "price": {
+        "amount": 6900,
+        "currency": "eur"
+      },
+      "accessUntil": "2027-01-31",
+      "landscape": true,
+      "rolling": true,
+      "description": {
+        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Тренировки выходят по мере готовности, доступ до 31 января.",
+        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. Workouts come out as they are ready, with access until 31 January."
+      },
+      "equipment": {
+        "ru": "резинка и гантель (вместо гантели подойдёт бутылка воды)",
+        "en": "a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
+      },
+      "forWhom": {
+        "ru": [
+          "Хочешь округлить и подтянуть ягодицы дома, без зала",
+          "Есть резинка и гантель или бутылка воды вместо неё",
+          "Готова заниматься около 25 минут и делать каждое движение технично",
+          "Хочешь понимать, что делаешь: Лиля объясняет стопу, дыхание и технику"
+        ],
+        "en": [
+          "You want rounder, firmer glutes at home, without a gym",
+          "You have a resistance band and a dumbbell, or a water bottle instead",
+          "You are ready to train for about 25 minutes and do every movement with good form",
+          "You want to know what you are doing: Lily explains the foot, breathing and technique"
+        ]
+      },
+      "videos": [
+        {
+          "id": "glutes-breathing",
+          "title": {
+            "ru": "Как дышать",
+            "en": "How to breathe"
+          },
+          "description": {
+            "ru": "Что значит «дышим диафрагмой» и «раскрываем рёбра»: вдох в рёбра на движении вниз, выдох снизу живота. Посмотри перед первой тренировкой.",
+            "en": "What “breathe with the diaphragm” and “open the ribs” mean: breathe into the ribs on the way down and exhale from the lower belly. Watch it before your first workout."
+          },
+          "durationSec": 51,
+          "preview": false,
+          "intro": true,
+          "cover": "/assets/images/programs/glutes/breathing.jpg",
+          "provider": "stream",
+          "providerVideoId": "270fffb6326d6e2b47d6d43d1c463dc4"
+        },
+        {
+          "id": "glutes-warmup",
+          "title": {
+            "ru": "Разминка",
+            "en": "Warm-up"
+          },
+          "description": {
+            "ru": "Разогрей суставы перед каждой тренировкой: раскрытие таза на четвереньках, полукруги ногой, развороты бедра и складки бёдер сидя.",
+            "en": "Warm up your joints before every workout: hip openers on all fours, leg half-circles, hip rotations and seated hip folds."
+          },
+          "equipment": {
+            "ru": "коврик",
+            "en": "a mat"
+          },
+          "durationSec": 336,
+          "preview": false,
+          "warmup": true,
+          "cover": "/assets/images/programs/glutes/warmup.jpg",
+          "provider": "stream",
+          "providerVideoId": "ae8d21310680c7a089435c5263392c61"
+        },
+        {
+          "id": "glutes-01-preview",
+          "title": {
+            "ru": "Тренировка 1: превью",
+            "en": "Workout 1: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-01",
+          "cover": "/assets/images/programs/glutes/01.jpg",
+          "provider": "stream",
+          "providerVideoId": "4a452367588a8358eca5bbcb47438a55"
+        },
+        {
+          "id": "glutes-01",
+          "title": {
+            "ru": "Тренировка 1",
+            "en": "Workout 1"
+          },
+          "description": {
+            "ru": "Разогрев с резинкой и три упражнения в два круга: наклон на одной ноге, присед на одной ноге и раскрытие таза у стены. В начале Лиля объясняет четыре точки опоры стопы.",
+            "en": "A band warm-up and three exercises in two rounds: a single-leg hinge, a single-leg squat and a hip opener at the wall. Lily starts with the four support points of the foot."
+          },
+          "equipment": {
+            "ru": "резинка и гантель",
+            "en": "a resistance band and a dumbbell"
+          },
+          "durationSec": 1570,
+          "preview": false,
+          "cover": "/assets/images/programs/glutes/01.jpg",
+          "provider": "stream",
+          "providerVideoId": "b47de753bad6d81acb33b50632611b10"
+        },
+        {
+          "id": "glutes-02",
+          "title": {
+            "ru": "Тренировка 2",
+            "en": "Workout 2"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-03",
+          "title": {
+            "ru": "Тренировка 3",
+            "en": "Workout 3"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-04",
+          "title": {
+            "ru": "Тренировка 4",
+            "en": "Workout 4"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-05",
+          "title": {
+            "ru": "Тренировка 5",
+            "en": "Workout 5"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-06",
+          "title": {
+            "ru": "Тренировка 6",
+            "en": "Workout 6"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-07",
+          "title": {
+            "ru": "Тренировка 7",
+            "en": "Workout 7"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-08",
+          "title": {
+            "ru": "Тренировка 8",
+            "en": "Workout 8"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        }
+      ]
+    },
+    {
       "slug": "postpartum",
       "title": {
         "ru": "Послеродовое восстановление",
@@ -291,199 +484,6 @@
           "cover": "/assets/images/programs/postpartum/07.jpg",
           "provider": "stream",
           "providerVideoId": "6f87ecb33b927c3dab0f2d6372b40794"
-        }
-      ]
-    },
-    {
-      "slug": "glutes",
-      "title": {
-        "ru": "Круглые ягодицы",
-        "en": "Round glutes"
-      },
-      "subtitle": {
-        "ru": "Челлендж с резинкой и гантелью",
-        "en": "A challenge with a band and a dumbbell"
-      },
-      "cover": "/assets/images/programs/glutes.jpg",
-      "free": false,
-      "published": true,
-      "price": {
-        "amount": 6900,
-        "currency": "eur"
-      },
-      "accessUntil": "2027-01-31",
-      "landscape": true,
-      "rolling": true,
-      "description": {
-        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Тренировки выходят по мере готовности, доступ до 31 января.",
-        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. Workouts come out as they are ready, with access until 31 January."
-      },
-      "equipment": {
-        "ru": "резинка и гантель (вместо гантели подойдёт бутылка воды)",
-        "en": "a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
-      },
-      "forWhom": {
-        "ru": [
-          "Хочешь округлить и подтянуть ягодицы дома, без зала",
-          "Есть резинка и гантель или бутылка воды вместо неё",
-          "Готова заниматься около 25 минут и делать каждое движение технично",
-          "Хочешь понимать, что делаешь: Лиля объясняет стопу, дыхание и технику"
-        ],
-        "en": [
-          "You want rounder, firmer glutes at home, without a gym",
-          "You have a resistance band and a dumbbell, or a water bottle instead",
-          "You are ready to train for about 25 minutes and do every movement with good form",
-          "You want to know what you are doing: Lily explains the foot, breathing and technique"
-        ]
-      },
-      "videos": [
-        {
-          "id": "glutes-breathing",
-          "title": {
-            "ru": "Как дышать",
-            "en": "How to breathe"
-          },
-          "description": {
-            "ru": "Что значит «дышим диафрагмой» и «раскрываем рёбра»: вдох в рёбра на движении вниз, выдох снизу живота. Посмотри перед первой тренировкой.",
-            "en": "What “breathe with the diaphragm” and “open the ribs” mean: breathe into the ribs on the way down and exhale from the lower belly. Watch it before your first workout."
-          },
-          "durationSec": 51,
-          "preview": false,
-          "intro": true,
-          "cover": "/assets/images/programs/glutes/breathing.jpg",
-          "provider": "stream",
-          "providerVideoId": "270fffb6326d6e2b47d6d43d1c463dc4"
-        },
-        {
-          "id": "glutes-warmup",
-          "title": {
-            "ru": "Разминка",
-            "en": "Warm-up"
-          },
-          "description": {
-            "ru": "Разогрей суставы перед каждой тренировкой: раскрытие таза на четвереньках, полукруги ногой, развороты бедра и складки бёдер сидя.",
-            "en": "Warm up your joints before every workout: hip openers on all fours, leg half-circles, hip rotations and seated hip folds."
-          },
-          "equipment": {
-            "ru": "коврик",
-            "en": "a mat"
-          },
-          "durationSec": 336,
-          "preview": false,
-          "warmup": true,
-          "cover": "/assets/images/programs/glutes/warmup.jpg",
-          "provider": "stream",
-          "providerVideoId": "ae8d21310680c7a089435c5263392c61"
-        },
-        {
-          "id": "glutes-01-preview",
-          "title": {
-            "ru": "Тренировка 1: превью",
-            "en": "Workout 1: preview"
-          },
-          "durationSec": 31,
-          "preview": true,
-          "previewOf": "glutes-01",
-          "cover": "/assets/images/programs/glutes/01.jpg",
-          "provider": "stream",
-          "providerVideoId": "4a452367588a8358eca5bbcb47438a55"
-        },
-        {
-          "id": "glutes-01",
-          "title": {
-            "ru": "Тренировка 1",
-            "en": "Workout 1"
-          },
-          "description": {
-            "ru": "Разогрев с резинкой и три упражнения в два круга: наклон на одной ноге, присед на одной ноге и раскрытие таза у стены. В начале Лиля объясняет четыре точки опоры стопы.",
-            "en": "A band warm-up and three exercises in two rounds: a single-leg hinge, a single-leg squat and a hip opener at the wall. Lily starts with the four support points of the foot."
-          },
-          "equipment": {
-            "ru": "резинка и гантель",
-            "en": "a resistance band and a dumbbell"
-          },
-          "durationSec": 1570,
-          "preview": false,
-          "cover": "/assets/images/programs/glutes/01.jpg",
-          "provider": "stream",
-          "providerVideoId": "b47de753bad6d81acb33b50632611b10"
-        },
-        {
-          "id": "glutes-02",
-          "title": {
-            "ru": "Тренировка 2",
-            "en": "Workout 2"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-03",
-          "title": {
-            "ru": "Тренировка 3",
-            "en": "Workout 3"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-04",
-          "title": {
-            "ru": "Тренировка 4",
-            "en": "Workout 4"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-05",
-          "title": {
-            "ru": "Тренировка 5",
-            "en": "Workout 5"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-06",
-          "title": {
-            "ru": "Тренировка 6",
-            "en": "Workout 6"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-07",
-          "title": {
-            "ru": "Тренировка 7",
-            "en": "Workout 7"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
-        },
-        {
-          "id": "glutes-08",
-          "title": {
-            "ru": "Тренировка 8",
-            "en": "Workout 8"
-          },
-          "durationSec": null,
-          "preview": false,
-          "provider": "stream",
-          "providerVideoId": null
         }
       ]
     },
