@@ -28,4 +28,6 @@ export interface Env {
   POSTHOG_KEY?: string;
   /** https://eu.i.posthog.com */
   POSTHOG_HOST?: string;
+  /** Ключ бота Telegram для уведомлений о покупках и сбоях. Без него уведомления молча не уходят. Секрет. */
+  TELEGRAM_BOT_TOKEN?: string;
 }

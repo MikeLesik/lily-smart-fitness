@@ -19,10 +19,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png?v=2">
 
   <!-- Fonts do not block rendering: the page shows at once, the font swaps in when ready -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap"></noscript>
+  <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1">
 
   <link rel="preload" as="image" href="/assets/images/lily-links.webp" type="image/webp">
   <link rel="stylesheet" href="/css/variables.css?v=4">
@@ -61,26 +59,6 @@
     </div>
   </main>
 
-  <script>
-    /* UTM: first touch in localStorage.lily_utm (same format as buy.js)
-       and the same utm_* passed on to internal links (data-utm). */
-    (function () {
-      'use strict';
-      var q = new URLSearchParams(location.search);
-      var pass = [];
-      q.forEach(function (v, k) { if (/^utm_[a-z_]+$/.test(k) && v) pass.push([k, v.slice(0, 100)]); });
-      if (!pass.length) return;
-      var first = {};
-      ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (k) { if (q.get(k)) first[k] = q.get(k).slice(0, 100); });
-      try {
-        if (Object.keys(first).length && !localStorage.getItem('lily_utm')) localStorage.setItem('lily_utm', JSON.stringify(first));
-      } catch (e) { /* private mode */ }
-      document.querySelectorAll('a[data-utm]').forEach(function (a) {
-        var url = new URL(a.getAttribute('href'), location.href);
-        pass.forEach(function (p) { url.searchParams.set(p[0], p[1]); });
-        a.setAttribute('href', url.pathname + url.search + url.hash);
-      });
-    })();
-  </script>
+  <script src="/js/links.js?v=1"></script>
 </body>
 </html>

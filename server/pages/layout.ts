@@ -6,10 +6,11 @@ export const ASSET_VERSIONS = {
   variables: 4,
   reset: 3,
   components: 12,
-  cabinet: 14,
+  cabinet: 15,
+  fonts: 1,
   buyCss: 3,
   programsCss: 9,
-  buyJs: 5,
+  buyJs: 6,
   programJs: 4,
   analyticsJs: 1,
 };
@@ -106,9 +107,8 @@ ${o.head ?? ''}
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/images/favicon-16.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png?v=2">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+${o.lang === 'en' ? '' : '<link rel="preload" href="/assets/fonts/cormorant-garamond-normal-cyrillic.woff2" as="font" type="font/woff2" crossorigin>\n'}<link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/fonts.css?v=${v.fonts}">
 <link rel="stylesheet" href="/css/variables.css?v=${v.variables}">
 <link rel="stylesheet" href="/css/reset.css?v=${v.reset}">
 <link rel="stylesheet" href="/css/components.css?v=${v.components}">

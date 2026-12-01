@@ -116,3 +116,34 @@
     align-items: start;
   }
 }
+
+/* --- Уведомления в Telegram: строка чата с галочками и действиями --- */
+.adm-tg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  font-size: var(--text-sm);
+}
+
+.adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.adm-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--olive);
+}
+
+.adm-tg-sub {
+  margin-top: var(--space-md);
+}
+
+#tg .adm-links {
+  margin-top: var(--space-md);
+}

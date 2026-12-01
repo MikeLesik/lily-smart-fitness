@@ -1,6 +1,7 @@
 import type { Env } from './env';
 import type { Sellable } from './catalog';
 import { hmacHex, safeEqual } from './crypto';
+import { fetchT } from './http';
 
 /**
  * Stripe без SDK: fetch к REST API, тело application/x-www-form-urlencoded.
@@ -50,14 +51,20 @@ export async function stripeRequest<T = any>(
   if (!env.STRIPE_SECRET_KEY) throw new StripeError(0, 'not_configured', 'STRIPE_SECRET_KEY is not set');
   const form = encodeForm(params);
   const url = method === 'GET' && [...form].length ? `${API}${path}?${form}` : `${API}${path}`;
-  const res = await fetch(url, {
-    method,
-    headers: {
-      authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      ...(method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
-    },
-    body: method === 'POST' ? form.toString() : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetchT(url, {
+      method,
+      headers: {
+        authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        ...(method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
+      },
+      body: method === 'POST' ? form.toString() : undefined,
+    });
+  } catch (err) {
+    // Сеть или истёкшее время ожидания (10 с). status 0: Stripe не ответил, результат запроса неизвестен.
+    throw new StripeError(0, 'unreachable', `Stripe unreachable: ${String(err)}`);
+  }
   const data = (await res.json().catch(() => ({}))) as any;
   if (!res.ok) {
     throw new StripeError(res.status, data?.error?.code, data?.error?.message ?? `Stripe ${res.status}`);
@@ -155,6 +162,8 @@ export interface CheckoutInput {
   origin: string;
   locale: 'ru' | 'en';
   utm: Record<string, string>;
+  /** Секунды Unix: после этого момента страница оплаты перестаёт принимать платёж (у программы с доступом до даты). */
+  expiresAt?: number;
 }
 
 export async function createCheckoutSession(env: Env, input: CheckoutInput): Promise<CheckoutSession> {
@@ -171,7 +180,9 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
       metadata: { brand: BRAND, scope: input.item.scope },
       statement_descriptor_suffix: 'LILY COACH',
     },
-    allow_promotion_codes: true,
+    // Промокоды выключены: аккаунт общий с Restore Lab, его код без привязки к товарам сработал бы и здесь.
+    // Чтобы включить свои, заведи купон с привязкой к товарам lily_* и верни allow_promotion_codes: true.
+    expires_at: input.expiresAt,
     // Только евро: без пересчёта в валюту покупательницы. Перекрывает настройку Adaptive Pricing общего аккаунта.
     adaptive_pricing: { enabled: false },
     locale: input.locale,

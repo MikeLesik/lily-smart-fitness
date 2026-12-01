@@ -1,5 +1,5 @@
 import type { Env } from './env';
-import { accessExpiresAt, findSellable, scopeTitle } from './catalog';
+import { accessExpiresAt, scopeTitle } from './catalog';
 import { getOrCreateUser, nowSec, type User } from './db';
 import { BRAND, type CheckoutSession } from './stripe';
 
@@ -15,6 +15,8 @@ export interface Order {
   status: 'paid' | 'refunded';
   receipt_url: string | null;
   login_used_at: number | null;
+  /** Когда ушло письмо «Доступ открыт»; null = ещё не ушло. */
+  purchase_email_at: number | null;
   created_at: number;
 }
 
@@ -52,13 +54,15 @@ export function getOrderBySession(env: Env, sessionId: string): Promise<Order | 
  */
 export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Promise<FulfillResult> {
   if (s.metadata?.brand !== BRAND) return { result: 'skipped', reason: 'foreign' };
-  const scope = s.metadata?.scope ?? '';
-  if (!findSellable(scope)) return { result: 'skipped', reason: 'unknown_scope' };
   if (s.payment_status !== 'paid' && s.payment_status !== 'no_payment_required') return { result: 'unpaid' };
+  // Дальше платёж наш и оплачен: любой пропуск ниже это потерянный заказ, вызывающий обязан о нём оповестить.
+  const scope = s.metadata?.scope ?? '';
+  // Программу могли снять с продажи, пока у покупательницы была открыта страница оплаты: оплаченное всё равно засчитываем.
+  if (!scopeTitle(scope)) return { result: 'skipped', reason: 'unknown_scope' };
   const email = (s.customer_details?.email ?? s.customer_email ?? '').trim().toLowerCase();
   if (!email) return { result: 'skipped', reason: 'no_email' };
 
-  const user = await getOrCreateUser(env, email);
+  const user = await getOrCreateUser(env, email, s.metadata?.locale === 'en' ? 'en' : 'ru');
   // UTM первого касания у пользователя: из метаданных оплаты, если раньше не было.
   const meta = s.metadata ?? {};
   if (meta.utm_source || meta.utm_medium || meta.utm_campaign) {
@@ -114,15 +118,35 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
   return { result: inserted.meta.changes > 0 ? 'created' : 'exists', order, user, scope, expiresAt: ent?.expires_at ?? null };
 }
 
-/** Полный возврат: заказ refunded, его права revoked. Чужой платёж (нет заказа) игнорируется. */
-export async function revokeByPaymentIntent(env: Env, paymentIntent: string): Promise<boolean> {
-  const order = await env.DB.prepare('SELECT id FROM orders WHERE stripe_payment_intent = ?').bind(paymentIntent).first<{ id: string }>();
-  if (!order) return false;
+/**
+ * Полный возврат: заказ refunded, его права revoked. Чужой платёж (нет заказа) игнорируется: null.
+ * changed = false, если заказ уже был отменён раньше (повторное событие).
+ */
+export async function revokeByPaymentIntent(env: Env, paymentIntent: string): Promise<{ order: Order; changed: boolean } | null> {
+  const order = await env.DB.prepare('SELECT * FROM orders WHERE stripe_payment_intent = ?').bind(paymentIntent).first<Order>();
+  if (!order) return null;
   await env.DB.batch([
     env.DB.prepare("UPDATE orders SET status = 'refunded' WHERE id = ?").bind(order.id),
     env.DB.prepare("UPDATE entitlements SET status = 'revoked' WHERE order_id = ?").bind(order.id),
   ]);
-  return true;
+  return { order, changed: order.status !== 'refunded' };
+}
+
+/**
+ * Можно ли по ссылке возврата из оплаты войти без кода. Только в запись, где нет ничего, кроме этой покупки:
+ * почта ни разу не подтверждена кодом, других заказов и прав (в том числе выданных вручную) нет.
+ * Email при оплате вводит плательщик, и Stripe его не проверяет: в существующий кабинет так входить нельзя.
+ */
+export async function isUntouchedAccount(env: Env, order: Order): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT u.verified_at,
+       (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.id != ?2) AS other_orders,
+       (SELECT COUNT(*) FROM entitlements e WHERE e.user_id = u.id AND (e.order_id IS NULL OR e.order_id != ?2)) AS other_rights
+     FROM users u WHERE u.id = ?1`,
+  )
+    .bind(order.user_id, order.id)
+    .first<{ verified_at: number | null; other_orders: number; other_rights: number }>();
+  return Boolean(row) && row!.verified_at === null && row!.other_orders === 0 && row!.other_rights === 0;
 }
 
 /** Ставит отметку о входе по ссылке возврата. true, если это первый раз. */

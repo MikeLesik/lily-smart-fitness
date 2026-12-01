@@ -5,6 +5,7 @@ import { verifyTurnstile } from './turnstile';
 import { randomCode } from './crypto';
 import { saveLoginCode } from './auth';
 import { EmailError, sendLoginCode } from './email';
+import { alert } from './telegram';
 
 const HOUR = 60 * 60;
 const PER_EMAIL_PER_HOUR = 5;
@@ -39,13 +40,29 @@ export async function startLogin(
 
   if (beforeSend) await beforeSend(email);
 
+  if (!(await sendFreshCode(env, email, input.locale))) return json({ error: 'email_failed' }, 502);
+  return json({ ok: true });
+}
+
+/** Новый код на почту. false, если письмо не ушло (о сбое уходит оповещение). */
+async function sendFreshCode(env: Env, email: string, locale: Locale): Promise<boolean> {
   const code = randomCode();
   await saveLoginCode(env, email, code);
   try {
-    await sendLoginCode(env, email, code, input.locale);
+    await sendLoginCode(env, email, code, locale);
+    return true;
   } catch (err) {
-    if (err instanceof EmailError) return json({ error: 'email_failed' }, 502);
-    throw err;
+    if (!(err instanceof EmailError)) throw err;
+    await alert(env, 'login-email', `Не уходит письмо с кодом входа: ${err.message}`);
+    return false;
   }
-  return json({ ok: true });
+}
+
+/**
+ * Код без формы входа: после оплаты, когда у почты уже есть кабинет и войти можно только по коду.
+ * Лимит по почте тот же, что у формы. Возвращает, ушло ли письмо.
+ */
+export async function issueLoginCode(env: Env, email: string, locale: Locale): Promise<boolean> {
+  if (!(await hit(env, `code:email:${email}`, PER_EMAIL_PER_HOUR, HOUR))) return false;
+  return sendFreshCode(env, email, locale);
 }

@@ -26,6 +26,8 @@
       resendIn: 'Новый код через {s} с',
       resent: 'Новый код отправлен.',
       changeEmail: 'Другой email',
+      paidCode: 'Оплата прошла, программа уже в твоём кабинете. Осталось войти: код мы отправили на почту.',
+      paidEmail: 'Оплата прошла, программа уже в твоём кабинете. Войди по коду, чтобы её открыть.',
       errors: {
         invalid_email: 'Проверь email: кажется, в нём опечатка.',
         captcha_failed: 'Не получилось пройти проверку. Обнови страницу и попробуй ещё раз.',
@@ -57,6 +59,8 @@
       resendIn: 'New code in {s} s',
       resent: 'A new code is on its way.',
       changeEmail: 'Different email',
+      paidCode: 'Payment received, the programme is already in your account. One step left: we emailed you a sign-in code.',
+      paidEmail: 'Payment received, the programme is already in your account. Sign in with a code to open it.',
       errors: {
         invalid_email: 'Please check your email: it looks like there is a typo.',
         captcha_failed: 'The browser check did not pass. Reload the page and try again.',
@@ -92,6 +96,22 @@
 
   var state = { email: '', sentAt: 0 };
   var resendTimer = null;
+  // ?paid=1: пришла с оплаты, а у этой почты уже есть кабинет. Сервер сразу отправил код и оставил почту в cookie-подсказке.
+  var paid = new URLSearchParams(window.location.search).get('paid') === '1';
+  var paidNotes = document.querySelectorAll('[data-paid-note]');
+
+  /** Почта из подсказки сервера (cookie lily_login_hint, живёт 10 минут). Читается один раз. */
+  function takeLoginHint() {
+    var m = document.cookie.match(/(?:^|;\s*)lily_login_hint=([^;]+)/);
+    if (!m) return '';
+    document.cookie = 'lily_login_hint=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+    try {
+      var email = decodeURIComponent(m[1]);
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : '';
+    } catch (e) {
+      return '';
+    }
+  }
 
   /* ---------- helpers ---------- */
 
@@ -132,6 +152,12 @@
     Object.keys(steps).forEach(function (name) {
       steps[name].hidden = name !== step;
     });
+    if (paid) {
+      paidNotes.forEach(function (el) {
+        el.textContent = step === 'code' ? t.paidCode : t.paidEmail;
+        el.hidden = false;
+      });
+    }
     document.querySelectorAll('[data-email]').forEach(function (el) {
       el.textContent = state.email;
     });
@@ -380,9 +406,11 @@
       window.location.replace(nextUrl());
       return;
     }
-    var saved = restore();
+    var hint = paid ? takeLoginHint() : '';
+    var saved = hint ? { email: hint, sentAt: Date.now() } : restore();
     if (saved) {
       state = saved;
+      if (hint) save();
       show('code');
       startResendCountdown();
     } else {

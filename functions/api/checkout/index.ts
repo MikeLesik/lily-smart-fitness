@@ -1,7 +1,8 @@
 import type { Env } from '../../../server/env';
 import { clientIp, json, normalizeEmail, readJson } from '../../../server/http';
 import { findSellable } from '../../../server/catalog';
-import { getActiveEntitlements } from '../../../server/db';
+import { getActiveEntitlements, nowSec } from '../../../server/db';
+import { alert } from '../../../server/telegram';
 import { getSessionUser } from '../../../server/session';
 import { hit } from '../../../server/ratelimit';
 import { createCheckoutSession, StripeError } from '../../../server/stripe';
@@ -24,7 +25,7 @@ function cleanUtm(raw: unknown): Record<string, string> {
  * 400 invalid_scope | invalid_email, 409 coming_soon (видео ещё нет, в Stripe не идём) | already_owned,
  * 429, 502 stripe_error, 503 payments_unavailable.
  */
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   if (!(await hit(env, `checkout:ip:${clientIp(request)}`, 30, HOUR))) return json({ error: 'rate_limited' }, 429);
 
   const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string }>(request);
@@ -51,11 +52,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       origin: new URL(request.url).origin,
       locale: body.locale === 'en' ? 'en' : 'ru',
       utm: cleanUtm(body.utm),
+      // У программы с доступом до даты страница оплаты не живёт дольше самого доступа (обычный срок у Stripe 24 часа).
+      expiresAt: item.accessEndsAt ? Math.min(nowSec() + 23 * HOUR, item.accessEndsAt) : undefined,
     });
     if (!session.url) throw new StripeError(0, undefined, 'no session url');
     return json({ url: session.url });
   } catch (err) {
-    console.error('[checkout] stripe error', err instanceof StripeError ? `${err.status} ${err.code} ${err.message}` : String(err));
+    const detail = err instanceof StripeError ? `${err.status} ${err.code} ${err.message}` : String(err);
+    console.error('[checkout] stripe error', detail);
+    waitUntil(alert(env, 'checkout-stripe', `Не открывается оплата (${item.scope}): ${detail}`));
     return json({ error: 'stripe_error' }, 502);
   }
 };

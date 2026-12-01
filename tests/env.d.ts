@@ -19,3 +19,9 @@ declare namespace Cloudflare {
     TEST_MIGRATIONS: import('@cloudflare/vitest-plugin').D1Migration[];
   }
 }
+
+// Текстовый файл как строка (Vite): import text from './file?raw'
+declare module '*?raw' {
+  const text: string;
+  export default text;
+}

@@ -182,7 +182,7 @@ describe('POST /api/checkout', () => {
     return m;
   }
 
-  it('гость с email: сессия Stripe с brand=lily, промокодами и возвратом на complete', async () => {
+  it('гость с email: сессия Stripe с brand=lily, без промокодов и с возвратом на complete', async () => {
     const m = stripeWithPrice();
     const email = freshEmail('guest');
     const res = await call(checkout, {
@@ -204,7 +204,10 @@ describe('POST /api/checkout', () => {
     expect(s.get('metadata[utm_source]')).toBe('instagram');
     expect(s.get('payment_intent_data[metadata][brand]')).toBe('lily');
     expect(s.get('payment_intent_data[statement_descriptor_suffix]')).toBe('LILY COACH');
-    expect(s.get('allow_promotion_codes')).toBe('true');
+    // Промокоды выключены: аккаунт общий с Restore Lab, чужой код без привязки к товарам сработал бы и здесь.
+    expect(s.get('allow_promotion_codes')).toBeNull();
+    // У программы без даты конца доступа срок страницы оплаты обычный (его задаёт Stripe)
+    expect(s.get('expires_at')).toBeNull();
     // Только евро: без пересчёта в валюту покупательницы (Adaptive Pricing общего аккаунта).
     expect(s.get('adaptive_pricing[enabled]')).toBe('false');
     expect(s.get('success_url')).toBe('https://cabinet.lily-smart-fitness.pages.dev/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}');

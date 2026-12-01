@@ -1,9 +1,14 @@
 import type { Env } from './env';
 import { nowSec } from './db';
+import { hmacHex } from './crypto';
+
+/** Старше этого счётчики никому не нужны: самое длинное окно лимита один час. */
+const KEEP_SEC = 2 * 24 * 60 * 60;
 
 /**
  * Фиксированное окно в D1. Возвращает true, если запрос укладывается в лимит.
  * Счётчик растёт и у отклонённых запросов.
+ * Ключ хранится хешем: адреса и почты в таблице лимитов в открытом виде не лежат.
  */
 export async function hit(env: Env, key: string, limit: number, windowSec: number): Promise<boolean> {
   const now = nowSec();
@@ -15,7 +20,13 @@ export async function hit(env: Env, key: string, limit: number, windowSec: numbe
        window_start = ?2
      RETURNING count`,
   )
-    .bind(key, windowStart)
+    .bind(await hmacHex(env.AUTH_SECRET, `rl:${key}`), windowStart)
     .first<{ count: number }>();
+  // Примерно раз на сто запросов убираем старые счётчики, чтобы таблица не росла.
+  if (Math.random() < 0.01) await cleanRateLimits(env, now);
   return (row?.count ?? 1) <= limit;
+}
+
+export async function cleanRateLimits(env: Env, now = nowSec()): Promise<void> {
+  await env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - KEEP_SEC).run();
 }

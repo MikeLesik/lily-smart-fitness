@@ -1,4 +1,5 @@
 import type { Env } from '../env';
+import { PAGE_SECURITY_HEADERS } from '../security-headers';
 import { paidCategories, publishedCategories } from '../catalog';
 import { STRINGS, type Lang } from './i18n';
 import { renderProgramPage } from './program';
@@ -18,6 +19,7 @@ function htmlResponse(request: Request, html: string, lang: Lang, status = 200, 
       'content-type': 'text/html; charset=utf-8',
       'content-language': lang,
       'cache-control': cache,
+      ...PAGE_SECURITY_HEADERS,
     },
   });
 }

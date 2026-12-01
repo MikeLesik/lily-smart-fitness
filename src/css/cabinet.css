@@ -952,6 +952,7 @@ a.cab-video:hover .cab-video-title {
 /* Просмотр на десктопе: плеер слева, текст справа */
 @media (min-width: 1024px) {
   .cab-wide .cab-header,
+  .cab-wide .cab-update,
   .cab-wide .cab-page {
     max-width: calc(960px + 2 * var(--container-padding));
   }
@@ -1002,14 +1003,39 @@ a.cab-video:hover .cab-video-title {
   }
 }
 
-/* --- После оплаты: одна строка подтверждения (не плашка) --- */
-.cab-paid {
+/* --- Одна строка сообщения (не плашка): после оплаты (.cab-paid), «нет связи» под видео и «вышло обновление» (.cab-notice) --- */
+.cab-paid,
+.cab-notice {
   margin: 0 0 var(--space-md);
   padding-left: 0.75rem;
   border-left: 2px solid var(--gold);
   font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--warm-black);
+}
+
+/* --- Над содержимым, вне #app: вкладка открыта со старым скриптом (account.js, VERSION). Ширина как у .cab-page --- */
+.cab-update {
+  width: 100%;
+  max-width: calc(720px + 2 * var(--container-padding));
+  margin: 0 auto;
+  padding: 0.25rem var(--container-padding) 0;
+}
+
+.cab-update .cab-notice {
+  margin-bottom: 0.5rem;
+}
+
+/* --- Экран ошибки первой загрузки: строка про Telegram под кнопкой --- */
+.cab-load-help {
+  margin-top: var(--space-md);
+}
+
+/* --- Профиль: «Не получилось выйти» под кнопкой выхода --- */
+.cab-logout-error {
+  margin-top: var(--space-sm);
+  color: var(--warm-black);
+  text-align: center;
 }
 
 .cab-inline-link {
@@ -1019,8 +1045,11 @@ a.cab-video:hover .cab-video-title {
   text-underline-offset: 3px;
 }
 
-/* «Чек» в строке покупки и ссылка в подписи: зона нажатия 44 px за счёт полей, высота строки не меняется */
+/* «Чек» в строке покупки, ссылка в подписи, «Обновить» в строке про обновление и ссылка на экране ошибки:
+   зона нажатия 44 px за счёт полей, высота строки не меняется */
 .cab-list-note .cab-inline-link,
+.cab-update .cab-inline-link,
+.cab-load-help .cab-inline-link,
 .cab-note a {
   display: inline-block;
   padding: 0.85rem 0.5rem;
@@ -1124,6 +1153,7 @@ a.cab-video:hover .cab-video-title {
 /* Печать и «Сохранить в PDF»: только сам чек */
 @media print {
   .cab-header,
+  .cab-update,
   .cab-back,
   .cab-receipt-actions {
     display: none !important;

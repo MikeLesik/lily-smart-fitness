@@ -153,7 +153,24 @@ export function isComingSoon(category: CatalogCategory): boolean {
   if (mains.length === 0) return true;
   if (category.rolling ? !mains.some(isVideoReady) : !mains.every(isVideoReady)) return true;
   // Программа с датой конца доступа (accessUntil): после этой даты продавать нечего
-  return Boolean(category.accessUntil) && Math.floor(Date.now() / 1000) > endOfDay(category.accessUntil as string);
+  // Продажа закрывается за час до конца доступа: страница оплаты живёт не меньше получаса, платить за минуты доступа незачем.
+  return Boolean(category.accessUntil) && Math.floor(Date.now() / 1000) > endOfDay(category.accessUntil as string) - SALE_CLOSE_SEC;
+}
+
+/** За сколько до конца доступа (accessUntil) программа перестаёт продаваться. */
+export const SALE_CLOSE_SEC = 60 * 60;
+
+/**
+ * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
+ * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
+ */
+export const CABINET_CLIENT_VERSION = 19;
+
+export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
+
+/** Вид видео одним словом. Кабинет пропускает виды, которых не знает. */
+export function videoKind(video: CatalogVideo): VideoKind {
+  return video.preview ? 'preview' : video.intro ? 'intro' : video.warmup ? 'warmup' : 'workout';
 }
 
 /** Конец дня «ГГГГ-ММ-ДД» по времени Мадрида, секунды Unix (23:59:59 местного времени, зимой это 22:59:59 UTC). */
@@ -233,6 +250,7 @@ export function previewOfVideo(category: CatalogCategory, videoId: string): Cata
 /** Каталог для браузера: без provider и providerVideoId. */
 export function publicCatalog() {
   return {
+    client: CABINET_CLIENT_VERSION,
     categories: publishedCategories().map((c) => ({
       slug: c.slug,
       title: c.title,
@@ -251,6 +269,7 @@ export function publicCatalog() {
         description: v.description ?? null,
         equipment: v.equipment ?? null,
         durationSec: v.durationSec ?? null,
+        kind: videoKind(v),
         preview: v.preview,
         previewOf: v.previewOf ?? null,
         warmup: Boolean(v.warmup),
@@ -280,17 +299,19 @@ export interface Sellable {
   comingSoon: boolean;
   /** Срок доступа в днях (только у категории с accessDays), иначе null. */
   accessDays: number | null;
+  /** Конец доступа у категории с accessUntil (секунды Unix), иначе null. */
+  accessEndsAt: number | null;
 }
 
 export function findSellable(scope: string): Sellable | null {
   const category = publishedCategories().find((c) => c.slug === scope);
   if (category) {
     return !category.free && category.price
-      ? { scope, kind: 'category', title: category.title, price: category.price, comingSoon: isComingSoon(category), accessDays: category.accessDays ?? null }
+      ? { scope, kind: 'category', title: category.title, price: category.price, comingSoon: isComingSoon(category), accessDays: category.accessDays ?? null, accessEndsAt: category.accessUntil ? endOfDay(category.accessUntil) : null }
       : null;
   }
   const bundle = availableBundles().find((b) => b.slug === scope);
   return bundle
-    ? { scope, kind: 'bundle', title: bundle.title, price: bundle.price, comingSoon: isBundleComingSoon(bundle), accessDays: null }
+    ? { scope, kind: 'bundle', title: bundle.title, price: bundle.price, comingSoon: isBundleComingSoon(bundle), accessDays: null, accessEndsAt: null }
     : null;
 }

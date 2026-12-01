@@ -1,11 +1,13 @@
 import type { Env } from '../../server/env';
 import { json } from '../../server/http';
+import { alert } from '../../server/telegram';
+import { API_SECURITY_HEADERS } from '../../server/security-headers';
 
 /**
  * Для всех /api/*:
  * - POST/PUT/PATCH/DELETE только со своего сайта (Origin совпадает с адресом запроса);
- * - ответы не кешируются;
- * - необработанная ошибка превращается в JSON 500.
+ * - ответы не кешируются и идут с защитными заголовками (server/security-headers.ts);
+ * - необработанная ошибка превращается в JSON 500, о ней уходит оповещение (server/telegram.ts).
  */
 export const onRequest: PagesFunction<Env> = async (ctx) => {
   const { request } = ctx;
@@ -22,9 +24,12 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     res = await ctx.next();
   } catch (err) {
     console.error('[api] unhandled', err);
+    const path = new URL(request.url).pathname;
+    ctx.waitUntil(alert(ctx.env, `api:${path}`, `Ошибка сервера на ${method} ${path}: ${String(err)}`));
     res = json({ error: 'server_error' }, 500);
   }
   res = new Response(res.body, res);
   res.headers.set('cache-control', 'no-store');
+  for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) res.headers.set(name, value);
   return res;
 };

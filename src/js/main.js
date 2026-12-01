@@ -31,6 +31,8 @@
 
   function setMobileMenu(isOpen, opts) {
     if (!burger || !overlay) return;
+    // Закрытие: фокус из меню возвращается на бургер, пункты меню становятся невидимыми
+    var returnFocus = !isOpen && overlay.contains(document.activeElement);
     burger.classList.toggle('open', isOpen);
     overlay.classList.toggle('open', isOpen);
     if (nav) nav.classList.toggle('menu-open', isOpen);
@@ -38,6 +40,7 @@
     overlay.setAttribute('aria-hidden', String(!isOpen));
     document.body.style.overflow = isOpen ? 'hidden' : '';
     handleStickyCta();
+    if (returnFocus) burger.focus();
     if (isOpen && opts && opts.focusFirst) {
       // Оверлей становится видимым с переходом: фокус чуть позже
       setTimeout(function () {
@@ -65,10 +68,22 @@
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && burger && burger.classList.contains('open')) {
+    if (!burger || !overlay || !burger.classList.contains('open')) return;
+    if (e.key === 'Escape') {
       closeMobileMenu();
       burger.focus();
+      return;
     }
+    // Пока меню открыто, Tab и Shift+Tab ходят по кругу: бургер (он же «закрыть») и пункты меню.
+    // Страница под меню фокус не получает.
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) return;
+    var items = [burger].concat(Array.prototype.slice.call(overlay.querySelectorAll('a[href]')));
+    var i = items.indexOf(document.activeElement);
+    var next = e.shiftKey
+      ? (i <= 0 ? items.length - 1 : i - 1)
+      : (i === -1 ? 1 : (i + 1) % items.length);
+    e.preventDefault();
+    (items[next] || burger).focus();
   });
 
   // Меню только для телефона: при переходе на десктоп закрываем
@@ -312,6 +327,8 @@
      comingSoon из каталога (видео ещё нет): вместо «Купить» тихая надпись «Скоро»,
      в #free вместо «Получить урок» ссылка на Telegram-канал.
      Цена «от» в первом экране и липкой кнопке: [data-min-price].
+     Каталог не пришёл (8 секунд на ответ, одна повторная попытка): в контейнере одна кнопка
+     «Смотреть программы» на /programs/, цены остаются теми, что в разметке.
   */
   var CHANNEL = 'https://t.me/Lily_Smart_Fitness';
   var T = {
@@ -320,6 +337,7 @@
       soon: 'Скоро',
       freeSoon: 'Урок скоро появится.',
       freeChannel: 'Следить в Telegram-канале',
+      seePrograms: 'Смотреть программы',
       bundleMeta: function (n) { return n + ' ' + plural(n, ['программа', 'программы', 'программ']) + ' и все новые'; },
       bundleSubtitle: function (sum) { return 'Одна оплата вместо ' + sum; },
       meta: function (n, min) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']) + ' · ' + min + ' мин'; },
@@ -337,6 +355,7 @@
       soon: 'Coming soon',
       freeSoon: 'The lesson is coming soon.',
       freeChannel: 'Follow on Telegram',
+      seePrograms: 'See the programs',
       bundleMeta: function (n) { return n + ' ' + (n === 1 ? 'program' : 'programs') + ' and all new ones'; },
       bundleSubtitle: function (sum) { return 'One payment instead of ' + sum; },
       meta: function (n, min) { return n + ' ' + (n === 1 ? 'workout' : 'workouts') + ' · ' + min + ' min'; },
@@ -487,11 +506,59 @@
     peekUpdaters.forEach(function (fn) { fn(); });
   }
 
+  /** Каталог не пришёл: вместо карточек одна кнопка на страницу программ (её рисует сервер).
+      Цены [data-min-price] и блок #free не трогаем: в разметке остаются запасные значения. */
+  function renderCatalogFallback() {
+    document.querySelectorAll('[data-programs]').forEach(function (list) {
+      if (list.children.length) return;
+      var link = document.createElement('a');
+      link.className = 'btn-primary programs-fallback';
+      link.href = prefix + '/programs/';
+      link.textContent = T.seePrograms;
+      list.appendChild(link);
+    });
+    // Под кнопкой не нужна вторая ссылка туда же
+    document.querySelectorAll('.programs-all').forEach(function (a) { a.hidden = true; });
+    peekUpdaters.forEach(function (fn) { fn(); });
+  }
+
+  /** GET /api/catalog с пределом по времени. Каталог или null (нет сети, ошибка сервера, не уложились в срок). */
+  function fetchCatalog(ms) {
+    return new Promise(function (resolve) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var settled = false;
+      function done(cat) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(cat || null);
+      }
+      var timer = setTimeout(function () {
+        done(null);
+        if (ctrl) ctrl.abort();
+      }, ms);
+      fetch('/api/catalog', { headers: { Accept: 'application/json' }, signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(done, function () { done(null); });
+    });
+  }
+
+  /** 8 секунд на ответ и одна повторная попытка. */
+  function loadCatalog(retries) {
+    return fetchCatalog(8000).then(function (cat) {
+      return cat || !retries ? cat : loadCatalog(retries - 1);
+    });
+  }
+
   if (document.querySelector('[data-programs], [data-min-price], .free-cta') && window.fetch) {
-    fetch('/api/catalog', { headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (cat) { if (cat) renderCatalog(cat); })
-      .catch(function () { /* остаётся ссылка «Все программы» */ });
+    loadCatalog(1).then(function (cat) {
+      if (!cat) return renderCatalogFallback();
+      try {
+        renderCatalog(cat);
+      } catch (e) {
+        renderCatalogFallback();
+      }
+    });
   }
 
   /* -----------------------------------------

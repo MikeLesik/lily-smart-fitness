@@ -87,12 +87,43 @@
     return sym ? sym + num : num + ' ' + (p.currency || '').toUpperCase();
   }
 
+  var CHECKOUT_TIMEOUT_MS = 15000;
+  var INFO_TIMEOUT_MS = 8000;
+
+  /**
+   * fetch + JSON с пределом по времени. Всегда отвечает { ok, data } и никогда не отклоняется:
+   * нет сети → data.error = 'network'; не уложились в срок → 'timeout' (запрос обрывается).
+   */
+  function request(url, opts, ms) {
+    return new Promise(function (resolve) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var settled = false;
+      function done(result) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      }
+      var timer = setTimeout(function () {
+        done({ ok: false, data: { error: 'timeout' } });
+        if (ctrl) ctrl.abort();
+      }, ms);
+      if (ctrl) opts.signal = ctrl.signal;
+      fetch(url, opts).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          done({ ok: res.ok, data: data });
+        });
+      }).catch(function () {
+        done({ ok: false, data: { error: 'network' } });
+      });
+    });
+  }
+
   var mePromise = null;
   function getMe() {
     if (!mePromise) {
-      mePromise = fetch('/api/me', { credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .catch(function () { return { user: null }; });
+      mePromise = request('/api/me', { credentials: 'same-origin' }, INFO_TIMEOUT_MS)
+        .then(function (res) { return res.ok ? res.data : { user: null }; });
     }
     return mePromise;
   }
@@ -101,7 +132,8 @@
   /** Название, цена и «скоро» (comingSoon: видео ещё нет) по scope из /api/catalog. */
   function getInfo(scope) {
     if (!catalogPromise) {
-      catalogPromise = fetch('/api/catalog').then(function (r) { return r.json(); }).catch(function () { return null; });
+      catalogPromise = request('/api/catalog', {}, INFO_TIMEOUT_MS)
+        .then(function (res) { return res.ok ? res.data : null; });
     }
     return catalogPromise.then(function (cat) {
       if (!cat) return {};
@@ -110,17 +142,44 @@
     });
   }
 
+  /** Сессия оплаты. Ответа нет 15 секунд: data.error = 'timeout', в окне общий текст stripe_error. */
   function checkout(scope, email) {
-    return fetch('/api/checkout', {
+    return request('/api/checkout', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ scope: scope, email: email || undefined, utm: utm(), locale: lang })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
-    }, function () {
-      return { ok: false, data: { error: 'network' } };
-    });
+    }, CHECKOUT_TIMEOUT_MS);
+  }
+
+  /* ---------- один запрос покупки на страницу ---------- */
+  // Занято: от нажатия «Купить» до окна с email или ухода в Stripe, и пока окно ждёт ответа.
+  // Второе нажатие в это время ничего не делает, иначе в Stripe появятся две сессии оплаты.
+  var pending = false;
+  var trigger = null; // кнопка [data-buy], с которой начали
+
+  // Кнопки покупки это ссылки, атрибута disabled у них нет: aria-disabled и aria-busy.
+  function markTrigger(on) {
+    if (!trigger) return;
+    if (on) {
+      trigger.setAttribute('aria-busy', 'true');
+      trigger.setAttribute('aria-disabled', 'true');
+    } else {
+      trigger.removeAttribute('aria-busy');
+      trigger.removeAttribute('aria-disabled');
+    }
+  }
+
+  function lock(el) {
+    pending = true;
+    trigger = el || null;
+    markTrigger(true);
+  }
+
+  function unlock() {
+    pending = false;
+    markTrigger(false);
+    trigger = null;
   }
 
   /* ---------- окно ---------- */
@@ -166,6 +225,7 @@
     q('.buy-submit').style.display = soon ? 'none' : ''; // у .btn-primary свой display, hidden не сработает
     q('.buy-note').hidden = soon;
     if (!code) { el.hidden = true; el.textContent = ''; return; }
+    // Незнакомый код и 'timeout' (сервер не ответил за 15 секунд): «Не получилось открыть оплату…»
     el.textContent = T.errors[code] || T.errors.stripe_error;
     if (code === 'already_owned') {
       el.appendChild(document.createTextNode(' '));
@@ -180,6 +240,8 @@
   function setBusy(busy) {
     var btn = q('.buy-submit');
     btn.disabled = busy;
+    if (busy) btn.setAttribute('aria-busy', 'true');
+    else btn.removeAttribute('aria-busy');
     btn.textContent = busy ? T.sending : (current.info.price ? fmt(T.pay, { price: current.info.price }) : T.payShort);
   }
 
@@ -205,7 +267,24 @@
     else dialog.removeAttribute('open');
   }
 
+  var leaveTimer = null;
+
+  /** Рабочее состояние: кнопка свободна, окно без «Открываем оплату…». */
+  function reset() {
+    clearTimeout(leaveTimer);
+    unlock();
+    if (dialog && current) setBusy(false);
+  }
+
+  /** Уход на страницу оплаты. Пока страница уходит, остаёмся занятыми. Если переход
+      не состоялся (его остановили), через 10 секунд покупка снова доступна. */
+  function leave(url) {
+    window.location.assign(url);
+    leaveTimer = setTimeout(reset, 10000);
+  }
+
   function submit() {
+    if (pending) return;
     var email = current.loggedIn ? '' : q('#buy-email').value.trim();
     if (!current.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       showError('invalid_email');
@@ -213,54 +292,66 @@
       return;
     }
     showError(null);
+    lock();
     setBusy(true);
     checkout(current.scope, email).then(function (res) {
       if (res.ok && res.data.url) {
         if (window.track) window.track('checkout_start', { slug: current.scope });
-        window.location.assign(res.data.url);
+        leave(res.data.url);
         return;
       }
+      unlock();
       setBusy(false);
       showError(res.data.error || 'stripe_error');
     });
   }
 
-  /** Покупка: вошедшая сразу в Stripe, гость через окно с email. «Скоро»: окно сразу с этой строкой, без email. */
-  function start(scope, info) {
+  /**
+   * Покупка: вошедшая сразу в Stripe, гость через окно с email. «Скоро»: окно сразу с этой строкой, без email.
+   * el: кнопка, с которой начали (необязательно); пока идёт запрос, она помечена занятой.
+   */
+  function start(scope, info, el) {
+    if (pending) return;
+    lock(el);
     Promise.all([getMe(), getInfo(scope)]).then(function (r) {
       var me = r[0];
       var fromCatalog = r[1] || {};
       var data = info && info.title ? info : fromCatalog;
       if (fromCatalog.comingSoon) {
+        unlock();
         open(scope, data, { loggedIn: !!(me && me.user), error: 'coming_soon' });
         return;
       }
       if (me && me.user) {
-        checkout(scope).then(function (res) {
+        return checkout(scope).then(function (res) {
           if (res.ok && res.data.url) {
             if (window.track) window.track('checkout_start', { slug: scope });
-            window.location.assign(res.data.url);
+            leave(res.data.url);
             return;
           }
+          unlock();
           open(scope, data, { loggedIn: true, error: res.data.error || 'stripe_error' });
         });
-        return;
       }
+      unlock();
       open(scope, data);
-    });
+    }).catch(unlock);
   }
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-buy]');
     if (!el) return;
     e.preventDefault();
-    if (el.getAttribute('aria-busy') === 'true') return;
-    el.setAttribute('aria-busy', 'true');
-    setTimeout(function () { el.removeAttribute('aria-busy'); }, 1500);
     start(el.getAttribute('data-buy'), {
       title: el.getAttribute('data-buy-title') || '',
       price: el.getAttribute('data-buy-price') || ''
-    });
+    }, el);
+  });
+
+  /* Возврат со страницы Stripe кнопкой «Назад»: браузер достаёт страницу из своего кеша (bfcache)
+     такой, какой она ушла: кнопка занята, окно пишет «Открываем оплату…». Возвращаем рабочее состояние. */
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) reset();
   });
 
   /* «Войти» в шапке светлых страниц ведёт в кабинет, если уже вошла */

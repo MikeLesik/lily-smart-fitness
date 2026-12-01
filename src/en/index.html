@@ -30,11 +30,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/images/apple-touch-icon.png?v=2">
 
   <!-- Preconnect -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <!-- Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css?v=1">
 
   <!-- Styles -->
   <link rel="stylesheet" href="../css/variables.css?v=4">
@@ -42,10 +41,20 @@
   <link rel="stylesheet" href="../css/layout.css?v=6">
   <link rel="stylesheet" href="../css/hero.css?v=5">
   <link rel="stylesheet" href="../css/components.css?v=12">
-  <link rel="stylesheet" href="../css/animations.css?v=3">
+  <link rel="stylesheet" href="../css/animations.css?v=4">
   <link rel="stylesheet" href="../css/responsive.css?v=10">
-  <link rel="stylesheet" href="../css/workouts.css?v=11">
+  <link rel="stylesheet" href="../css/workouts.css?v=12">
   <link rel="stylesheet" href="../css/buy.css?v=3">
+  <!-- Without JavaScript: reveal blocks are visible at once, FAQ answers are open, no space is held for program cards -->
+  <noscript>
+    <style>
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .faq-answer { max-height: none; padding: 0 0 1rem; visibility: visible; }
+      .faq-question { cursor: default; }
+      .faq-toggle { display: none; }
+      .programs-list:empty { min-height: 0; }
+    </style>
+  </noscript>
   <script src="/js/analytics.js?v=1" defer></script>
 </head>
 <body class="home">
@@ -426,81 +435,81 @@
       <div class="faq-list reveal">
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">
             <span>How do I open a program after paying?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-1">
             <p>The program appears in your account right after payment. You sign in with your email: you get a 6-digit code, no password needed. Watch on your phone, tablet or computer. Each program page shows how long access lasts.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">
             <span>Can I pay with a Russian card?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-2">
             <p>Stripe does not accept Russian cards. <a href="https://t.me/LilyLesik?text=Hi%20Lily!%20I'd%20like%20to%20buy%20a%20video%20program%2C%20but%20my%20card%20is%20Russian." target="_blank" rel="noopener">Message Lily on Telegram</a> and she will open access for you manually.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-3">
             <span>Is it suitable for beginners?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-3">
             <p>Lily’s programs suit even those who have never picked up a dumbbell, because every movement comes with clear instructions.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">
             <span>Can I train after giving birth, a C-section or with diastasis?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-4">
             <p>Yes. Lily has a dedicated postpartum recovery program that helps gently close the abdominal midline. <a href="https://t.me/LilyLesik?text=Hi%20Lily%21%20Which%20program%20should%20I%20start%20with%20if%20I%20have%20diastasis%3F" target="_blank" rel="noopener">Message Lily</a> and she will tell you more.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-5">
             <span>How much time do I need?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-5">
             <p>20–25 minutes per workout. Three times a week is enough.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-6">
             <span>Do I need equipment?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-6">
             <p>A mat and a pair of dumbbells. What you need for a specific workout is in its description.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-7">
             <span>How does coaching work: online or in person?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-7">
             <p>Fully online: messages in Telegram and consultations by video call. I work with clients from Europe, America, Russia and Asian countries. All you need is a phone.</p>
           </div>
         </div>
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-8">
             <span>How long is coaching and when will I see results?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer">
+          <div class="faq-answer" id="faq-answer-8">
             <p>At least a month. Most clients stay for 3–6 months so the result lasts. You usually feel different in 2–3 weeks and see changes in 4–8 weeks. Everyone is different.</p>
           </div>
         </div>
@@ -570,8 +579,8 @@
 
 
   <!-- Scripts -->
-  <script src="../js/main.js?v=13"></script>
-  <script src="../js/buy.js?v=5"></script>
+  <script src="../js/main.js?v=14"></script>
+  <script src="../js/buy.js?v=6"></script>
 
 </body>
 </html>

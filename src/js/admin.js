@@ -79,6 +79,12 @@
         '</div>' +
       '</section>' +
 
+      '<section class="adm-block" aria-labelledby="tg-title">' +
+        '<h2 class="cab-section-title" id="tg-title">Уведомления в Telegram</h2>' +
+        '<div id="tg" aria-live="polite"><p class="cab-text">Загружаем…</p></div>' +
+        '<p class="adm-msg" id="tg-msg" role="status" hidden></p>' +
+      '</section>' +
+
       '<section class="adm-block" aria-labelledby="users-title">' +
         '<h2 class="cab-section-title" id="users-title">Пользователи</h2>' +
         '<label><span class="cab-label">Поиск по email</span><input class="cab-input" type="search" id="search" autocomplete="off"></label>' +
@@ -91,6 +97,104 @@
       searchTimer = setTimeout(loadUsers, 300);
     });
     document.getElementById('users').addEventListener('click', onRevoke);
+    document.getElementById('tg').addEventListener('click', onTelegramClick);
+    document.getElementById('tg').addEventListener('change', onTelegramChange);
+    loadTelegram();
+  }
+
+  /* ---------- Уведомления в Telegram: кто получает сообщения о покупках и о сбоях ---------- */
+
+  function tgMessage(text) {
+    var msg = document.getElementById('tg-msg');
+    msg.textContent = text || '';
+    msg.hidden = !text;
+  }
+
+  function renderTelegram(d) {
+    if (!d.configured) {
+      return '<p class="cab-text">Бот ещё не подключён: на сайте не задан ключ бота (TELEGRAM_BOT_TOKEN). Когда ключ появится, здесь можно будет выбрать, кому приходят уведомления.</p>';
+    }
+    if (!d.bot) {
+      return '<p class="cab-text">Telegram не отвечает' + (d.error ? ': ' + esc(d.error) : '') + '. Проверь ключ бота и обнови список.</p>' +
+        '<div class="adm-links"><button type="button" class="cab-secondary" data-tg="reload">Обновить</button></div>';
+    }
+    var link = 'https://t.me/' + encodeURIComponent(d.bot.username);
+    var chats = d.chats.map(function (c) {
+      return '<div class="adm-user">' +
+        '<div class="adm-user-email">' + esc(c.title) + '</div>' +
+        '<div class="adm-tg-row">' +
+          '<label class="adm-check"><input type="checkbox" data-tg-flag="purchases" data-chat="' + esc(c.chatId) + '"' + (c.purchases ? ' checked' : '') + '> Покупки</label>' +
+          '<label class="adm-check"><input type="checkbox" data-tg-flag="alerts" data-chat="' + esc(c.chatId) + '"' + (c.alerts ? ' checked' : '') + '> Сбои</label>' +
+          '<button type="button" class="adm-revoke" data-tg="test" data-chat="' + esc(c.chatId) + '">Проверить</button>' +
+          '<button type="button" class="adm-revoke" data-tg="remove" data-chat="' + esc(c.chatId) + '">Отключить</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    var candidates = d.candidates.map(function (c) {
+      return '<div class="adm-chip">' +
+        '<span>' + esc(c.title) + (c.username ? ' (@' + esc(c.username) + ')' : '') + '</span>' +
+        '<button type="button" class="adm-revoke" data-tg="add" data-chat="' + esc(c.chatId) + '">Подключить</button>' +
+      '</div>';
+    }).join('');
+    return '<p class="cab-text">Бот <a class="cab-inline-link" href="' + link + '" target="_blank" rel="noopener">@' + esc(d.bot.username) + '</a> пишет о новых покупках и возвратах («Покупки») и о неполадках на сайте («Сбои»). ' +
+      'Чтобы получать сообщения, открой бота, нажми «Старт» и вернись сюда.</p>' +
+      (chats ? '<div class="adm-users">' + chats + '</div>' : '<p class="cab-text">Пока никто не подключён.</p>') +
+      (candidates ? '<p class="cab-label adm-tg-sub">Написали боту</p><div class="adm-chips">' + candidates + '</div>' : '') +
+      '<div class="adm-links"><button type="button" class="cab-secondary" data-tg="reload">Обновить список</button></div>';
+  }
+
+  function loadTelegram() {
+    api('/api/admin/telegram').then(function (res) {
+      document.getElementById('tg').innerHTML = res.ok
+        ? renderTelegram(res.data)
+        : '<p class="cab-text">Не получилось загрузить настройки. Обнови страницу.</p>';
+    });
+  }
+
+  function telegramAction(body, okText) {
+    tgMessage('');
+    return api('/api/admin/telegram', body).then(function (res) {
+      if (res.ok) {
+        tgMessage(okText);
+      } else if (res.data.error === 'unknown_chat') {
+        tgMessage('Этот чат не найден. Нажми «Обновить список» и попробуй ещё раз.');
+      } else if (res.data.error === 'telegram_error') {
+        tgMessage('Telegram не принял сообщение' + (res.data.detail ? ': ' + res.data.detail : '') + '.');
+      } else {
+        tgMessage('Не получилось. Попробуй ещё раз.');
+      }
+      loadTelegram();
+    });
+  }
+
+  function onTelegramClick(e) {
+    var btn = e.target.closest('[data-tg]');
+    if (!btn) return;
+    var action = btn.getAttribute('data-tg');
+    var chatId = btn.getAttribute('data-chat');
+    if (action === 'reload') {
+      tgMessage('');
+      loadTelegram();
+      return;
+    }
+    if (action === 'remove' && !confirm('Отключить уведомления для этого чата?')) return;
+    btn.disabled = true;
+    telegramAction({ action: action, chatId: chatId }, {
+      add: 'Подключено: в чат ушло первое сообщение.',
+      test: 'Проверочное сообщение отправлено.',
+      remove: 'Отключено.'
+    }[action]);
+  }
+
+  function onTelegramChange(e) {
+    var box = e.target.closest('[data-tg-flag]');
+    if (!box) return;
+    var chatId = box.getAttribute('data-chat');
+    var flags = {};
+    document.querySelectorAll('[data-tg-flag][data-chat="' + chatId + '"]').forEach(function (el) {
+      flags[el.getAttribute('data-tg-flag')] = el.checked;
+    });
+    telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true }, 'Сохранено.');
   }
 
   function renderUser(u) {

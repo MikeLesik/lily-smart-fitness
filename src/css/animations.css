@@ -56,11 +56,15 @@
 .faq-answer {
   max-height: 0;
   overflow: hidden;
-  transition: max-height 0.4s var(--ease-out), padding 0.3s var(--ease-out);
+  /* Закрытый ответ скрыт и для клавиатуры: до ссылок внутри не дойти табом. Прячется после анимации закрытия. */
+  visibility: hidden;
+  transition: max-height 0.4s var(--ease-out), padding 0.3s var(--ease-out), visibility 0s linear 0.4s;
 }
 
 .faq-item.active .faq-answer {
   max-height: 500px;
+  visibility: visible;
+  transition: max-height 0.4s var(--ease-out), padding 0.3s var(--ease-out), visibility 0s;
 }
 
 .faq-toggle {

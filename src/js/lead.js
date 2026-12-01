@@ -4,8 +4,11 @@
    Шаг 2: код из письма → POST /api/auth/verify-code → кабинет, бесплатная программа.
    Уже вошла: строка и кнопка сразу к уроку.
    Название урока и длительность берутся из GET /api/catalog (категория с free: true).
-   Пока каталог не пришёл, все шаги скрыты. Урока нет (comingSoon, нет видео) или каталог
-   не загрузился: вместо формы строка «Урок скоро появится» и ссылка на Telegram-канал.
+   Пока каталог не пришёл, все шаги скрыты. Урока нет (comingSoon, нет видео): вместо формы
+   строка «Урок скоро появится» и ссылка на Telegram-канал.
+   Каталог не загрузился (8 секунд на ответ, одна повторная попытка): показываем форму без
+   названия и длительности урока. Если урока на самом деле нет, /api/leads ответит
+   409 coming_soon, и на месте формы останется та же строка «скоро».
    Язык из <html lang>. Тексты: черновик до согласования с Лилей.
    ============================================ */
 
@@ -67,6 +70,7 @@
   var t = I18N[locale];
   var BASE = locale === 'en' ? '/en' : '';
   var RESEND_COOLDOWN_SEC = 60;
+  var CATALOG_TIMEOUT_MS = 8000;
   var STORAGE_KEY = 'lily_lead';
   var UTM_KEY = 'lily_utm';
 
@@ -115,6 +119,9 @@
   var current = 'email';
   // Есть ли урок: pending (каталог грузится) | ready | soon. Форма видна только при ready.
   var lesson = 'pending';
+  // Пришли ли из каталога название, длительность и список видео. Без них (каталог не загрузился)
+  // видна только форма: строка об уроке и блок «Что внутри» остаются скрытыми.
+  var details = false;
   var resendTimer = null;
 
   /* ---------- helpers ---------- */
@@ -152,7 +159,7 @@
     Object.keys(steps).forEach(function (name) {
       if (steps[name]) steps[name].hidden = name !== visible;
     });
-    document.querySelectorAll('[data-lead-ready]').forEach(function (el) { el.hidden = lesson !== 'ready'; });
+    document.querySelectorAll('[data-lead-ready]').forEach(function (el) { el.hidden = !(lesson === 'ready' && details); });
   }
 
   function show(step, focus) {
@@ -186,20 +193,33 @@
     return null;
   }
 
-  function api(path, body) {
+  /** timeoutMs (необязательно): не уложились в срок, запрос обрывается, ответ как при обрыве связи. */
+  function api(path, body, timeoutMs) {
     var opts = { credentials: 'same-origin', headers: {} };
     if (body !== undefined) {
       opts.method = 'POST';
       opts.headers['content-type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
+    var failed = { ok: false, status: 0, data: { error: 'network' } };
+    var ctrl = timeoutMs && window.AbortController ? new AbortController() : null;
+    var timedOut = false;
+    var timer = ctrl ? setTimeout(function () { timedOut = true; ctrl.abort(); }, timeoutMs) : null;
+    if (ctrl) opts.signal = ctrl.signal;
     return fetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
+        clearTimeout(timer);
+        return timedOut ? failed : { ok: res.ok, status: res.status, data: data };
       });
     }, function () {
-      return { ok: false, status: 0, data: { error: 'network' } };
+      clearTimeout(timer);
+      return failed;
     });
+  }
+
+  /** Сервер говорит, что урока нет: /api/leads отвечает 409 coming_soon. */
+  function lessonGone(res) {
+    return res.status === 409 || !!(res.data && res.data.error === 'coming_soon');
   }
 
   function minutes(sec) {
@@ -313,6 +333,7 @@
     setText('[data-free="time"]', minutes(total));
     renderVideos(videos);
     updateLessonLinks();
+    details = true;
     setLesson('ready');
   }
 
@@ -406,6 +427,8 @@
       setBusy(emailForm, false);
       if (res.ok) {
         codeSent(email.toLowerCase(), consent);
+      } else if (lessonGone(res)) {
+        setLesson('soon');
       } else {
         showError(emailForm, errorText(res.data));
       }
@@ -461,6 +484,9 @@
         note.classList.add('cab-error--ok');
         note.hidden = false;
         codeInput.setAttribute('aria-invalid', 'false');
+      } else if (lessonGone(res)) {
+        clearInterval(resendTimer);
+        setLesson('soon');
       } else {
         resendBtn.disabled = false;
         showError(codeForm, errorText(res.data));
@@ -496,11 +522,18 @@
     if (res.ok && res.data && res.data.turnstileSiteKey) loadTurnstile(res.data.turnstileSiteKey);
   });
 
-  api('/api/catalog').then(function (res) {
-    // Каталог не пришёл: форму не показываем (урока может не быть), остаётся «скоро» и канал
-    if (res.ok) applyCatalog(res.data);
-    else setLesson('soon');
-  });
+  /** Каталог: 8 секунд на ответ и одна повторная попытка. */
+  function loadCatalog(retries) {
+    api('/api/catalog', undefined, CATALOG_TIMEOUT_MS).then(function (res) {
+      if (res.ok) return applyCatalog(res.data);
+      if (retries > 0) return loadCatalog(retries - 1);
+      // Каталог так и не пришёл, а урок, скорее всего, есть: показываем форму без названия и длительности.
+      // Если урока нет, /api/leads ответит 409 coming_soon, и вместо формы останется «скоро» и канал.
+      setLesson('ready');
+    });
+  }
+
+  loadCatalog(1);
 
   var saved = restore();
   if (saved) {

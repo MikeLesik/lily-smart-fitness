@@ -13,6 +13,14 @@ export async function readJson<T = Record<string, unknown>>(request: Request): P
   }
 }
 
+/**
+ * fetch с ограничением по времени: зависший внешний сервис (Stripe, Resend, Telegram) не должен держать наш ответ.
+ * По истечении срока запрос отменяется и бросает ошибку TimeoutError.
+ */
+export function fetchT(input: string, init: RequestInit = {}, ms = 10_000): Promise<Response> {
+  return fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
 export function clientIp(request: Request): string {
   return request.headers.get('cf-connecting-ip') ?? 'unknown';
 }

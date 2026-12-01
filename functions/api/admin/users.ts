@@ -30,18 +30,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     .all<UserRow>();
   if (!users.length) return json({ users: [] });
 
-  const ids = users.map((u) => u.id);
-  const marks = ids.map(() => '?').join(',');
+  // Права и заказы тем же отбором, подзапросом: у D1 предел в сто параметров, список id в IN (...) его превышал.
+  const picked = `SELECT id FROM users WHERE (?1 = '' OR email LIKE '%' || ?1 || '%') ORDER BY created_at DESC LIMIT ?2`;
   const [ents, orders] = await Promise.all([
     env.DB.prepare(
-      `SELECT id, user_id, scope, source, status, expires_at, created_at FROM entitlements WHERE user_id IN (${marks}) ORDER BY created_at`,
+      `SELECT id, user_id, scope, source, status, expires_at, created_at FROM entitlements WHERE user_id IN (${picked}) ORDER BY created_at`,
     )
-      .bind(...ids)
+      .bind(q, limit)
       .all<{ id: string; user_id: string; scope: string; source: string; status: string; expires_at: number | null; created_at: number }>(),
     env.DB.prepare(
-      `SELECT user_id, items, amount, currency, status, receipt_url, created_at FROM orders WHERE user_id IN (${marks}) ORDER BY created_at DESC`,
+      `SELECT user_id, items, amount, currency, status, receipt_url, created_at FROM orders WHERE user_id IN (${picked}) ORDER BY created_at DESC`,
     )
-      .bind(...ids)
+      .bind(q, limit)
       .all<{ user_id: string; items: string; amount: number; currency: string; status: string; receipt_url: string | null; created_at: number }>(),
   ]);
 

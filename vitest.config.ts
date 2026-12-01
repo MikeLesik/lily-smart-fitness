@@ -26,6 +26,8 @@ export default defineConfig(async () => {
     ],
     test: {
       include: ['tests/**/*.test.ts'],
+      // tests/ui это тесты браузерной части в happy-dom: у них свой конфиг, vitest.ui.config.ts (npm run test:ui)
+      exclude: ['tests/ui/**'],
       setupFiles: ['./tests/apply-migrations.ts', './tests/setup-catalog.ts'],
     },
   };

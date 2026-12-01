@@ -26,29 +26,36 @@ export type CodeCheck =
   | { ok: false; error: 'invalid_code'; attemptsLeft: number }
   | { ok: false; error: 'too_many_attempts' };
 
-/** Проверяет код. Верный, истёкший или исчерпанный код удаляется. */
+/**
+ * Проверяет код. Верный, истёкший или исчерпанный код удаляется.
+ * Попытка засчитывается одним запросом к базе до сравнения кода: пачка одновременных запросов
+ * не может потратить одну попытку на всех.
+ */
 export async function checkLoginCode(env: Env, email: string, code: string): Promise<CodeCheck> {
-  const row = await env.DB.prepare('SELECT code_hash, expires_at, attempts FROM login_codes WHERE email = ?')
-    .bind(email)
-    .first<{ code_hash: string; expires_at: number; attempts: number }>();
+  const row = await env.DB.prepare(
+    `UPDATE login_codes SET attempts = attempts + 1
+     WHERE email = ?1 AND expires_at > ?2 AND attempts < ?3
+     RETURNING code_hash, attempts`,
+  )
+    .bind(email, nowSec(), MAX_CODE_ATTEMPTS)
+    .first<{ code_hash: string; attempts: number }>();
 
-  if (!row || row.expires_at <= nowSec() || row.attempts >= MAX_CODE_ATTEMPTS) {
-    if (row) await deleteCode(env, email);
+  if (!row) {
+    await deleteCode(env, email);
     return { ok: false, error: 'code_expired' };
   }
 
   if (safeEqual(row.code_hash, await hashCode(env, email, code))) {
-    await deleteCode(env, email);
-    return { ok: true };
+    // Код одноразовый: из двух одновременных верных запросов входит только тот, кто его удалил.
+    const used = await env.DB.prepare('DELETE FROM login_codes WHERE email = ? AND code_hash = ?').bind(email, row.code_hash).run();
+    return used.meta.changes > 0 ? { ok: true } : { ok: false, error: 'code_expired' };
   }
 
-  const attempts = row.attempts + 1;
-  if (attempts >= MAX_CODE_ATTEMPTS) {
+  if (row.attempts >= MAX_CODE_ATTEMPTS) {
     await deleteCode(env, email);
     return { ok: false, error: 'too_many_attempts' };
   }
-  await env.DB.prepare('UPDATE login_codes SET attempts = ? WHERE email = ?').bind(attempts, email).run();
-  return { ok: false, error: 'invalid_code', attemptsLeft: MAX_CODE_ATTEMPTS - attempts };
+  return { ok: false, error: 'invalid_code', attemptsLeft: MAX_CODE_ATTEMPTS - row.attempts };
 }
 
 async function deleteCode(env: Env, email: string): Promise<void> {

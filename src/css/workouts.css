@@ -18,6 +18,12 @@
   min-height: 25rem;
 }
 
+/* Каталог не загрузился: вместо карточек одна кнопка на страницу программ, по ширине текста */
+.programs-list > .programs-fallback {
+  flex: 0 0 auto;
+  justify-self: start;
+}
+
 .program-card {
   position: relative;
   display: flex;

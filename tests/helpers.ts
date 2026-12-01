@@ -43,16 +43,22 @@ export async function call(handler: Handler, opts: CallOptions = {}): Promise<Re
     headers,
     body: method === 'GET' ? undefined : opts.rawBody ?? JSON.stringify(opts.body ?? {}),
   });
-  return handler({
+  // Работа «после ответа» (письмо, Telegram, аналитика) в тестах дожидается: её результат проверяют тесты.
+  const background: Promise<unknown>[] = [];
+  const res = await handler({
     request,
     env: { ...env, ...opts.env },
     params: opts.params ?? {},
     data: {},
     functionPath: '',
-    waitUntil() {},
+    waitUntil(p: Promise<unknown>) {
+      background.push(p);
+    },
     passThroughOnException() {},
     next: async () => new Response('next'),
   });
+  await Promise.allSettled(background);
+  return res;
 }
 
 /** "lily_session=abc" из Set-Cookie ответа. */

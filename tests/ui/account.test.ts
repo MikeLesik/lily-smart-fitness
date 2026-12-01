@@ -1,0 +1,234 @@
+// Экраны кабинета: гость, открытая и закрытая программа, вид видео (kind).
+import { describe, expect, it } from 'vitest';
+import { $, $$, app, boot, FakeServer, fakeStream, go, setup, text } from './harness';
+import { catalog, glutes, GLUTES_UNTIL, GUEST, me, owns, video, withoutKind, type FxCatalog } from './fixtures';
+
+const spies = setup();
+
+/** Покупательница «Круглых ягодиц»: доступ до 31 января. */
+const OWNER = me({ entitlements: [owns('glutes', GLUTES_UNTIL)] });
+
+/** Строки списка тренировок: название и то, куда ведёт строка (null = не ссылка). */
+function rows(): { title: string; href: string | null; meta: string }[] {
+  return $$('ol.cab-videos > li').map((li) => ({
+    title: text(li.querySelector('.cab-video-title')),
+    href: li.querySelector('a.cab-video')?.getAttribute('href') ?? null,
+    meta: text(li.querySelector('.cab-video-meta')),
+  }));
+}
+
+/** Каталог, в котором у «Круглых ягодиц» есть ещё одно видео (вставлено после разминки). */
+function glutesWith(extra: ReturnType<typeof video>): FxCatalog {
+  const cat = glutes();
+  cat.videos.splice(2, 0, extra);
+  return catalog({ categories: [cat] });
+}
+
+describe('гость', () => {
+  it('уходит на вход и после него вернётся на тот же экран', async () => {
+    const server = FakeServer.with(GUEST, catalog());
+    await boot(server, { hash: '#/c/glutes' });
+
+    expect(spies.replace).toHaveBeenCalledTimes(1);
+    expect(spies.replace).toHaveBeenCalledWith('/login/?next=' + encodeURIComponent('/account/#/c/glutes'));
+    // Кабинет гостю не рисуется: на экране остаётся строка загрузки, пока браузер уходит на вход
+    expect($('.cab-loading')).not.toBeNull();
+    expect($('h1')).toBeNull();
+  });
+
+  it('в английском кабинете уходит на /en/login/', async () => {
+    await boot(FakeServer.with(GUEST, catalog()), { lang: 'en' });
+
+    expect(spies.replace).toHaveBeenCalledWith('/en/login/?next=' + encodeURIComponent('/en/account/'));
+  });
+});
+
+describe('открытая программа, которая выходит частями (rolling, landscape)', () => {
+  it('вступительное видео стоит над кнопкой «Начать», в списке разминка, готовая тренировка и «Скоро»', async () => {
+    await boot(FakeServer.with(OWNER, catalog()), { hash: '#/c/glutes' });
+
+    expect(text($('h1'))).toBe('Круглые ягодицы');
+    expect(text($('.cab-head .cab-meta'))).toBe('1 тренировка · 26 мин');
+    // Дата показывается по часам зрительницы: конец 31 января в Мадриде восточнее уже 1 февраля
+    expect(text($('.cab-access'))).toMatch(/^Доступ до (31 января|1 февраля) 2027/);
+
+    // Порядок блоков: вступительное видео, кнопка, список
+    const blocks = Array.from(app().children).map((el) => el.className);
+    const lead = blocks.indexOf('cab-videos cab-videos--lead');
+    const actions = blocks.indexOf('cab-actions');
+    const list = blocks.indexOf('cab-videos');
+    expect(lead).toBeGreaterThan(-1);
+    expect(actions).toBeGreaterThan(lead);
+    expect(list).toBeGreaterThan(actions);
+
+    const intro = $('.cab-videos--lead a.cab-video');
+    expect(intro?.getAttribute('href')).toBe('#/v/glutes-breathing');
+    expect(text(intro)).toBe('Как дышать51 с · посмотри перед началом');
+    expect($$('.cab-videos--lead > li')).toHaveLength(1);
+
+    const start = $('.cab-actions .btn-primary');
+    expect(text(start)).toBe('Начать');
+    expect(start?.getAttribute('href')).toBe('#/v/glutes-01');
+    expect($('[data-buy]')).toBeNull();
+
+    // В списке: разминка, готовая тренировка, потом места под будущие; превью и вступительного видео здесь нет
+    expect(rows()).toEqual([
+      { title: 'Разминка', href: '#/v/glutes-warmup', meta: '5,5 мин · перед каждой тренировкой' },
+      { title: 'Тренировка 1', href: '#/v/glutes-01', meta: '26 мин' },
+      { title: 'Тренировка 2', href: null, meta: 'Скоро' },
+      { title: 'Тренировка 3', href: null, meta: 'Скоро' },
+      { title: 'Тренировка 4', href: null, meta: 'Скоро' },
+    ]);
+    expect(text($('.cab-upcoming-note'))).toBe('Новые тренировки появляются здесь по мере выхода.');
+
+    // Горизонтальная программа: миниатюры 16:9
+    const covers = $$('.cab-video-cover');
+    expect(covers).toHaveLength(3);
+    for (const img of covers) {
+      expect(img.className).toBe('cab-video-cover cab-video-cover--wide');
+      expect(img.getAttribute('width')).toBe('854');
+    }
+    expect(covers[0].getAttribute('src')).toBe('/assets/images/programs/glutes/breathing-480.jpg');
+  });
+
+  it('после вступительного видео зовёт на разминку, после разминки на тренировку', async () => {
+    fakeStream();
+    const server = FakeServer.with(OWNER, catalog()).playable('glutes-breathing', 'glutes-warmup', 'glutes-01');
+    await boot(server, { hash: '#/v/glutes-breathing' });
+
+    expect(text($('h1'))).toBe('Как дышать');
+    expect($('#player iframe')).not.toBeNull();
+    expect($('#player')?.className).toBe('cab-player cab-player--wide');
+    let next = $('#after .btn-primary');
+    expect(text(next)).toBe('Дальше: Разминка');
+    expect(next?.getAttribute('href')).toBe('#/v/glutes-warmup');
+
+    await go('#/v/glutes-warmup');
+    next = $('#after .btn-primary');
+    expect(text(next)).toBe('Дальше: Тренировка 1');
+    expect(next?.getAttribute('href')).toBe('#/v/glutes-01');
+
+    // На тренировке: «Сначала сделай разминку», а дальше только к программе (следующие ещё не вышли)
+    await go('#/v/glutes-01');
+    expect(text($('.cab-warmup-note'))).toBe('Сначала сделай разминку: Разминка, 5,5 мин');
+    expect($('.cab-warmup-note a')?.getAttribute('href')).toBe('#/v/glutes-warmup');
+    expect($$('#after a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['К программе', '#/c/glutes']]);
+  });
+
+  it('в «Моих программах» стоит карточкой «Продолжить» и ведёт на первую тренировку', async () => {
+    await boot(FakeServer.with(OWNER, catalog()));
+
+    expect(text($('h1'))).toBe('Мои программы');
+    expect($('.cab-continue')?.getAttribute('href')).toBe('#/v/glutes-01');
+    expect(text($('.cab-continue-title'))).toBe('Круглые ягодицы');
+    expect($('[data-nav="programs"]')?.getAttribute('aria-current')).toBe('page');
+  });
+});
+
+describe('программа без доступа', () => {
+  it('показывает кнопку «Купить» и превью, видео под замком', async () => {
+    await boot(FakeServer.with(me(), catalog()), { hash: '#/c/glutes' });
+
+    const buy = $('.cab-actions [data-buy]');
+    expect(text(buy)).toBe('Купить · €69');
+    expect(buy?.getAttribute('data-buy')).toBe('glutes');
+    expect(buy?.getAttribute('data-buy-title')).toBe('Круглые ягодицы');
+    expect(buy?.getAttribute('data-buy-price')).toBe('€69');
+
+    const preview = $('.cab-actions .cab-secondary');
+    expect(text(preview)).toBe('Смотреть превью · 31 с');
+    expect(preview?.getAttribute('href')).toBe('#/v/glutes-01-preview');
+    expect(text($('#app > .cab-text'))).toBe(
+      'Превью тренировок можно посмотреть бесплатно. После покупки откроются готовые тренировки, новые появляются по мере выхода.',
+    );
+
+    // Кнопки «Начать» нет, вступительное видео и разминка под замком, строка тренировки ведёт на её превью
+    expect($('.cab-videos--lead')).toBeNull();
+    expect(rows()).toEqual([
+      { title: 'Как дышать', href: null, meta: '51 с · посмотри перед началом' },
+      { title: 'Разминка', href: null, meta: '5,5 мин · перед каждой тренировкой' },
+      { title: 'Тренировка 1', href: '#/v/glutes-01-preview', meta: '26 мин' },
+      { title: 'Тренировка 2', href: null, meta: 'Скоро' },
+      { title: 'Тренировка 3', href: null, meta: 'Скоро' },
+      { title: 'Тренировка 4', href: null, meta: 'Скоро' },
+    ]);
+    expect($$('ol.cab-videos .cab-video-state').map((el) => text(el))).toEqual(['Закрыто', 'Закрыто']);
+  });
+
+  it('в «Моих программах» стоит в «Ещё программы» с ценой', async () => {
+    await boot(FakeServer.with(me(), catalog()));
+
+    const row = $('a.cab-row[href="#/c/glutes"]');
+    expect(text(row?.querySelector('.cab-row-price'))).toBe('€69');
+    expect(row?.querySelector('.cab-row-arrow')).toBeNull();
+    expect(text(row?.querySelector('.cab-row-meta'))).toBe('1 тренировка · 26 мин · превью бесплатно');
+  });
+
+  it('закрытую тренировку не просит у сервера: сразу «Купить»', async () => {
+    const server = FakeServer.with(me(), catalog());
+    await boot(server, { hash: '#/v/glutes-01' });
+
+    expect($('#player')).toBeNull();
+    expect(text($('.cab-locked .cab-text'))).toContain('Эта тренировка входит в программу «Круглые ягодицы».');
+    expect($('.cab-locked [data-buy="glutes"]')).not.toBeNull();
+    expect(server.count('GET /api/videos/glutes-01/playback')).toBe(0);
+  });
+
+  it('срок доступа закончился: «Купить снова»', async () => {
+    const expired = me({ expired: [{ scope: 'glutes', expiresAt: 1795000000 }] });
+    await boot(FakeServer.with(expired, catalog()), { hash: '#/c/glutes' });
+
+    expect(text($('.cab-actions [data-buy="glutes"]'))).toBe('Купить снова · €69');
+    expect(text($('#app > .cab-text'))).toContain('Доступ к программе закончился');
+  });
+});
+
+describe('вид видео (kind в /api/catalog)', () => {
+  it('видео незнакомого вида пропускается: ни строки, ни счёта, ни страницы', async () => {
+    const cooldown = video('glutes-cooldown', { ru: 'Заминка', en: 'Cool-down' }, { kind: 'cooldown', durationSec: 300 });
+    const server = FakeServer.with(OWNER, glutesWith(cooldown)).playable('glutes-cooldown', 'glutes-warmup');
+    await boot(server, { hash: '#/c/glutes' });
+
+    expect(app().textContent).not.toContain('Заминка');
+    expect(text($('.cab-head .cab-meta'))).toBe('1 тренировка · 26 мин');
+    expect($('.cab-actions .btn-primary')?.getAttribute('href')).toBe('#/v/glutes-01');
+    expect(rows().map((r) => r.title)).toEqual(['Разминка', 'Тренировка 1', 'Тренировка 2', 'Тренировка 3', 'Тренировка 4']);
+
+    // После разминки «Дальше» ведёт на тренировку, а не на незнакомое видео, которое стоит в каталоге сразу за ней
+    fakeStream();
+    await go('#/v/glutes-warmup');
+    expect($('#after .btn-primary')?.getAttribute('href')).toBe('#/v/glutes-01');
+
+    // По прямой ссылке такого видео нет, плеер за ним не ходит
+    await go('#/v/glutes-cooldown');
+    expect(text($('h1'))).toBe('Такого видео нет');
+    expect(server.count('GET /api/videos/glutes-cooldown/playback')).toBe(0);
+  });
+
+  it('kind важнее прежних флагов', async () => {
+    // Флаги говорят «обычная тренировка», kind говорит «вступительное видео»: верим kind
+    const hello = video('glutes-hello', { ru: 'Знакомство', en: 'Hello' }, { kind: 'intro', durationSec: 40 });
+    const cat = glutes();
+    cat.videos = cat.videos.filter((v) => v.id !== 'glutes-breathing');
+    cat.videos.unshift(hello);
+    await boot(FakeServer.with(OWNER, catalog({ categories: [cat] })), { hash: '#/c/glutes' });
+
+    expect($('.cab-videos--lead a.cab-video')?.getAttribute('href')).toBe('#/v/glutes-hello');
+    expect(rows().map((r) => r.title)).not.toContain('Знакомство');
+    expect(text($('.cab-head .cab-meta'))).toBe('1 тренировка · 26 мин');
+  });
+
+  it('ответ без kind (сервер до 01.12.2026) читается по прежним флагам: экран тот же', async () => {
+    await boot(FakeServer.with(OWNER, catalog()), { hash: '#/c/glutes' });
+    const withKind = app().innerHTML;
+
+    await boot(FakeServer.with(OWNER, withoutKind(catalog())), { hash: '#/c/glutes' });
+    expect(app().innerHTML).toBe(withKind);
+    expect(rows()).toHaveLength(5);
+
+    await boot(FakeServer.with(me(), catalog()), { hash: '#/c/glutes' });
+    const lockedWithKind = app().innerHTML;
+    await boot(FakeServer.with(me(), withoutKind(catalog())), { hash: '#/c/glutes' });
+    expect(app().innerHTML).toBe(lockedWithKind);
+  });
+});

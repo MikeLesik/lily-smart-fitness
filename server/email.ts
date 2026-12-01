@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { fetchT } from './http';
 
 const TELEGRAM_URL = 'https://t.me/LilyLesik';
 
@@ -24,17 +25,24 @@ async function send(env: Env, msg: Message): Promise<void> {
     }
     throw new EmailError('RESEND_API_KEY is not set');
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM ?? 'Lily <hello@lily.coach>',
-      to: [msg.to],
-      subject: msg.subject,
-      text: msg.text,
-      html: msg.html,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetchT('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM ?? 'Lily <hello@lily.coach>',
+        to: [msg.to],
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
+      }),
+    });
+  } catch (err) {
+    // Сеть или истёкшее время ожидания: для вызывающего это тот же сбой почты.
+    console.error('[email] resend unreachable', String(err));
+    throw new EmailError('resend unreachable');
+  }
   if (!res.ok) {
     console.error('[email] resend failed', res.status, (await res.text()).slice(0, 300));
     throw new EmailError(`resend ${res.status}`);

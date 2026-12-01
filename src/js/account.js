@@ -5,10 +5,17 @@
    Данные: /api/me, /api/catalog, /api/progress,
    /api/videos/<id>/playback. Доступ решает сервер,
    здесь только отображение.
+   Сеть: все запросы идут через api() (таймаут, один
+   повтор GET); сбой первой загрузки = экран ошибки.
    ============================================ */
 
 (function () {
   'use strict';
+
+  // Версия этого файла: то же число, что в адресе account.js?v=19 на обеих страницах кабинета
+  // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
+  // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
+  var VERSION = 19;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -65,6 +72,11 @@
       network: 'Проверь интернет и обнови страницу.',
       networkVideo: 'Нет связи с сервером. Проверь интернет и обнови страницу.',
       reload: 'Обновить',
+      loadHelp: 'Если не помогло:',
+      loadHelpText: 'Привет, Лиля! Не открывается личный кабинет.',
+      saveFailed: 'Нет связи с сервером. Место остановки пока не сохраняется.',
+      logoutFailed: 'Не получилось выйти. Проверь интернет и попробуй ещё раз.',
+      updateNotice: 'Вышло обновление кабинета. Обнови страницу.',
       notFoundTitle: 'Такого видео нет',
       notFoundText: 'Возможно, ссылка устарела или в ней опечатка.',
       loadingVideo: 'Загружаем видео…',
@@ -163,6 +175,11 @@
       network: 'Check your internet connection and reload the page.',
       networkVideo: 'No connection to the server. Check your internet connection and reload the page.',
       reload: 'Reload',
+      loadHelp: 'If that does not help:',
+      loadHelpText: 'Hi Lily! My account page will not open.',
+      saveFailed: 'No connection to the server. Your place in the video is not being saved for now.',
+      logoutFailed: 'Could not sign you out. Check your internet connection and try again.',
+      updateNotice: 'Your account page has been updated. Reload the page.',
       notFoundTitle: 'Video not found',
       notFoundText: 'The link may be outdated or have a typo in it.',
       loadingVideo: 'Loading the video…',
@@ -221,13 +238,29 @@
   var BASE = locale === 'en' ? '/en' : '';
   var TELEGRAM = 'https://t.me/LilyLesik';
   var SAVE_EVERY_MS = 15000;
+  // Запрос к серверу ждёт ответа не дольше 12 секунд; GET после сбоя повторяется один раз, через короткую паузу
+  var TIMEOUT_MS = 12000;
+  var RETRY_PAUSE_MS = 600;
+  // Вкладка вернулась на экран: если с последней удачной загрузки прошло больше минуты, тихо перечитываем доступ и каталог
+  var REFRESH_AFTER_MS = 60000;
+  // Перезагрузка из-за старого скрипта делается один раз: в sessionStorage лежит версия, которую ждал сервер
+  var RELOAD_KEY = 'lily_reload_v';
+  // Виды видео, которые этот скрипт умеет показывать (kind в /api/catalog). Незнакомый вид пропускаем.
+  var KINDS = ['workout', 'preview', 'warmup', 'intro'];
   // Разделитель в мете: перенос строки только после точки, не перед ней
   var SEP = '\u00a0· ';
 
   var app = document.getElementById('app');
   // recent: id видео с записью прогресса, свежие первыми (сервер отдаёт по updated_at DESC)
-  var state = { user: null, entitlements: [], expired: [], catalog: { categories: [], bundles: [] }, progress: {}, recent: [] };
+  var state = { user: null, entitlements: [], expired: [], orders: [], catalog: { categories: [], bundles: [] }, progress: {}, recent: [] };
   var player = null; // { cleanup: fn }
+  // Когда в последний раз удачно загрузили /api/me и /api/catalog (0 = ещё ни разу) и идёт ли тихое обновление
+  var loadedAt = 0;
+  var refreshing = false;
+  // Ответ /api/catalog как пришёл (строкой): по нему видно, изменился ли каталог
+  var catalogRaw = '';
+  // На экране «Ты открыла видео на другом устройстве»: тихое обновление этот экран не трогает
+  var takenElsewhere = false;
   // ?paid=<scope> после возврата из Stripe: показываем подтверждение один раз
   var paidScope = new URLSearchParams(location.search).get('paid');
   if (paidScope) {
@@ -316,20 +349,68 @@
     return TELEGRAM + '?text=' + encodeURIComponent(text);
   }
 
-  function api(path, body) {
-    var opts = { credentials: 'same-origin', headers: {} };
-    if (body !== undefined) {
-      opts.method = 'POST';
-      opts.headers['content-type'] = 'application/json';
-      opts.body = JSON.stringify(body);
-    }
-    return fetch(path, opts).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    }, function () {
-      return { ok: false, status: 0, data: { error: 'network' } };
+  /**
+   * Одна попытка запроса. Всегда отвечает { ok, status, data } и никогда не отклоняется:
+   * нет сети = status 0 и error 'network', сервер молчит дольше TIMEOUT_MS = status 0 и error 'timeout'
+   * (запрос при этом обрывается через AbortController, где он есть).
+   */
+  function attempt(path, body) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        finish({ ok: false, status: 0, data: { error: 'timeout' } });
+        if (ctrl) ctrl.abort();
+      }, TIMEOUT_MS);
+      function finish(result) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(result);
+      }
+      function failed() {
+        finish({ ok: false, status: 0, data: { error: 'network' } });
+      }
+      var opts = { credentials: 'same-origin', headers: {} };
+      if (body !== undefined) {
+        opts.method = 'POST';
+        opts.headers['content-type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      if (ctrl) opts.signal = ctrl.signal;
+      try {
+        fetch(path, opts).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            finish({ ok: res.ok, status: res.status, data: data && typeof data === 'object' ? data : {} });
+          });
+        }).catch(failed);
+      } catch (e) {
+        failed();
+      }
     });
+  }
+
+  /** Сбой, после которого GET стоит повторить: ответа нет (сеть, таймаут) или сервер упал (5xx без своего кода ошибки). */
+  function transient(res) {
+    return res.status === 0 || (res.status >= 500 && (!res.data.error || res.data.error === 'server_error'));
+  }
+
+  /**
+   * Единственный вход в сеть: все запросы кабинета идут отсюда. Отвечает { ok, status, data }, не отклоняется.
+   * GET (без body) после сбоя повторяется один раз; POST не повторяется.
+   */
+  function api(path, body) {
+    return attempt(path, body).then(function (res) {
+      if (body !== undefined || !transient(res)) return res;
+      return new Promise(function (resolve) { setTimeout(resolve, RETRY_PAUSE_MS); }).then(function () {
+        return attempt(path);
+      });
+    });
+  }
+
+  /** Ответа нет или сервер упал: то, о чём стоит сказать зрительнице. 401, 403, 404, 409 сюда не входят. */
+  function noAnswer(res) {
+    return res.status === 0 || res.status >= 500;
   }
 
   function toLogin() {
@@ -389,6 +470,43 @@
       if (video) return { video: video, category: cat };
     }
     return null;
+  }
+
+  /* ---------- каталог: вид видео ---------- */
+
+  /**
+   * Вид видео: 'workout' (тренировка), 'preview', 'warmup' или 'intro'. Берём kind из каталога; в ответе без kind
+   * (сервер до 01.12.2026) по прежним флагам preview, warmup, intro. Незнакомый kind = null: такое видео пропускаем,
+   * чтобы новый вид не показался в старой вкладке тренировкой.
+   */
+  function videoKind(v) {
+    if (v.kind !== undefined && v.kind !== null) return KINDS.indexOf(v.kind) !== -1 ? v.kind : null;
+    return v.preview ? 'preview' : v.intro ? 'intro' : v.warmup ? 'warmup' : 'workout';
+  }
+
+  /**
+   * Каталог из /api/catalog в том виде, с которым работает кабинет: видео незнакомого вида убраны,
+   * флаги preview, warmup, intro выставлены по kind. Ответ не похож на каталог: null.
+   */
+  function readCatalog(data) {
+    if (!data || !Array.isArray(data.categories)) return null;
+    return {
+      categories: data.categories.map(function (c) {
+        var videos = [];
+        (Array.isArray(c.videos) ? c.videos : []).forEach(function (v) {
+          var kind = videoKind(v);
+          if (!kind) return;
+          videos.push(Object.assign({}, v, {
+            kind: kind,
+            preview: kind === 'preview',
+            warmup: kind === 'warmup',
+            intro: kind === 'intro'
+          }));
+        });
+        return Object.assign({}, c, { videos: videos });
+      }),
+      bundles: Array.isArray(data.bundles) ? data.bundles : []
+    };
   }
 
   /* ---------- прогресс: считаем только основные видео, без превью ---------- */
@@ -804,7 +922,18 @@
       navigator.sendBeacon('/api/progress', new Blob([JSON.stringify(body)], { type: 'application/json' }));
       return;
     }
-    api('/api/progress', body);
+    api('/api/progress', body).then(connectionNote).catch(function () { /* сбой сохранения не должен ронять страницу */ });
+  }
+
+  /**
+   * Строка под видео «Нет связи с сервером. Место остановки пока не сохраняется.»: появляется, когда сохранение
+   * или проверка устройства остались без ответа, и уходит после первого удачного запроса. Отказы (401, 403, 404) не в счёт.
+   */
+  function connectionNote(res) {
+    var el = document.getElementById('conn');
+    if (!el || (!res.ok && !noAnswer(res))) return;
+    el.textContent = res.ok ? '' : t.saveFailed;
+    el.hidden = res.ok;
   }
 
   function attachProgress(iframe, video, onEnded) {
@@ -853,7 +982,7 @@
         flush(false, true);
         if (onEnded) onEnded();
       });
-    });
+    }).catch(function () { /* плеер не подключился: видео играет, прогресс не пишется */ });
 
     return function cleanup() {
       flush(true);
@@ -1029,15 +1158,17 @@
 
   /**
    * Платное видео смотрят на одном устройстве аккаунта. Раз в 30 секунд спрашиваем сервер,
-   * не открыли ли видео на другом; если открыли, onTaken убирает плеер. Сбой сети не в счёт.
+   * не открыли ли видео на другом; если открыли, onTaken убирает плеер. Сбой сети плеер не трогает:
+   * под видео появляется строка «Нет связи с сервером…» (connectionNote).
    */
   function startDeviceGuard(videoId, onTaken) {
     var timer = setInterval(function () {
       api('/api/videos/' + encodeURIComponent(videoId) + '/heartbeat', {}).then(function (res) {
         if (!timer) return;
         if (res.status === 401) return toLogin();
+        connectionNote(res);
         if (res.ok && res.data.active === false) onTaken();
-      });
+      }).catch(function () { /* сбой проверки не должен ронять страницу */ });
     }, HEARTBEAT_MS);
     return function stop() {
       clearInterval(timer);
@@ -1074,6 +1205,8 @@
           '<h1 class="cab-title cab-watch-title">' + esc(L(v.title)) + '</h1>' +
           equipmentLine(v, 'cab-watch-equip') +
           '<p class="cab-meta">' + esc(videoMeta(v, cat)) + '</p>' +
+          // Пусто и скрыто, пока сохранение прогресса и проверка устройства получают ответ (connectionNote)
+          '<p class="cab-notice" id="conn" role="status" hidden></p>' +
           (L(v.description) ? '<p class="cab-video-desc">' + esc(L(v.description)) + '</p>' : '') +
           warmupNote(v, cat) +
           (v.preview && v.previewOf && !hasCategory(cat) && !isSoon(cat) && !endedAt(cat)
@@ -1128,6 +1261,7 @@
             player = null;
           }
           renderVideoBlocked(v, cat, 'elsewhere');
+          takenElsewhere = true;
           focusHeading();
         })
         : null;
@@ -1139,6 +1273,13 @@
           if (fullscreenElement() === box) exitFullscreen();
         }
       };
+    }).catch(function () {
+      // api() не отклоняется; сюда попадает только сбой в самом обработчике. Показываем то же, что при сбое сети.
+      try {
+        if (!box.isConnected) return;
+        renderVideoBlocked(v, cat, 'network');
+        focusHeading();
+      } catch (e) { /* ignore */ }
     });
   }
 
@@ -1181,7 +1322,8 @@
       '<div class="cab-actions">' +
         '<a class="btn-primary" href="' + esc(telegram(t.writeLilyText)) + '" target="_blank" rel="noopener">' + esc(t.writeLily) + '</a>' +
       '</div>' +
-      '<div class="cab-logout"><button type="button" class="cab-link" data-action="logout">' + esc(t.logout) + '</button></div>';
+      '<div class="cab-logout"><button type="button" class="cab-link" data-action="logout">' + esc(t.logout) + '</button></div>' +
+      '<p class="cab-text cab-logout-error" id="logout-error" role="alert" hidden></p>';
   }
 
   /* ---------- чек ---------- */
@@ -1228,27 +1370,87 @@
       '</div>';
   }
 
-  function renderNetworkError() {
+  /**
+   * Первая загрузка не удалась (нет ответа /api/me или /api/catalog, либо ответ не разобрать): вместо «Загружаем кабинет…»
+   * короткая строка, кнопка перезагрузки и ссылка на Лилю в Telegram.
+   */
+  function renderLoadError() {
     app.innerHTML = '<h1 class="cab-title">' + esc(t.networkTitle) + '</h1>' +
       '<p class="cab-text">' + esc(t.network) + '</p>' +
-      '<div class="cab-actions"><button type="button" class="cab-secondary" data-action="reload">' + esc(t.reload) + '</button></div>';
+      '<div class="cab-actions"><button type="button" class="cab-secondary" data-action="reload">' + esc(t.reload) + '</button></div>' +
+      '<p class="cab-text cab-load-help">' + esc(t.loadHelp) + ' <a class="cab-inline-link" href="' + esc(telegram(t.loadHelpText)) +
+        '" target="_blank" rel="noopener">' + esc(t.receiptHelpLink) + '</a></p>';
+  }
+
+  /* ---------- версия скрипта ---------- */
+
+  /** Строка над содержимым «Вышло обновление кабинета. Обнови страницу.» с кнопкой. Стоит вне #app: смена экрана её не стирает. */
+  function showUpdateNotice() {
+    if (document.getElementById('update') || !app.parentNode) return;
+    var box = document.createElement('div');
+    box.className = 'cab-update';
+    box.id = 'update';
+    box.setAttribute('role', 'status');
+    box.innerHTML = '<p class="cab-notice">' + esc(t.updateNotice) +
+      ' <button type="button" class="cab-inline-link">' + esc(t.reload) + '</button></p>';
+    box.querySelector('button').addEventListener('click', function () { location.reload(); });
+    app.parentNode.insertBefore(box, app);
+  }
+
+  /**
+   * Сервер ждёт скрипт новее этого (client в /api/catalog больше VERSION): вкладка открыта со старым account.js.
+   * Один раз перезагружаем страницу; отметка в sessionStorage хранит версию, которую ждал сервер. Если после перезагрузки
+   * скрипт всё ещё старый (страница из кеша) или перезагружать нельзя (mayReload = false: на экране плеер; отметку
+   * не записать), показываем строку про обновление и работаем дальше. В ответе нет client: ничего не делаем.
+   * Возвращает true, если страница перезагружается и рисовать её незачем.
+   */
+  function staleScript(client, mayReload) {
+    if (typeof client !== 'number' || !(client > VERSION)) return false;
+    var mark = String(client);
+    if (mayReload) {
+      try {
+        if (sessionStorage.getItem(RELOAD_KEY) !== mark) {
+          sessionStorage.setItem(RELOAD_KEY, mark);
+          // Перезагружаем, только если отметка записалась: без неё страница перезагружалась бы по кругу
+          if (sessionStorage.getItem(RELOAD_KEY) === mark) {
+            // Подтверждение оплаты ещё не показано: возвращаем ?paid в адрес, чтобы оно пережило перезагрузку
+            if (paidScope) {
+              try {
+                history.replaceState(null, '', location.pathname + '?paid=' + encodeURIComponent(paidScope) + location.hash);
+              } catch (e) { /* ignore */ }
+            }
+            location.reload();
+            return true;
+          }
+        }
+      } catch (e) { /* sessionStorage недоступен: обходимся строкой */ }
+    }
+    showUpdateNotice();
+    return false;
   }
 
   /* ---------- router ---------- */
 
-  function focusHeading() {
+  function syncTitle() {
     var h1 = app.querySelector('h1');
+    if (h1) document.title = h1.textContent + ' · Lily';
+    return h1;
+  }
+
+  function focusHeading() {
+    var h1 = syncTitle();
     if (!h1) return;
     h1.tabIndex = -1;
     h1.focus({ preventScroll: true });
-    document.title = h1.textContent + ' · Lily';
   }
 
-  function route() {
+  /** Рисует экран по адресу (hash). Плеер прежнего экрана снимается. */
+  function render() {
     if (player) {
       player.cleanup();
       player = null;
     }
+    takenElsewhere = false;
     document.body.classList.remove('cab-wide');
     var h = location.hash.replace(/^#/, '') || '/';
     var m;
@@ -1263,6 +1465,11 @@
       if (a.getAttribute('data-nav') === nav) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
+  }
+
+  /** Переход на другой экран: рисуем, поднимаем страницу к началу, фокус на заголовок. */
+  function route() {
+    render();
     window.scrollTo(0, 0);
     focusHeading();
   }
@@ -1276,30 +1483,108 @@
     if (action === 'fullscreen') toggleFullscreen();
     if (action === 'logout') {
       el.disabled = true;
-      api('/api/auth/logout', {}).then(function () { location.replace(BASE + '/login/'); });
+      api('/api/auth/logout', {}).then(function (res) {
+        // Сервер не ответил: сессия осталась. Остаёмся в кабинете и даём попробовать ещё раз.
+        if (noAnswer(res)) {
+          el.disabled = false;
+          var note = document.getElementById('logout-error');
+          if (note) {
+            note.textContent = t.logoutFailed;
+            note.hidden = false;
+          }
+          return;
+        }
+        location.replace(BASE + '/login/');
+      }).catch(function () { el.disabled = false; });
     }
   });
+
+  /* ---------- данные: первая загрузка и тихое обновление ---------- */
+
+  /** Кладёт ответы /api/me и /api/catalog в state; catalog уже разобран readCatalog. */
+  function applyData(me, rawCatalog, catalog) {
+    state.user = me.user;
+    state.entitlements = me.entitlements || [];
+    state.expired = me.expired || [];
+    state.orders = me.orders || [];
+    state.catalog = catalog;
+    catalogRaw = JSON.stringify(rawCatalog);
+    loadedAt = Date.now();
+  }
+
+  /** Всё, от чего зависит экран: права, истёкшие права, покупки и каталог. Изменилась строка = экран пора перерисовать. */
+  function fingerprint() {
+    return JSON.stringify([state.entitlements, state.expired, state.orders]) + catalogRaw;
+  }
+
+  /** Экран, который тихое обновление не перерисовывает: плеер (играет или загружается) и «открыто на другом устройстве». */
+  function keepScreen() {
+    return !!document.getElementById('player') || takenElsewhere;
+  }
+
+  /**
+   * Вкладка вернулась на экран (или страница восстановлена из кеша переходов): если с последней удачной загрузки
+   * прошло больше минуты, тихо перечитываем /api/me и /api/catalog. Так доступ, выданный вручную в админке, виден без перезагрузки.
+   * Экран перерисовывается, только если что-то изменилось; плеер на экране не трогаем, обновляем одни данные.
+   * Сбой молчит: экран остаётся как был, следующая попытка при следующем возвращении.
+   */
+  function refresh() {
+    if (refreshing || !loadedAt || Date.now() - loadedAt <= REFRESH_AFTER_MS) return;
+    refreshing = true;
+    Promise.all([api('/api/me'), api('/api/catalog')]).then(function (r) {
+      refreshing = false;
+      var me = r[0];
+      var cat = r[1];
+      var catalog = cat.ok ? readCatalog(cat.data) : null;
+      if (!me.ok || !catalog) return;
+      var keep = keepScreen();
+      if (!me.data.user) {
+        // Сессия закончилась. Плеер на экране не трогаем: ко входу отправит следующий запрос к серверу.
+        if (!keep) toLogin();
+        return;
+      }
+      var before = fingerprint();
+      applyData(me.data, cat.data, catalog);
+      if (staleScript(cat.data.client, !keep)) return;
+      if (keep || fingerprint() === before) return;
+      var focused = app.contains(document.activeElement);
+      render();
+      if (focused) focusHeading();
+      else syncTitle();
+    }).catch(function () { refreshing = false; });
+  }
 
   Promise.all([api('/api/me'), api('/api/catalog'), api('/api/progress')]).then(function (r) {
     var me = r[0];
     var cat = r[1];
     var prog = r[2];
     if (me.ok && !me.data.user) return toLogin();
-    if (!me.ok || !cat.ok) {
-      renderNetworkError();
+    var catalog = cat.ok ? readCatalog(cat.data) : null;
+    if (!me.ok || !catalog) {
+      renderLoadError();
       focusHeading();
       return;
     }
-    state.user = me.data.user;
-    state.entitlements = me.data.entitlements || [];
-    state.expired = me.data.expired || [];
-    state.orders = me.data.orders || [];
-    state.catalog = cat.data;
-    (prog.ok && prog.data.progress || []).forEach(function (p) {
+    // Скрипт старее, чем ждёт сервер: страница перезагружается, рисовать её незачем
+    if (staleScript(cat.data.client, true)) return;
+    applyData(me.data, cat.data, catalog);
+    (prog.ok && Array.isArray(prog.data.progress) ? prog.data.progress : []).forEach(function (p) {
       state.progress[p.videoId] = p;
       state.recent.push(p.videoId);
     });
     window.addEventListener('hashchange', route);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') refresh();
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) refresh();
+    });
     route();
+  }).catch(function () {
+    // Ответы пришли, но экран не нарисовался: честная ошибка лучше вечной «Загружаем кабинет…»
+    try {
+      renderLoadError();
+      focusHeading();
+    } catch (e) { /* ignore */ }
   });
 })();
