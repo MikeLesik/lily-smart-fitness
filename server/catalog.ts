@@ -28,6 +28,11 @@ export interface CatalogVideo {
   cover?: string;
   /** Только у превью: id основного видео, к которому оно относится. */
   previewOf?: string;
+  /**
+   * Разминка программы: её делают перед каждой тренировкой. Это не тренировка: в счёт «8 тренировок», в прогресс и в правило
+   * «Скоро» не входит. Доступ как у тренировок (право на программу). В кабинете стоит первой и есть ссылка с каждой тренировки.
+   */
+  warmup?: boolean;
 }
 
 export interface LocalizedList {
@@ -122,6 +127,11 @@ export function paidCategories(): CatalogCategory[] {
   return publishedCategories().filter((c) => !c.free && c.price !== null);
 }
 
+/** Тренировка программы: не превью и не разминка. */
+export function isMainVideo(video: CatalogVideo): boolean {
+  return !video.preview && !video.warmup;
+}
+
 /** Видео готово: загружено в Stream (есть providerVideoId) и известна длительность. */
 export function isVideoReady(video: CatalogVideo): boolean {
   return Boolean(video.providerVideoId) && typeof video.durationSec === 'number' && video.durationSec > 0;
@@ -133,7 +143,7 @@ export function isVideoReady(video: CatalogVideo): boolean {
  * Программа, которая выходит частями (rolling): «Скоро», только пока не готово ни одно основное видео.
  */
 export function isComingSoon(category: CatalogCategory): boolean {
-  const mains = category.videos.filter((v) => !v.preview);
+  const mains = category.videos.filter(isMainVideo);
   if (mains.length === 0) return true;
   if (category.rolling ? !mains.some(isVideoReady) : !mains.every(isVideoReady)) return true;
   // Программа с датой конца доступа (accessUntil): после этой даты продавать нечего
@@ -237,6 +247,7 @@ export function publicCatalog() {
         durationSec: v.durationSec ?? null,
         preview: v.preview,
         previewOf: v.previewOf ?? null,
+        warmup: Boolean(v.warmup),
         cover: v.cover ?? null,
         ready: isVideoReady(v),
       })),

@@ -4,6 +4,7 @@ import { onRequestPost as adminGrant } from '../functions/api/admin/grant';
 import { onRequest as programRu } from '../functions/programs/[slug]';
 import { onRequest as programEn } from '../functions/en/programs/[slug]';
 import { onRequest as indexRu } from '../functions/programs/index';
+import { onRequestGet as playback } from '../functions/api/videos/[id]/playback';
 import realCatalog from '../content/catalog.json';
 import {
   accessExpiresAt,
@@ -17,7 +18,7 @@ import {
   type Catalog,
 } from '../server/catalog';
 import type { Env } from '../server/env';
-import { call, freshEmail, loginAs } from './helpers';
+import { call, freshEmail, grant, loginAs, streamTestKey } from './helpers';
 
 // Программа с горизонтальным видео (landscape) и с датой конца доступа (accessUntil): «Круглые ягодицы», декабрь 2026.
 const fixture: Catalog = structuredClone(catalog);
@@ -178,8 +179,10 @@ describe('настоящий каталог: «Круглые ягодицы»',
       accessUntil: '2027-01-31',
       price: { amount: 6900, currency: 'eur' },
     });
-    const mains = c.videos.filter((v) => !v.preview);
+    const mains = c.videos.filter((v) => !v.preview && !v.warmup);
     expect(mains).toHaveLength(8);
+    // разминка в программе есть, тренировкой не считается
+    expect(c.videos.filter((v) => v.warmup).map((v) => v.id)).toEqual(['glutes-warmup']);
     expect(isVideoReady(mains[0])).toBe(true);
     expect(mains[0].cover).toBe('/assets/images/programs/glutes/01.jpg');
     expect(isComingSoon(c)).toBe(false);
@@ -192,5 +195,50 @@ describe('настоящий каталог: «Круглые ягодицы»',
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
     expect(en).toContain('access until 31 January');
+  });
+});
+
+describe('разминка программы (warmup)', () => {
+  /** Фикстура, где у postpartum первой стоит разминка (готовое видео с обложкой). */
+  function withWarmup(ready = true): Catalog {
+    const next = structuredClone(fixture);
+    const c = next.categories.find((x) => x.slug === 'postpartum')!;
+    const first = c.videos.find((v) => !v.preview)!;
+    c.videos.unshift({
+      ...first,
+      id: 'postpartum-warmup',
+      title: { ru: 'Разминка', en: 'Warm-up' },
+      warmup: true,
+      ...(ready ? {} : { providerVideoId: null, durationSec: null }),
+    });
+    return next;
+  }
+
+  it('в счёт тренировок и в правило «Скоро» не входит, в /api/catalog помечена', async () => {
+    const before = await page(programRu, '/programs/postpartum/');
+    const count = before.match(/(\d+) тренировок/)![1];
+    setCatalogForTests(withWarmup());
+    const html = await page(programRu, '/programs/postpartum/');
+    expect(html).toContain(`${count} тренировок`);
+    // в ленте «Что внутри» разминка стоит первой, тренировок столько же
+    expect(html.match(/<li class="prg-ep">/g)).toHaveLength(Number(count) + 1);
+    expect(html.indexOf('Разминка')).toBeGreaterThan(-1);
+    const api = (await (await call(getCatalog)).json()) as { categories: Array<{ slug: string; videos: Array<{ id: string; warmup: boolean }> }> };
+    const videos = api.categories.find((c) => c.slug === 'postpartum')!.videos;
+    expect(videos.filter((v) => v.warmup).map((v) => v.id)).toEqual(['postpartum-warmup']);
+    // неготовая разминка не делает программу «Скоро»
+    setCatalogForTests(withWarmup(false));
+    expect(isComingSoon(catalog.categories.find((x) => x.slug === 'postpartum')!)).toBe(false);
+  });
+
+  it('смотреть разминку может только та, у кого открыта программа', async () => {
+    setCatalogForTests(withWarmup());
+    const key = await streamTestKey();
+    expect((await call(playback, { params: { id: 'postpartum-warmup' }, env: key.env })).status).toBe(401);
+    const stranger = await loginAs();
+    expect((await call(playback, { cookie: stranger.cookie, params: { id: 'postpartum-warmup' }, env: key.env })).status).toBe(403);
+    const owner = await loginAs();
+    await grant(owner.userId, 'postpartum');
+    expect((await call(playback, { cookie: owner.cookie, params: { id: 'postpartum-warmup' }, env: key.env })).status).toBe(200);
   });
 });

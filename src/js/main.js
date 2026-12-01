@@ -394,7 +394,7 @@
       meta = T.bundleMeta(opts.count);
       subtitle = opts.sum ? T.bundleSubtitle(opts.sum) : '';
     } else {
-      var mains = (item.videos || []).filter(function (v) { return !v.preview; });
+      var mains = (item.videos || []).filter(function (v) { return !v.preview && !v.warmup; });
       var seconds = mains.reduce(function (s, v) { return s + (v.durationSec || 0); }, 0);
       // «Скоро»: строки «0 тренировок» нет, «Скоро» стоит внизу на месте кнопки, срок доступа под ним.
       // Продаётся: срок доступа в мете после состава.

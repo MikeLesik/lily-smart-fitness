@@ -4,6 +4,7 @@ import {
   coverSmall,
   isBundleComingSoon,
   isComingSoon,
+  isMainVideo,
   isVideoReady,
   previewOfVideo,
   type CatalogBundle,
@@ -37,13 +38,18 @@ const SEP = ' · ';
  * неготовые на страницах не показываются, о них говорит счёт «открыта 1 из 8» (upcomingCount).
  */
 export function mainVideos(cat: CatalogCategory): CatalogVideo[] {
-  const mains = cat.videos.filter((v) => !v.preview);
+  const mains = cat.videos.filter(isMainVideo);
   return cat.rolling ? mains.filter(isVideoReady) : mains;
+}
+
+/** Готовые разминки программы (warmup): их делают перед каждой тренировкой, в счёт тренировок они не входят. */
+export function warmupVideos(cat: CatalogCategory): CatalogVideo[] {
+  return cat.videos.filter((v) => v.warmup && !v.preview && isVideoReady(v));
 }
 
 /** Сколько тренировок программы, выходящей частями, ещё не вышло; у обычной программы 0. */
 export function upcomingCount(cat: CatalogCategory): number {
-  return cat.rolling ? cat.videos.filter((v) => !v.preview && !isVideoReady(v)).length : 0;
+  return cat.rolling ? cat.videos.filter((v) => isMainVideo(v) && !isVideoReady(v)).length : 0;
 }
 
 /** «Сейчас открыта 1 тренировка из 8. Новые появляются в кабинете по мере выхода.» или пусто. */
@@ -71,7 +77,7 @@ export function previewVideo(cat: CatalogCategory): ReadyVideo | null {
 
 /** Основное видео, к которому относится превью (previewOf), иначе null. */
 function mainOf(cat: CatalogCategory, preview: CatalogVideo): CatalogVideo | null {
-  return preview.previewOf ? (cat.videos.find((v) => v.id === preview.previewOf && !v.preview) ?? null) : null;
+  return preview.previewOf ? (cat.videos.find((v) => v.id === preview.previewOf && isMainVideo(v)) ?? null) : null;
 }
 
 /**
@@ -334,7 +340,8 @@ const EP_SIZES_WIDE = '(min-width: 768px) 20rem, 82vw';
  */
 function insideLane(cat: CatalogCategory, lang: Lang, equipmentNote: string): string {
   const t = STRINGS[lang];
-  const mains = mainVideos(cat);
+  // Разминка стоит в ленте первой: её делают перед каждой тренировкой
+  const mains = [...warmupVideos(cat), ...mainVideos(cat)];
   const cards = mains
     .map((v) => {
       const title = loc(v.title, lang);

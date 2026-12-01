@@ -337,6 +337,27 @@
       },
       "videos": [
         {
+          "id": "glutes-warmup",
+          "title": {
+            "ru": "Разминка",
+            "en": "Warm-up"
+          },
+          "description": {
+            "ru": "Разогрей суставы перед каждой тренировкой: раскрытие таза на четвереньках, полукруги ногой, развороты бедра и складки бёдер сидя.",
+            "en": "Warm up your joints before every workout: hip openers on all fours, leg half-circles, hip rotations and seated hip folds."
+          },
+          "equipment": {
+            "ru": "коврик",
+            "en": "a mat"
+          },
+          "durationSec": 336,
+          "preview": false,
+          "warmup": true,
+          "cover": "/assets/images/programs/glutes/warmup.jpg",
+          "provider": "stream",
+          "providerVideoId": "ae8d21310680c7a089435c5263392c61"
+        },
+        {
           "id": "glutes-01-preview",
           "title": {
             "ru": "Тренировка 1: превью",

@@ -92,6 +92,9 @@
       soon: 'Скоро',
       soonVideos: 'Видео появятся скоро.',
       upcomingNote: 'Новые тренировки появляются здесь по мере выхода.',
+      warmupBefore: 'перед каждой тренировкой',
+      warmupFirst: 'Сначала сделай разминку:',
+      toWorkout: 'Дальше: {title}',
       lockedProgramRolling: 'После покупки откроются готовые тренировки, новые появляются по мере выхода.',
       accessUntil: 'Доступ до\u00a0{date}',
       accessUntilShort: 'доступ до\u00a0{date}',
@@ -186,6 +189,9 @@
       soon: 'Coming soon',
       soonVideos: 'The videos are coming soon.',
       upcomingNote: 'New workouts appear here as they come out.',
+      warmupBefore: 'before every workout',
+      warmupFirst: 'Warm up first:',
+      toWorkout: 'Next: {title}',
       lockedProgramRolling: 'After purchase the released workouts open at once, and new ones appear as they come out.',
       accessUntil: 'Access until {date}',
       accessUntilShort: 'access until {date}',
@@ -385,12 +391,17 @@
    * программы, которая выходит частями (rolling в каталоге): см. upcomingVideos. У обычной открытой программы готовы все.
    */
   function mainVideos(cat) {
-    return cat.videos.filter(function (v) { return !v.preview && v.ready !== false; });
+    return cat.videos.filter(function (v) { return !v.preview && !v.warmup && v.ready !== false; });
   }
 
   /** Тренировки, которые ещё не вышли: в списке программы стоят последними с пометкой «Скоро». */
   function upcomingVideos(cat) {
-    return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && v.ready === false; }) : [];
+    return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && !v.warmup && v.ready === false; }) : [];
+  }
+
+  /** Разминка программы (warmup в каталоге): её делают перед каждой тренировкой; в счёт тренировок не входит. */
+  function warmupVideo(cat) {
+    return cat.videos.find(function (v) { return v.warmup && !v.preview && v.ready !== false; }) || null;
   }
 
   /** «Скоро»: в категории ещё нет видео (признак comingSoon из /api/catalog). Купить нельзя. */
@@ -421,7 +432,7 @@
   /** Основное видео, к которому относится превью. */
   function mainOf(cat, preview) {
     if (!preview.previewOf) return null;
-    return cat.videos.find(function (v) { return v.id === preview.previewOf && !v.preview; }) || null;
+    return cat.videos.find(function (v) { return v.id === preview.previewOf && !v.preview && !v.warmup; }) || null;
   }
 
   /** Строка про превью над кнопками: «Превью тренировок…» или «Первую минуту можно посмотреть бесплатно.» */
@@ -685,6 +696,21 @@
     return '<li><div class="' + cls + ' cab-video--locked">' + inner + '</div></li>';
   }
 
+  /** Строка разминки в списке программы: первой, с пометкой «перед каждой тренировкой». В закрытой программе под замком. */
+  function warmupItem(w, open, cat) {
+    var about = L(w.description).trim();
+    var inner = videoThumb(w, Boolean(cat.landscape)) +
+      '<span class="cab-video-body"><span class="cab-video-title">' + esc(L(w.title)) + '</span>' +
+      '<span class="cab-video-meta">' + esc(duration(w.durationSec) + SEP + t.warmupBefore) + '</span>' +
+      (about ? '<span class="cab-video-about">' + esc(about) + '</span>' : '') +
+      '</span>' +
+      (open ? '' : '<span class="cab-video-state">' + ICON_LOCK + '<span class="visually-hidden">' + esc(t.lockedLabel) + '</span></span>');
+    var cls = 'cab-video' + (w.cover ? ' cab-video--cover' : '');
+    return open
+      ? '<li><a class="' + cls + '" href="#/v/' + esc(w.id) + '">' + inner + '</a></li>'
+      : '<li><div class="' + cls + ' cab-video--locked">' + inner + '</div></li>';
+  }
+
   function renderCategory(slug) {
     var cat = findCategory(slug);
     if (!cat) return renderPrograms();
@@ -724,7 +750,9 @@
 
     // В списке только основные видео: в купленной превью не нужно, в закрытой оно на кнопке.
     var upcoming = upcomingVideos(cat);
-    html += '<ol class="cab-videos">' + mains.map(function (v) { return videoItem(v, open, cat); }).join('') +
+    var warm = warmupVideo(cat);
+    html += '<ol class="cab-videos">' + (warm ? warmupItem(warm, open, cat) : '') +
+      mains.map(function (v) { return videoItem(v, open, cat); }).join('') +
       upcoming.map(function (v) {
         return '<li><div class="cab-video cab-video--locked"><span class="cab-video-body">' +
           '<span class="cab-video-title">' + esc(L(v.title)) + '</span>' +
@@ -835,6 +863,12 @@
       }
       var canBuy = !isSoon(cat) && !cat.free && cat.price;
       return (canBuy ? buyButton(cat.slug, L(cat.title), cat.price, !!endedAt(cat)) : '') + toProgram;
+    }
+    // Разминка: дальше тренировка, на которой остановилась (или первая)
+    if (v.warmup) {
+      var go = hasCategory(cat) ? resumeVideo(cat) : null;
+      return (go ? '<a class="btn-primary" href="#/v/' + esc(go.id) + '">' + esc(fmt(t.toWorkout, { title: L(go.title) })) + '</a>' : '') +
+        '<a class="cab-secondary" href="#/c/' + esc(cat.slug) + '">' + esc(t.toProgram) + '</a>';
     }
     var next = nextVideo(v, cat);
     if (next) {
@@ -987,6 +1021,14 @@
     };
   }
 
+  /** На странице тренировки: «Сначала разминка» со ссылкой на неё (если у программы есть разминка и она открыта). */
+  function warmupNote(v, cat) {
+    var w = warmupVideo(cat);
+    if (!w || v.warmup || v.preview || !hasCategory(cat)) return '';
+    return '<p class="cab-text cab-warmup-note">' + esc(t.warmupFirst) + ' <a class="cab-inline-link" href="#/v/' + esc(w.id) + '">' +
+      esc(L(w.title) + ', ' + duration(w.durationSec)) + '</a></p>';
+  }
+
   function renderVideo(id) {
     var found = findVideo(id);
     // Видео ещё не загружено (ready: false): как будто его нет, сервер ответит 404
@@ -1009,6 +1051,7 @@
           equipmentLine(v, 'cab-watch-equip') +
           '<p class="cab-meta">' + esc(videoMeta(v, cat)) + '</p>' +
           (L(v.description) ? '<p class="cab-video-desc">' + esc(L(v.description)) + '</p>' : '') +
+          warmupNote(v, cat) +
           (v.preview && v.previewOf && !hasCategory(cat) && !isSoon(cat) && !endedAt(cat)
             ? '<p class="cab-text cab-watch-note">' + esc(lockedText(cat)) + '</p>'
             : '') +
