@@ -42,9 +42,13 @@ export function mainVideos(cat: CatalogCategory): CatalogVideo[] {
   return cat.rolling ? mains.filter(isVideoReady) : mains;
 }
 
-/** Готовые разминки программы (warmup): их делают перед каждой тренировкой, в счёт тренировок они не входят. */
+/**
+ * Готовые видео программы помимо тренировок: сначала вступительные (intro, смотрят первым), потом разминки
+ * (warmup, делают перед каждой тренировкой). В счёт тренировок не входят.
+ */
 export function warmupVideos(cat: CatalogCategory): CatalogVideo[] {
-  return cat.videos.filter((v) => v.warmup && !v.preview && isVideoReady(v));
+  const extra = cat.videos.filter((v) => (v.intro || v.warmup) && !v.preview && isVideoReady(v));
+  return [...extra.filter((v) => v.intro), ...extra.filter((v) => !v.intro)];
 }
 
 /** Сколько тренировок программы, выходящей частями, ещё не вышло; у обычной программы 0. */
@@ -340,7 +344,7 @@ const EP_SIZES_WIDE = '(min-width: 768px) 20rem, 82vw';
  */
 function insideLane(cat: CatalogCategory, lang: Lang, equipmentNote: string): string {
   const t = STRINGS[lang];
-  // Разминка стоит в ленте первой: её делают перед каждой тренировкой
+  // Вступительное видео и разминка стоят в ленте первыми
   const mains = [...warmupVideos(cat), ...mainVideos(cat)];
   const cards = mains
     .map((v) => {

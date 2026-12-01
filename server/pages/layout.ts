@@ -6,7 +6,7 @@ export const ASSET_VERSIONS = {
   variables: 4,
   reset: 3,
   components: 12,
-  cabinet: 13,
+  cabinet: 14,
   buyCss: 3,
   programsCss: 9,
   buyJs: 5,

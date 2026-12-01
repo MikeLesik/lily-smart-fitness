@@ -93,6 +93,7 @@
       soonVideos: 'Видео появятся скоро.',
       upcomingNote: 'Новые тренировки появляются здесь по мере выхода.',
       warmupBefore: 'перед каждой тренировкой',
+      introBefore: 'посмотри перед началом',
       warmupFirst: 'Сначала сделай разминку:',
       toWorkout: 'Дальше: {title}',
       lockedProgramRolling: 'После покупки откроются готовые тренировки, новые появляются по мере выхода.',
@@ -190,6 +191,7 @@
       soonVideos: 'The videos are coming soon.',
       upcomingNote: 'New workouts appear here as they come out.',
       warmupBefore: 'before every workout',
+      introBefore: 'watch before you start',
       warmupFirst: 'Warm up first:',
       toWorkout: 'Next: {title}',
       lockedProgramRolling: 'After purchase the released workouts open at once, and new ones appear as they come out.',
@@ -391,12 +393,17 @@
    * программы, которая выходит частями (rolling в каталоге): см. upcomingVideos. У обычной открытой программы готовы все.
    */
   function mainVideos(cat) {
-    return cat.videos.filter(function (v) { return !v.preview && !v.warmup && v.ready !== false; });
+    return cat.videos.filter(function (v) { return !v.preview && !v.warmup && !v.intro && v.ready !== false; });
   }
 
   /** Тренировки, которые ещё не вышли: в списке программы стоят последними с пометкой «Скоро». */
   function upcomingVideos(cat) {
-    return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && !v.warmup && v.ready === false; }) : [];
+    return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && !v.warmup && !v.intro && v.ready === false; }) : [];
+  }
+
+  /** Вступительное видео программы (intro в каталоге): его смотрят первым; в счёт тренировок не входит. */
+  function introVideo(cat) {
+    return cat.videos.find(function (v) { return v.intro && !v.preview && v.ready !== false; }) || null;
   }
 
   /** Разминка программы (warmup в каталоге): её делают перед каждой тренировкой; в счёт тренировок не входит. */
@@ -432,7 +439,7 @@
   /** Основное видео, к которому относится превью. */
   function mainOf(cat, preview) {
     if (!preview.previewOf) return null;
-    return cat.videos.find(function (v) { return v.id === preview.previewOf && !v.preview && !v.warmup; }) || null;
+    return cat.videos.find(function (v) { return v.id === preview.previewOf && !v.preview && !v.warmup && !v.intro; }) || null;
   }
 
   /** Строка про превью над кнопками: «Превью тренировок…» или «Первую минуту можно посмотреть бесплатно.» */
@@ -696,12 +703,15 @@
     return '<li><div class="' + cls + ' cab-video--locked">' + inner + '</div></li>';
   }
 
-  /** Строка разминки в списке программы: первой, с пометкой «перед каждой тренировкой». В закрытой программе под замком. */
+  /**
+   * Строка разминки или вступительного видео: с пометкой «перед каждой тренировкой» / «посмотри перед началом».
+   * В закрытой программе под замком.
+   */
   function warmupItem(w, open, cat) {
     var about = L(w.description).trim();
     var inner = videoThumb(w, Boolean(cat.landscape)) +
       '<span class="cab-video-body"><span class="cab-video-title">' + esc(L(w.title)) + '</span>' +
-      '<span class="cab-video-meta">' + esc(duration(w.durationSec) + SEP + t.warmupBefore) + '</span>' +
+      '<span class="cab-video-meta">' + esc(duration(w.durationSec) + SEP + (w.intro ? t.introBefore : t.warmupBefore)) + '</span>' +
       (about ? '<span class="cab-video-about">' + esc(about) + '</span>' : '') +
       '</span>' +
       (open ? '' : '<span class="cab-video-state">' + ICON_LOCK + '<span class="visually-hidden">' + esc(t.lockedLabel) + '</span></span>');
@@ -732,7 +742,10 @@
       return;
     }
 
+    var lead = introVideo(cat);
     if (open) {
+      // Вступительное видео стоит над кнопкой «Начать»: его смотрят первым (решение Михаила 01.12.2026)
+      if (lead) html += '<ul class="cab-videos cab-videos--lead">' + warmupItem(lead, true, cat) + '</ul>';
       var v = resumeVideo(cat);
       if (v) {
         var label = resumable(v) ? fmt(t.continueFrom, { time: clock(state.progress[v.id].seconds) }) : actionLabel(cat);
@@ -751,7 +764,7 @@
     // В списке только основные видео: в купленной превью не нужно, в закрытой оно на кнопке.
     var upcoming = upcomingVideos(cat);
     var warm = warmupVideo(cat);
-    html += '<ol class="cab-videos">' + (warm ? warmupItem(warm, open, cat) : '') +
+    html += '<ol class="cab-videos">' + (lead && !open ? warmupItem(lead, false, cat) : '') + (warm ? warmupItem(warm, open, cat) : '') +
       mains.map(function (v) { return videoItem(v, open, cat); }).join('') +
       upcoming.map(function (v) {
         return '<li><div class="cab-video cab-video--locked"><span class="cab-video-body">' +
@@ -864,8 +877,14 @@
       var canBuy = !isSoon(cat) && !cat.free && cat.price;
       return (canBuy ? buyButton(cat.slug, L(cat.title), cat.price, !!endedAt(cat)) : '') + toProgram;
     }
+    // Вступительное видео: дальше разминка, если она есть, иначе тренировка
+    if (v.intro && hasCategory(cat) && warmupVideo(cat)) {
+      var w = warmupVideo(cat);
+      return '<a class="btn-primary" href="#/v/' + esc(w.id) + '">' + esc(fmt(t.toWorkout, { title: L(w.title) })) + '</a>' +
+        '<a class="cab-secondary" href="#/c/' + esc(cat.slug) + '">' + esc(t.toProgram) + '</a>';
+    }
     // Разминка: дальше тренировка, на которой остановилась (или первая)
-    if (v.warmup) {
+    if (v.warmup || v.intro) {
       var go = hasCategory(cat) ? resumeVideo(cat) : null;
       return (go ? '<a class="btn-primary" href="#/v/' + esc(go.id) + '">' + esc(fmt(t.toWorkout, { title: L(go.title) })) + '</a>' : '') +
         '<a class="cab-secondary" href="#/c/' + esc(cat.slug) + '">' + esc(t.toProgram) + '</a>';
@@ -1024,7 +1043,7 @@
   /** На странице тренировки: «Сначала разминка» со ссылкой на неё (если у программы есть разминка и она открыта). */
   function warmupNote(v, cat) {
     var w = warmupVideo(cat);
-    if (!w || v.warmup || v.preview || !hasCategory(cat)) return '';
+    if (!w || v.warmup || v.intro || v.preview || !hasCategory(cat)) return '';
     return '<p class="cab-text cab-warmup-note">' + esc(t.warmupFirst) + ' <a class="cab-inline-link" href="#/v/' + esc(w.id) + '">' +
       esc(L(w.title) + ', ' + duration(w.durationSec)) + '</a></p>';
   }

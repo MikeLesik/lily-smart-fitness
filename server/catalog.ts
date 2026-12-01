@@ -33,6 +33,12 @@ export interface CatalogVideo {
    * «Скоро» не входит. Доступ как у тренировок (право на программу). В кабинете стоит первой и есть ссылка с каждой тренировки.
    */
   warmup?: boolean;
+  /**
+   * Вступительное видео программы: его смотрят первым, до тренировок (в `glutes` это «Как дышать»).
+   * Как и разминка, это не тренировка: в счёт, прогресс и правило «Скоро» не входит; доступ как у тренировок.
+   * В кабинете стоит над кнопкой «Начать».
+   */
+  intro?: boolean;
 }
 
 export interface LocalizedList {
@@ -127,9 +133,9 @@ export function paidCategories(): CatalogCategory[] {
   return publishedCategories().filter((c) => !c.free && c.price !== null);
 }
 
-/** Тренировка программы: не превью и не разминка. */
+/** Тренировка программы: не превью, не разминка и не вступительное видео. */
 export function isMainVideo(video: CatalogVideo): boolean {
-  return !video.preview && !video.warmup;
+  return !video.preview && !video.warmup && !video.intro;
 }
 
 /** Видео готово: загружено в Stream (есть providerVideoId) и известна длительность. */
@@ -248,6 +254,7 @@ export function publicCatalog() {
         preview: v.preview,
         previewOf: v.previewOf ?? null,
         warmup: Boolean(v.warmup),
+        intro: Boolean(v.intro),
         cover: v.cover ?? null,
         ready: isVideoReady(v),
       })),

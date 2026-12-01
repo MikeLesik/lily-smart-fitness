@@ -179,8 +179,10 @@ describe('настоящий каталог: «Круглые ягодицы»',
       accessUntil: '2027-01-31',
       price: { amount: 6900, currency: 'eur' },
     });
-    const mains = c.videos.filter((v) => !v.preview && !v.warmup);
+    const mains = c.videos.filter((v) => !v.preview && !v.warmup && !v.intro);
     expect(mains).toHaveLength(8);
+    // вступительное видео «Как дышать» в программе есть, тренировкой не считается
+    expect(c.videos.filter((v) => v.intro).map((v) => v.id)).toEqual(['glutes-breathing']);
     // разминка в программе есть, тренировкой не считается
     expect(c.videos.filter((v) => v.warmup).map((v) => v.id)).toEqual(['glutes-warmup']);
     expect(isVideoReady(mains[0])).toBe(true);
@@ -240,5 +242,44 @@ describe('разминка программы (warmup)', () => {
     const owner = await loginAs();
     await grant(owner.userId, 'postpartum');
     expect((await call(playback, { cookie: owner.cookie, params: { id: 'postpartum-warmup' }, env: key.env })).status).toBe(200);
+  });
+});
+
+describe('вступительное видео программы (intro)', () => {
+  /** Фикстура, где у postpartum есть вступительное видео и разминка (в каталоге разминка записана раньше). */
+  function withIntro(): Catalog {
+    const next = structuredClone(fixture);
+    const c = next.categories.find((x) => x.slug === 'postpartum')!;
+    const first = c.videos.find((v) => !v.preview)!;
+    c.videos.unshift(
+      { ...first, id: 'postpartum-warmup', title: { ru: 'Разминка', en: 'Warm-up' }, warmup: true },
+      { ...first, id: 'postpartum-intro', title: { ru: 'Как дышать', en: 'How to breathe' }, intro: true },
+    );
+    return next;
+  }
+
+  it('тренировкой не считается, в ленте стоит первым, перед разминкой', async () => {
+    const before = await page(programRu, '/programs/postpartum/');
+    const count = before.match(/(\d+) тренировок/)![1];
+    setCatalogForTests(withIntro());
+    const html = await page(programEn, '/en/programs/postpartum/');
+    const ru = await page(programRu, '/programs/postpartum/');
+    expect(ru).toContain(`${count} тренировок`);
+    expect(ru.match(/<li class="prg-ep">/g)).toHaveLength(Number(count) + 2);
+    // EN-лента подписывает карточки текстом: порядок виден по названиям
+    expect(html.indexOf('How to breathe')).toBeGreaterThan(-1);
+    expect(html.indexOf('How to breathe')).toBeLessThan(html.indexOf('Warm-up'));
+    const api = (await (await call(getCatalog)).json()) as { categories: Array<{ slug: string; videos: Array<{ id: string; intro: boolean }> }> };
+    expect(api.categories.find((c) => c.slug === 'postpartum')!.videos.filter((v) => v.intro).map((v) => v.id)).toEqual(['postpartum-intro']);
+    expect(isComingSoon(catalog.categories.find((x) => x.slug === 'postpartum')!)).toBe(false);
+  });
+
+  it('смотреть его может только та, у кого открыта программа', async () => {
+    setCatalogForTests(withIntro());
+    const key = await streamTestKey();
+    expect((await call(playback, { params: { id: 'postpartum-intro' }, env: key.env })).status).toBe(401);
+    const owner = await loginAs();
+    await grant(owner.userId, 'postpartum');
+    expect((await call(playback, { cookie: owner.cookie, params: { id: 'postpartum-intro' }, env: key.env })).status).toBe(200);
   });
 });

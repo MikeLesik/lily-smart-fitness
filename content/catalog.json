@@ -337,6 +337,23 @@
       },
       "videos": [
         {
+          "id": "glutes-breathing",
+          "title": {
+            "ru": "Как дышать",
+            "en": "How to breathe"
+          },
+          "description": {
+            "ru": "Что значит «дышим диафрагмой» и «раскрываем рёбра»: вдох в рёбра на движении вниз, выдох снизу живота. Посмотри перед первой тренировкой.",
+            "en": "What “breathe with the diaphragm” and “open the ribs” mean: breathe into the ribs on the way down and exhale from the lower belly. Watch it before your first workout."
+          },
+          "durationSec": 51,
+          "preview": false,
+          "intro": true,
+          "cover": "/assets/images/programs/glutes/breathing.jpg",
+          "provider": "stream",
+          "providerVideoId": "270fffb6326d6e2b47d6d43d1c463dc4"
+        },
+        {
           "id": "glutes-warmup",
           "title": {
             "ru": "Разминка",
