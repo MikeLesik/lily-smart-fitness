@@ -10,6 +10,11 @@
 (function () {
   'use strict';
 
+  // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
+  // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
+  // Вернуть знак: поставить true (тогда у плеера платного видео снова нет своего полноэкранного режима, иначе знак пропадёт).
+  var WATERMARK = false;
+
   // Тексты: черновик до согласования с Лилей. Язык берётся из <html lang>.
   var I18N = {
     ru: {
@@ -1074,7 +1079,7 @@
           (v.preview && v.previewOf && !hasCategory(cat) && !isSoon(cat) && !endedAt(cat)
             ? '<p class="cab-text cab-watch-note">' + esc(lockedText(cat)) + '</p>'
             : '') +
-          (paid ? '<div class="cab-actions cab-fs-actions" id="fs" hidden><button type="button" class="cab-secondary" data-action="fullscreen">' + esc(t.fullscreen) + '</button></div>' : '') +
+          (paid && WATERMARK ? '<div class="cab-actions cab-fs-actions" id="fs" hidden><button type="button" class="cab-secondary" data-action="fullscreen">' + esc(t.fullscreen) + '</button></div>' : '') +
           '<div class="cab-actions" id="after">' + afterLink(v, cat) + '</div>' +
         '</div>' +
       '</div>';
@@ -1102,12 +1107,13 @@
       iframe.title = L(v.title);
       // Платное видео: без встроенного полноэкранного режима плеера, иначе водяной знак пропадёт.
       // Вместо него своя кнопка разворачивает контейнер вместе со знаком.
-      iframe.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture' + (paid ? '' : '; fullscreen');
-      iframe.allowFullscreen = !paid;
+      var marked = paid && WATERMARK;
+      iframe.allow = 'accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture' + (marked ? '' : '; fullscreen');
+      iframe.allowFullscreen = !marked;
       box.innerHTML = '';
       box.appendChild(iframe);
-      var stopMark = paid && state.user ? startWatermark(box, state.user.email) : null;
-      if (paid) setupFullscreen(box);
+      var stopMark = marked && state.user ? startWatermark(box, state.user.email) : null;
+      if (marked) setupFullscreen(box);
       var stopProgress = state.user
         ? attachProgress(iframe, v, function () {
           // Досмотрела последнее: «К программе» меняется на «Ко всем программам».
