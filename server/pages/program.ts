@@ -16,6 +16,7 @@ import {
   STRINGS,
   accessText,
   accessVars,
+  dayMonth,
   duration,
   fmt,
   formatPrice,
@@ -31,8 +32,27 @@ import { pageUrl, renderDocument } from './layout';
 
 const SEP = ' · ';
 
+/**
+ * Основные видео программы. У программы, которая выходит частями (rolling), только уже готовые:
+ * неготовые на страницах не показываются, о них говорит счёт «открыта 1 из 8» (upcomingCount).
+ */
 export function mainVideos(cat: CatalogCategory): CatalogVideo[] {
-  return cat.videos.filter((v) => !v.preview);
+  const mains = cat.videos.filter((v) => !v.preview);
+  return cat.rolling ? mains.filter(isVideoReady) : mains;
+}
+
+/** Сколько тренировок программы, выходящей частями, ещё не вышло; у обычной программы 0. */
+export function upcomingCount(cat: CatalogCategory): number {
+  return cat.rolling ? cat.videos.filter((v) => !v.preview && !isVideoReady(v)).length : 0;
+}
+
+/** «Сейчас открыта 1 тренировка из 8. Новые появляются в кабинете по мере выхода.» или пусто. */
+function rollingNote(cat: CatalogCategory, lang: Lang): string {
+  const up = upcomingCount(cat);
+  if (!up || isComingSoon(cat)) return '';
+  const t = STRINGS[lang];
+  const n = mainVideos(cat).length;
+  return `<p class="prg-note">${esc(fmt(plural(n, t.rollingNoteForms, lang), { n, total: n + up }) + ' ' + t.rollingMore)}</p>`;
 }
 
 type ReadyVideo = CatalogVideo & { durationSec: number };
@@ -54,12 +74,16 @@ function mainOf(cat: CatalogCategory, preview: CatalogVideo): CatalogVideo | nul
   return preview.previewOf ? (cat.videos.find((v) => v.id === preview.previewOf && !v.preview) ?? null) : null;
 }
 
-/** Обложка тренировки 9:16: уменьшенная копия -480 и полная 1080 в srcset. */
-function coverImg(src: string, alt: string, className: string, sizes: string): string {
+/**
+ * Обложка тренировки: уменьшенная копия -480 и полная в srcset.
+ * Вертикальная 9:16 (480×854 и 1080×1920) или, в программе с landscape, горизонтальная 16:9 (854×480 и 1920×1080).
+ */
+function coverImg(src: string, alt: string, className: string, sizes: string, wide = false): string {
   const small = coverSmall(src);
+  const [sw, sh, fw] = wide ? [854, 480, 1920] : [480, 854, 1080];
   return (
-    `<img class="${esc(className)}" src="${esc(small)}" srcset="${esc(small)} 480w, ${esc(src)} 1080w" sizes="${esc(sizes)}"` +
-    ` alt="${esc(alt)}" width="480" height="854" loading="lazy" decoding="async">`
+    `<img class="${esc(className)}" src="${esc(small)}" srcset="${esc(small)} ${sw}w, ${esc(src)} ${fw}w" sizes="${esc(sizes)}"` +
+    ` alt="${esc(alt)}" width="${sw}" height="${sh}" loading="lazy" decoding="async">`
   );
 }
 
@@ -92,6 +116,12 @@ export function countMeta(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   if (isComingSoon(cat)) return t.soon;
   const mains = mainVideos(cat);
+  const up = upcomingCount(cat);
+  // Выходит частями: «8 тренировок · открыта 1» (минуты всей программы ещё неизвестны)
+  if (up > 0) {
+    const all = mains.length + up;
+    return `${all} ${plural(all, t.workoutForms, lang)}${SEP}${fmt(plural(mains.length, t.openForms, lang), { n: mains.length })}`;
+  }
   const total = mains.reduce((s, v) => s + (v.durationSec ?? 0), 0);
   return `${mains.length} ${plural(mains.length, t.workoutForms, lang)}${SEP}${duration(total, lang)}`;
 }
@@ -165,7 +195,7 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
       eager: true,
     }) +
     `<div class="prg-hero-offer">` +
-    `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat.accessDays, lang))}</p>` +
+    `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
     `<p class="prg-price"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(t.oneTime)}</span></p>` +
     actions +
     `</div>` +
@@ -175,6 +205,8 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
 
 /** Размер постера в плеере: на телефоне до 17,5rem, с 768 px до 20rem. */
 const PLAYER_SIZES = '(min-width: 768px) 20rem, 17.5rem';
+/** Горизонтальный плеер: на телефоне во всю ширину, с 768 px до 34rem. */
+const PLAYER_SIZES_WIDE = '(min-width: 768px) 34rem, 100vw';
 
 function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): string {
   const t = STRINGS[lang];
@@ -189,11 +221,11 @@ function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): 
     `<h2 class="prg-h2" id="prg-preview-title">${esc(each ? t.previewTitleEach : t.previewTitle)}</h2>` +
     `<p class="prg-lead">${esc(each ? t.previewTextEach : fmt(t.previewText, { part: previewPart(preview.durationSec, lang) }))}</p>` +
     `</div>` +
-    `<div class="prg-player${poster.isCover ? ' prg-player--card' : ''}" data-preview="${esc(preview.id)}" data-poster="${esc(poster.src)}"` +
+    `<div class="prg-player${poster.isCover ? ' prg-player--card' : ''}${cat.landscape ? ' prg-player--wide' : ''}" data-preview="${esc(preview.id)}" data-poster="${esc(poster.src)}"` +
     ` data-frame-title="${esc(previewFrameTitle(cat, preview, lang))}"` +
     ` data-msg-loading="${esc(t.previewLoading)}" data-msg-unavailable="${esc(t.previewUnavailable)}" data-msg-network="${esc(t.previewNetwork)}">` +
     (poster.isCover
-      ? coverImg(poster.src, '', 'prg-player-poster', PLAYER_SIZES)
+      ? coverImg(poster.src, '', 'prg-player-poster', cat.landscape ? PLAYER_SIZES_WIDE : PLAYER_SIZES, Boolean(cat.landscape))
       : picture({
           src: poster.src,
           alt: '',
@@ -284,6 +316,7 @@ function insideSection(cat: CatalogCategory, lang: Lang, preview: (CatalogVideo 
     `<h2 class="prg-h2" id="prg-inside-title">${esc(t.insideTitle)}</h2>` +
     `<p class="prg-meta">${esc(countMeta(cat, lang))}</p>` +
     `<ul class="prg-items${mains.length > 4 ? ' prg-items--compact' : ''}">${rows.join('')}</ul>` +
+    rollingNote(cat, lang) +
     equipmentNote +
     `</section>`
   );
@@ -291,6 +324,8 @@ function insideSection(cat: CatalogCategory, lang: Lang, preview: (CatalogVideo 
 
 /** Размер карточки ленты: на телефоне около половины ширины, с 768 px колонка сетки. */
 const EP_SIZES = '(min-width: 768px) 11rem, 48vw';
+/** Горизонтальная обложка в ленте: на телефоне почти во всю ширину, с 768 px колонка сетки. */
+const EP_SIZES_WIDE = '(min-width: 768px) 20rem, 82vw';
 
 /**
  * «Что внутри» лентой карточек: обложка 9:16, краткое описание, кнопка своего превью.
@@ -307,7 +342,13 @@ function insideLane(cat: CatalogCategory, lang: Lang, equipmentNote: string): st
       const eq = loc(v.equipment, lang).trim();
       const showText = lang !== 'ru' || !v.cover;
       const image = v.cover
-        ? coverImg(v.cover, fmt(t.epAlt, { title, d }) + (eq ? `. ${fmt(t.videoEquipment, { list: eq })}` : ''), 'prg-ep-cover', EP_SIZES)
+        ? coverImg(
+            v.cover,
+            fmt(t.epAlt, { title, d }) + (eq ? `. ${fmt(t.videoEquipment, { list: eq })}` : ''),
+            'prg-ep-cover',
+            cat.landscape ? EP_SIZES_WIDE : EP_SIZES,
+            Boolean(cat.landscape),
+          )
         : picture({ src: coverOf(cat), alt: '', width: 480, height: 600, className: 'prg-ep-cover', pictureClass: 'prg-ep-picture' });
       const text = showText
         ? `<p class="prg-ep-title">${esc(title)}</p>` +
@@ -338,7 +379,8 @@ function insideLane(cat: CatalogCategory, lang: Lang, equipmentNote: string): st
     `<section class="prg-section prg-inside prg-inside--eps" aria-labelledby="prg-inside-title">` +
     `<h2 class="prg-h2" id="prg-inside-title">${esc(t.insideTitle)}</h2>` +
     `<p class="prg-meta">${esc(countMeta(cat, lang))}</p>` +
-    `<ul class="prg-eps${lang !== 'ru' ? ' prg-eps--text' : ''}">${cards}</ul>` +
+    `<ul class="prg-eps${lang !== 'ru' ? ' prg-eps--text' : ''}${cat.landscape ? ' prg-eps--wide' : ''}">${cards}</ul>` +
+    rollingNote(cat, lang) +
     equipmentNote +
     `</section>`
   );
@@ -397,9 +439,17 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
   return (
     `<section class="prg-section prg-buy" id="buy" aria-labelledby="prg-buy-title">` +
     `<div class="prg-buy-box">` +
-    `<h2 class="prg-h2" id="prg-buy-title">${esc(cat.accessDays ? fmt(t.buyTitleTerm, accessVars(cat.accessDays, lang)) : t.buyTitle)}</h2>` +
+    `<h2 class="prg-h2" id="prg-buy-title">${esc(
+      cat.accessUntil
+        ? fmt(t.buyTitleUntil, { date: dayMonth(cat.accessUntil, lang) })
+        : cat.accessDays
+          ? fmt(t.buyTitleTerm, accessVars(cat.accessDays, lang))
+          : t.buyTitle,
+    )}</h2>` +
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
-    `<ul class="prg-list prg-list--compact">${t.buyPoints.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` +
+    `<ul class="prg-list prg-list--compact">${[...t.buyPoints, ...(upcomingCount(cat) ? [t.buyPointRolling] : [])]
+      .map((p) => `<li>${esc(p)}</li>`)
+      .join('')}</ul>` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${russia}</div>` +
     `<p class="prg-pay-note">${esc(t.russiaPayNote)}</p>` +
     `<p class="prg-note">${esc(t.promoNote)}</p>` +
@@ -429,7 +479,13 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
   const title = loc(cat.title, lang);
   const own = (cat.faq ?? []).map((f) => ({ q: loc(f.q, lang), a: esc(loc(f.a, lang)) }));
   const general = t.faq.map((f) => {
-    let a = esc(cat.accessDays && f.aTerm ? fmt(f.aTerm, accessVars(cat.accessDays, lang)) : f.a);
+    let a = esc(
+      cat.accessUntil && f.aUntil
+        ? fmt(f.aUntil, { date: dayMonth(cat.accessUntil, lang) })
+        : cat.accessDays && f.aTerm
+          ? fmt(f.aTerm, accessVars(cat.accessDays, lang))
+          : f.a,
+    );
     if (f.link === 'telegram-russia') {
       a += ` <a href="${esc(telegramLink(fmt(t.telegramRussia, { title })))}" target="_blank" rel="noopener">${esc(t.faqTelegramLink)}</a>`;
     }
@@ -458,7 +514,7 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
   const cover = coverOf(cat);
   const description =
     loc(cat.description, lang) ||
-    `${title}: ${loc(cat.subtitle, lang)}. ${countMeta(cat, lang).replace(/ /g, ' ')}, ${accessText(cat.accessDays, lang)}.`;
+    `${title}: ${loc(cat.subtitle, lang)}. ${countMeta(cat, lang).replace(/ /g, ' ')}, ${accessText(cat, lang)}.`;
   const price = cat.price!;
   const image = `${SITE}${cover}`;
 

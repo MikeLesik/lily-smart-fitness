@@ -18,7 +18,7 @@ function card(cat: CatalogCategory, lang: Lang, index: number): string {
   // «Скоро»: на месте «Купить» спокойная надпись, в мете цена и срок доступа (если он есть)
   const meta =
     (soon ? '' : `<span>${esc(countMeta(cat, lang))}</span>`) +
-    (cat.accessDays ? `<span>${esc(accessText(cat.accessDays, lang))}</span>` : '');
+    (cat.accessDays || cat.accessUntil ? `<span>${esc(accessText(cat, lang))}</span>` : '');
   const primary = soon
     ? `<p class="prg-soon">${esc(t.soon)}</p>`
     : `<a class="btn-primary" href="${href}#buy" data-buy="${esc(cat.slug)}" data-buy-title="${esc(title)}" data-buy-price="${esc(price)}">` +

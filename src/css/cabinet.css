@@ -656,6 +656,13 @@ a.cab-video:hover .cab-video-title {
   border-radius: var(--radius-md);
 }
 
+/* Горизонтальная программа (landscape в каталоге): миниатюра 16:9 */
+.cab-video-cover--wide {
+  flex-basis: 6.75rem;
+  width: 6.75rem;
+  aspect-ratio: 16 / 9;
+}
+
 .cab-video--cover .cab-video-state {
   align-self: center;
 }
@@ -700,6 +707,13 @@ a.cab-video:hover .cab-video-title {
   background: var(--warm-black);
   border-radius: var(--radius-md);
   overflow: hidden;
+}
+
+/* Горизонтальное видео 16:9: на телефоне во всю ширину; если телефон повернуть, почти во весь экран по высоте */
+.cab-player--wide {
+  width: min(100%, calc((100vh - 1rem) * 16 / 9));
+  width: min(100%, calc((100svh - 1rem) * 16 / 9));
+  aspect-ratio: 16 / 9;
 }
 
 .cab-player iframe {
@@ -952,6 +966,17 @@ a.cab-video:hover .cab-video-title {
 
   .cab-watch-info {
     padding-top: 0.5rem;
+  }
+
+  /* Горизонтальное видео: плеер во всю ширину страницы, текст под ним */
+  .cab-watch--wide {
+    display: block;
+  }
+
+  .cab-watch--wide .cab-player {
+    width: min(100%, calc((100vh - 12rem) * 16 / 9));
+    width: min(100%, calc((100svh - 12rem) * 16 / 9));
+    margin: 0.5rem auto var(--space-md);
   }
 }
 

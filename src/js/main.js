@@ -323,7 +323,14 @@
       bundleMeta: function (n) { return n + ' ' + plural(n, ['программа', 'программы', 'программ']) + ' и все новые'; },
       bundleSubtitle: function (sum) { return 'Одна оплата вместо ' + sum; },
       meta: function (n, min) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']) + ' · ' + min + ' мин'; },
-      access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); }
+      count: function (n) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']); },
+      access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); },
+      // программа с датой конца доступа (accessUntil в каталоге, «2027-01-31»): «доступ до 31 января»
+      until: function (date) {
+        var p = date.split('-');
+        return 'доступ до ' + Number(p[2]) + ' ' +
+          ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][Number(p[1]) - 1];
+      }
     },
     en: {
       buy: 'Buy',
@@ -333,7 +340,13 @@
       bundleMeta: function (n) { return n + ' ' + (n === 1 ? 'program' : 'programs') + ' and all new ones'; },
       bundleSubtitle: function (sum) { return 'One payment instead of ' + sum; },
       meta: function (n, min) { return n + ' ' + (n === 1 ? 'workout' : 'workouts') + ' · ' + min + ' min'; },
-      access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; }
+      count: function (n) { return n + ' ' + (n === 1 ? 'workout' : 'workouts'); },
+      access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
+      until: function (date) {
+        var p = date.split('-');
+        return 'access until ' + Number(p[2]) + ' ' +
+          ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(p[1]) - 1];
+      }
     }
   }[locale];
 
@@ -375,7 +388,7 @@
     var title = L(item.title);
     var price = formatPrice(item.price);
     var href = opts.href;
-    var meta, subtitle;
+    var meta, subtitle, term = '';
 
     if (opts.bundle) {
       meta = T.bundleMeta(opts.count);
@@ -385,14 +398,18 @@
       var seconds = mains.reduce(function (s, v) { return s + (v.durationSec || 0); }, 0);
       // «Скоро»: строки «0 тренировок» нет, «Скоро» стоит внизу на месте кнопки, срок доступа под ним.
       // Продаётся: срок доступа в мете после состава.
-      meta = item.comingSoon ? '' : T.meta(mains.length, Math.max(1, Math.round(seconds / 60)));
-      if (item.accessDays && meta) meta += ' · ' + T.access(item.accessDays);
+      // Программа выходит частями (rolling): пишем только число тренировок, минут всей программы ещё нет
+      var pending = item.rolling && mains.some(function (v) { return v.ready === false; });
+      meta = item.comingSoon ? '' : pending ? T.count(mains.length) : T.meta(mains.length, Math.max(1, Math.round(seconds / 60)));
+      // Срок: дата конца доступа (accessUntil) сильнее срока в днях
+      term = item.accessUntil ? T.until(item.accessUntil) : item.accessDays ? T.access(item.accessDays) : '';
+      if (term && meta) meta += ' · ' + term;
       subtitle = L(item.subtitle);
     }
 
     var action = item.comingSoon
       ? '<span class="program-card-soon">' + escapeHtml(T.soon) +
-          (item.accessDays ? '<span class="program-card-term">' + escapeHtml(T.access(item.accessDays)) + '</span>' : '') +
+          (term ? '<span class="program-card-term">' + escapeHtml(term) + '</span>' : '') +
         '</span>'
       : '<a class="btn-primary program-card-buy" href="' + escapeHtml(href) + '"' +
           ' data-buy="' + escapeHtml(item.slug) + '"' +

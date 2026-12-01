@@ -23,7 +23,8 @@ export interface CatalogVideo {
   /** «Что понадобится для тренировки», строчными: «коврик и полотенце». */
   equipment?: Localized;
   /** Обложка 9:16, путь от корня сайта: /assets/images/programs/<slug>/01.jpg (1080×1920).
-   *  Рядом всегда лежит уменьшенная копия 480×853 с суффиксом -480: 01-480.jpg. */
+   *  Рядом всегда лежит уменьшенная копия 480×853 с суффиксом -480: 01-480.jpg.
+   *  В программе с landscape обложка 16:9: 1920×1080 и копия 854×480. */
   cover?: string;
   /** Только у превью: id основного видео, к которому оно относится. */
   previewOf?: string;
@@ -60,6 +61,22 @@ export interface CatalogCategory {
   faq?: CatalogFaqItem[];
   /** Срок доступа после покупки в днях. Нет поля = доступ бессрочный. */
   accessDays?: number;
+  /**
+   * Доступ до даты включительно, «2027-01-31» (челлендж с общим концом). Сильнее accessDays: право любой покупки
+   * кончается в конце этого дня по времени Мадрида. После даты программа снова «Скоро»: купить её нельзя.
+   */
+  accessUntil?: string;
+  /**
+   * Видео программы горизонтальные 16:9 (сняты камерой, не телефоном). Тогда обложки тренировок тоже 16:9:
+   * 01.jpg 1920×1080 и 01-480.jpg 854×480; плеер и миниатюры на сайте становятся горизонтальными. Нет поля = вертикальные 9:16.
+   */
+  landscape?: boolean;
+  /**
+   * Программа выходит частями (челлендж): продаётся, как только готова первая тренировка. Неготовые тренировки
+   * (без providerVideoId) это места под будущие: на страницах о них говорит счёт «открыта 1 из 8», в кабинете они «скоро».
+   * Нет поля = обычное правило: продажа открывается, когда готовы все тренировки.
+   */
+  rolling?: boolean;
   videos: CatalogVideo[];
 }
 
@@ -112,12 +129,34 @@ export function isVideoReady(video: CatalogVideo): boolean {
 
 /**
  * «Скоро»: в категории нет основных видео (превью не в счёт) или хотя бы одно основное ещё не готово.
- * Флагов в JSON нет, правило одно на весь сайт: купить нельзя, бесплатный урок без формы.
- * Когда все основные видео готовы, продажа открывается сама.
+ * Правило одно на весь сайт: купить нельзя, бесплатный урок без формы. Когда все основные видео готовы, продажа открывается сама.
+ * Программа, которая выходит частями (rolling): «Скоро», только пока не готово ни одно основное видео.
  */
 export function isComingSoon(category: CatalogCategory): boolean {
   const mains = category.videos.filter((v) => !v.preview);
-  return mains.length === 0 || !mains.every(isVideoReady);
+  if (mains.length === 0) return true;
+  if (category.rolling ? !mains.some(isVideoReady) : !mains.every(isVideoReady)) return true;
+  // Программа с датой конца доступа (accessUntil): после этой даты продавать нечего
+  return Boolean(category.accessUntil) && Math.floor(Date.now() / 1000) > endOfDay(category.accessUntil as string);
+}
+
+/** Конец дня «ГГГГ-ММ-ДД» по времени Мадрида, секунды Unix (23:59:59 местного времени, зимой это 22:59:59 UTC). */
+export function endOfDay(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  const utc = Date.UTC(y, m - 1, d, 23, 59, 59);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(utc));
+  const get = (type: string) => Number(parts.find((x) => x.type === type)?.value ?? 0);
+  const shown = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return Math.floor((utc - (shown - utc)) / 1000);
 }
 
 /** Срок доступа в секундах от момента выдачи; null = бессрочно. */
@@ -129,6 +168,8 @@ export function accessSeconds(scope: string): number | null {
 
 /** Когда закончится право, выданное сейчас (секунды Unix); null = бессрочно. */
 export function accessExpiresAt(scope: string, now: number): number | null {
+  const until = catalog.categories.find((c) => c.slug === scope)?.accessUntil;
+  if (until) return endOfDay(until);
   const sec = accessSeconds(scope);
   return sec === null ? null : now + sec;
 }
@@ -184,6 +225,9 @@ export function publicCatalog() {
       free: c.free,
       price: c.price,
       accessDays: c.accessDays ?? null,
+      accessUntil: c.accessUntil ?? null,
+      landscape: Boolean(c.landscape),
+      rolling: Boolean(c.rolling),
       comingSoon: isComingSoon(c),
       videos: c.videos.map((v) => ({
         id: v.id,

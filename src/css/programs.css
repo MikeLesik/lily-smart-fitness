@@ -245,6 +245,13 @@ html {
   overflow: hidden;
 }
 
+/* Горизонтальная программа (landscape в каталоге): плеер 16:9 во всю ширину колонки */
+.prg-player--wide {
+  width: min(100%, calc((100vh - 10rem) * 16 / 9), 40rem);
+  width: min(100%, calc((100svh - 10rem) * 16 / 9), 40rem);
+  aspect-ratio: 16 / 9;
+}
+
 .prg-player picture,
 .prg-player-poster {
   position: absolute;
@@ -280,6 +287,12 @@ html {
 .prg-player--card .prg-play {
   place-items: center;
   padding-bottom: 4%;
+}
+
+/* Горизонтальная обложка: название стоит слева по центру, поэтому метка ▶ внизу */
+.prg-player--wide.prg-player--card .prg-play {
+  place-items: end center;
+  padding-bottom: 5%;
 }
 
 .prg-play-chip {
@@ -459,6 +472,15 @@ a.prg-item:hover .prg-item-title {
   object-fit: cover;
   background: var(--blush);
   border-radius: var(--radius-md);
+}
+
+/* Горизонтальные обложки 16:9: карточка шире, в ленте видна почти целиком */
+.prg-eps--wide .prg-ep {
+  flex-basis: min(82%, 20rem);
+}
+
+.prg-eps--wide .prg-ep-cover {
+  aspect-ratio: 16 / 9;
 }
 
 .prg-ep-title {
@@ -1012,6 +1034,11 @@ a.prg-item:hover .prg-item-title {
     margin: 0;
   }
 
+  .prg-player--wide {
+    width: min(34rem, 52vw, calc((100vh - 9rem) * 16 / 9));
+    width: min(34rem, 52vw, calc((100svh - 9rem) * 16 / 9));
+  }
+
   .prg-player-msg {
     grid-column: 2;
     margin-left: 0;
@@ -1035,6 +1062,10 @@ a.prg-item:hover .prg-item-title {
     margin: 0;
     padding: 0;
     overflow: visible;
+  }
+
+  .prg-eps--wide {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   }
 
   .prg-ep-desc,

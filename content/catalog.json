@@ -294,6 +294,161 @@
       ]
     },
     {
+      "slug": "glutes",
+      "title": {
+        "ru": "Круглые ягодицы",
+        "en": "Round glutes"
+      },
+      "subtitle": {
+        "ru": "Челлендж с резинкой и гантелью",
+        "en": "A challenge with a band and a dumbbell"
+      },
+      "cover": "/assets/images/programs/glutes.jpg",
+      "free": false,
+      "published": true,
+      "price": {
+        "amount": 6900,
+        "currency": "eur"
+      },
+      "accessUntil": "2027-01-31",
+      "landscape": true,
+      "rolling": true,
+      "description": {
+        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Тренировки выходят по мере готовности, доступ до 31 января.",
+        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. Workouts come out as they are ready, with access until 31 January."
+      },
+      "equipment": {
+        "ru": "резинка и гантель (вместо гантели подойдёт бутылка воды)",
+        "en": "a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
+      },
+      "forWhom": {
+        "ru": [
+          "Хочешь округлить и подтянуть ягодицы дома, без зала",
+          "Есть резинка и гантель или бутылка воды вместо неё",
+          "Готова заниматься около 25 минут и делать каждое движение технично",
+          "Хочешь понимать, что делаешь: Лиля объясняет стопу, дыхание и технику"
+        ],
+        "en": [
+          "You want rounder, firmer glutes at home, without a gym",
+          "You have a resistance band and a dumbbell, or a water bottle instead",
+          "You are ready to train for about 25 minutes and do every movement with good form",
+          "You want to know what you are doing: Lily explains the foot, breathing and technique"
+        ]
+      },
+      "videos": [
+        {
+          "id": "glutes-01-preview",
+          "title": {
+            "ru": "Тренировка 1: превью",
+            "en": "Workout 1: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-01",
+          "cover": "/assets/images/programs/glutes/01.jpg",
+          "provider": "stream",
+          "providerVideoId": "4a452367588a8358eca5bbcb47438a55"
+        },
+        {
+          "id": "glutes-01",
+          "title": {
+            "ru": "Тренировка 1",
+            "en": "Workout 1"
+          },
+          "description": {
+            "ru": "Разогрев с резинкой и три упражнения в два круга: наклон на одной ноге, присед на одной ноге и раскрытие таза у стены. В начале Лиля объясняет четыре точки опоры стопы.",
+            "en": "A band warm-up and three exercises in two rounds: a single-leg hinge, a single-leg squat and a hip opener at the wall. Lily starts with the four support points of the foot."
+          },
+          "equipment": {
+            "ru": "резинка и гантель",
+            "en": "a resistance band and a dumbbell"
+          },
+          "durationSec": 1570,
+          "preview": false,
+          "cover": "/assets/images/programs/glutes/01.jpg",
+          "provider": "stream",
+          "providerVideoId": "b47de753bad6d81acb33b50632611b10"
+        },
+        {
+          "id": "glutes-02",
+          "title": {
+            "ru": "Тренировка 2",
+            "en": "Workout 2"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-03",
+          "title": {
+            "ru": "Тренировка 3",
+            "en": "Workout 3"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-04",
+          "title": {
+            "ru": "Тренировка 4",
+            "en": "Workout 4"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-05",
+          "title": {
+            "ru": "Тренировка 5",
+            "en": "Workout 5"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-06",
+          "title": {
+            "ru": "Тренировка 6",
+            "en": "Workout 6"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-07",
+          "title": {
+            "ru": "Тренировка 7",
+            "en": "Workout 7"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        },
+        {
+          "id": "glutes-08",
+          "title": {
+            "ru": "Тренировка 8",
+            "en": "Workout 8"
+          },
+          "durationSec": null,
+          "preview": false,
+          "provider": "stream",
+          "providerVideoId": null
+        }
+      ]
+    },
+    {
       "slug": "yagodicy",
       "title": {
         "ru": "Сильные ягодицы",

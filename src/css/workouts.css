@@ -171,6 +171,13 @@
   color: var(--text-muted);
 }
 
+/* Маленький телефон: программ две и больше, под лентой появляется «Все программы». Обложка ниже, блок остаётся в один экран */
+@media (max-width: 374px) {
+  .program-card-cover {
+    aspect-ratio: 2 / 1;
+  }
+}
+
 @media (min-width: 1024px) {
   .programs-list {
     display: grid;

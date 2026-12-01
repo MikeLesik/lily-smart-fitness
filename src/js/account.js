@@ -91,6 +91,8 @@
       receiptMissingText: 'Такой покупки в этом кабинете нет.',
       soon: 'Скоро',
       soonVideos: 'Видео появятся скоро.',
+      upcomingNote: 'Новые тренировки появляются здесь по мере выхода.',
+      lockedProgramRolling: 'После покупки откроются готовые тренировки, новые появляются по мере выхода.',
       accessUntil: 'Доступ до\u00a0{date}',
       accessUntilShort: 'доступ до\u00a0{date}',
       accessEnded: 'Доступ закончился {date}',
@@ -183,6 +185,8 @@
       receiptMissingText: 'There is no such purchase in this account.',
       soon: 'Coming soon',
       soonVideos: 'The videos are coming soon.',
+      upcomingNote: 'New workouts appear here as they come out.',
+      lockedProgramRolling: 'After purchase the released workouts open at once, and new ones appear as they come out.',
       accessUntil: 'Access until {date}',
       accessUntilShort: 'access until {date}',
       accessEnded: 'Access ended on {date}',
@@ -376,8 +380,17 @@
 
   /* ---------- прогресс: считаем только основные видео, без превью ---------- */
 
+  /**
+   * Основные видео, которые уже можно смотреть. Неготовые (ready: false) это места под будущие тренировки
+   * программы, которая выходит частями (rolling в каталоге): см. upcomingVideos. У обычной открытой программы готовы все.
+   */
   function mainVideos(cat) {
-    return cat.videos.filter(function (v) { return !v.preview; });
+    return cat.videos.filter(function (v) { return !v.preview && v.ready !== false; });
+  }
+
+  /** Тренировки, которые ещё не вышли: в списке программы стоят последними с пометкой «Скоро». */
+  function upcomingVideos(cat) {
+    return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && v.ready === false; }) : [];
   }
 
   /** «Скоро»: в категории ещё нет видео (признак comingSoon из /api/catalog). Купить нельзя. */
@@ -467,6 +480,11 @@
     return mains.find(function (v) { return !isDone(v); }) || mains[0] || null;
   }
 
+  /** Что откроется после покупки: вся программа или, если она выходит частями, готовые тренировки. */
+  function lockedText(cat) {
+    return upcomingVideos(cat).length ? t.lockedProgramRolling : t.lockedProgram;
+  }
+
   /** «7 тренировок · 137 мин» (только основные видео). Бесплатный урок: только время, без счёта. Видео нет: «Скоро». */
   function countMeta(cat) {
     if (isSoon(cat)) return t.soon;
@@ -533,11 +551,15 @@
     return '<a class="cab-back" href="' + esc(href) + '"><span class="cab-back-label">' + esc(label) + '</span></a>';
   }
 
-  /** Миниатюра обложки тренировки 9:16 (копия -480). Название рядом текстом, поэтому alt пустой. */
-  function videoThumb(v) {
+  /**
+   * Миниатюра обложки тренировки (копия -480): 9:16, в горизонтальной программе (landscape) 16:9.
+   * Название рядом текстом, поэтому alt пустой.
+   */
+  function videoThumb(v, wide) {
     if (!v.cover) return '';
     var small = v.cover.replace(/(\.[a-z0-9]+)$/i, '-480$1');
-    return '<img class="cab-video-cover" src="' + esc(small) + '" alt="" width="480" height="854" loading="lazy" decoding="async">';
+    return '<img class="cab-video-cover' + (wide ? ' cab-video-cover--wide' : '') + '" src="' + esc(small) + '" alt=""' +
+      (wide ? ' width="854" height="480"' : ' width="480" height="854"') + ' loading="lazy" decoding="async">';
   }
 
   function cover(src, eager) {
@@ -649,7 +671,7 @@
       ? '<span class="cab-video-bar" style="width:' + Math.round(Math.min(p.seconds / v.durationSec, 1) * 100) + '%" aria-hidden="true"></span>'
       : '';
     var about = L(v.description).trim();
-    var inner = videoThumb(v) +
+    var inner = videoThumb(v, Boolean(cat.landscape)) +
       '<span class="cab-video-body"><span class="cab-video-title">' + esc(L(v.title)) + '</span>' +
       equipmentLine(v, 'cab-video-equip') +
       '<span class="cab-video-meta">' + esc(meta) + '</span>' +
@@ -696,12 +718,19 @@
         '<div class="cab-actions">' + buyButton(cat.slug, L(cat.title), cat.price, true) + '</div>';
     } else {
       var preview = firstPreview(cat);
-      html += '<p class="cab-text">' + esc((preview ? previewText(cat, preview) + ' ' : '') + t.lockedProgram) + '</p>' +
+      html += '<p class="cab-text">' + esc((preview ? previewText(cat, preview) + ' ' : '') + lockedText(cat)) + '</p>' +
         '<div class="cab-actions">' + buyButton(cat.slug, L(cat.title), cat.price) + (preview ? previewButton(preview) : '') + '</div>';
     }
 
     // В списке только основные видео: в купленной превью не нужно, в закрытой оно на кнопке.
-    html += '<ol class="cab-videos">' + mains.map(function (v) { return videoItem(v, open, cat); }).join('') + '</ol>';
+    var upcoming = upcomingVideos(cat);
+    html += '<ol class="cab-videos">' + mains.map(function (v) { return videoItem(v, open, cat); }).join('') +
+      upcoming.map(function (v) {
+        return '<li><div class="cab-video cab-video--locked"><span class="cab-video-body">' +
+          '<span class="cab-video-title">' + esc(L(v.title)) + '</span>' +
+          '<span class="cab-video-meta">' + esc(t.soon) + '</span></span></div></li>';
+      }).join('') + '</ol>' +
+      (upcoming.length ? '<p class="cab-text cab-upcoming-note">' + esc(t.upcomingNote) + '</p>' : '');
     app.innerHTML = html;
   }
 
@@ -972,15 +1001,16 @@
     document.body.classList.add('cab-wide');
     app.innerHTML =
       back('#/c/' + cat.slug, L(cat.title)) +
-      '<div class="cab-watch">' +
-        '<div class="cab-player" id="player"><p class="cab-player-msg" role="status">' + esc(t.loadingVideo) + '</p></div>' +
+      '<div class="cab-watch' + (cat.landscape ? ' cab-watch--wide' : '') + '">' +
+        // Горизонтальная программа (landscape в каталоге): плеер 16:9
+        '<div class="cab-player' + (cat.landscape ? ' cab-player--wide' : '') + '" id="player"><p class="cab-player-msg" role="status">' + esc(t.loadingVideo) + '</p></div>' +
         '<div class="cab-watch-info">' +
           '<h1 class="cab-title cab-watch-title">' + esc(L(v.title)) + '</h1>' +
           equipmentLine(v, 'cab-watch-equip') +
           '<p class="cab-meta">' + esc(videoMeta(v, cat)) + '</p>' +
           (L(v.description) ? '<p class="cab-video-desc">' + esc(L(v.description)) + '</p>' : '') +
           (v.preview && v.previewOf && !hasCategory(cat) && !isSoon(cat) && !endedAt(cat)
-            ? '<p class="cab-text cab-watch-note">' + esc(t.lockedProgram) + '</p>'
+            ? '<p class="cab-text cab-watch-note">' + esc(lockedText(cat)) + '</p>'
             : '') +
           (paid ? '<div class="cab-actions cab-fs-actions" id="fs" hidden><button type="button" class="cab-secondary" data-action="fullscreen">' + esc(t.fullscreen) + '</button></div>' : '') +
           '<div class="cab-actions" id="after">' + afterLink(v, cat) + '</div>' +

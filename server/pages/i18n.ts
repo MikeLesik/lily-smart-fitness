@@ -29,6 +29,18 @@ const ru = {
   /** Срок доступа программы с accessDays: «доступ 30 дней». */
   accessFor: 'доступ {n} {days}',
   dayForms: ['день', 'дня', 'дней'],
+  /** Программа с датой конца доступа (accessUntil): «доступ до 31 января». */
+  accessUntil: 'доступ до {date}',
+  /** Программа выходит частями (rolling): «8 тренировок · открыта 1» и строка под списком. */
+  openForms: ['открыта {n}', 'открыты {n}', 'открыто {n}'],
+  rollingNoteForms: [
+    'Сейчас открыта {n} тренировка из {total}.',
+    'Сейчас открыты {n} тренировки из {total}.',
+    'Сейчас открыто {n} тренировок из {total}.',
+  ],
+  rollingMore: 'Новые появляются в кабинете по мере выхода.',
+  buyPointRolling: 'Новые тренировки появляются в кабинете по мере выхода',
+  monthsGen: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
   oneTime: 'разовая оплата',
 
   buy: 'Купить · {price}',
@@ -69,6 +81,7 @@ const ru = {
   // Цена
   buyTitle: 'Одна оплата, доступ навсегда',
   buyTitleTerm: 'Одна оплата, доступ на {n} {days}',
+  buyTitleUntil: 'Одна оплата, доступ до {date}',
   buyFor: 'программа «{title}»',
   buyPoints: [
     'Смотри с телефона, планшета или компьютера',
@@ -104,6 +117,7 @@ const ru = {
       q: 'На чём смотреть?',
       a: 'На телефоне, планшете или компьютере, в обычном браузере. Видео остаётся у тебя навсегда, смотри сколько угодно раз.',
       aTerm: 'На телефоне, планшете или компьютере, в обычном браузере. Доступ открыт {n} {days} с момента оплаты, за это время смотри сколько угодно раз.',
+      aUntil: 'На телефоне, планшете или компьютере, в обычном браузере. Доступ открыт до {date} включительно, до этого дня смотри сколько угодно раз.',
     },
     {
       q: 'Я в России. Как оплатить?',
@@ -148,8 +162,8 @@ const ru = {
   switchLangCode: 'en',
 };
 
-/** aTerm: ответ для программы со сроком доступа ({n} {days}); без срока берётся a. */
-type FaqText = { q: string; a: string; aTerm?: string; link?: 'telegram-russia' };
+/** aTerm: ответ для программы со сроком доступа ({n} {days}); aUntil: для программы с датой конца ({date}); иначе берётся a. */
+type FaqText = { q: string; a: string; aTerm?: string; aUntil?: string; link?: 'telegram-russia' };
 export type Strings = typeof ru;
 
 const en: Strings = {
@@ -170,6 +184,16 @@ const en: Strings = {
   forever: 'lifetime access',
   accessFor: '{n} {days} of access',
   dayForms: ['day', 'days', 'days'],
+  accessUntil: 'access until {date}',
+  openForms: ['{n} open now', '{n} open now', '{n} open now'],
+  rollingNoteForms: [
+    '{n} workout of {total} is open now.',
+    '{n} workouts of {total} are open now.',
+    '{n} workouts of {total} are open now.',
+  ],
+  rollingMore: 'New ones appear in your account as they come out.',
+  buyPointRolling: 'New workouts appear in your account as they come out',
+  monthsGen: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   oneTime: 'one-time payment',
 
   buy: 'Buy · {price}',
@@ -206,6 +230,7 @@ const en: Strings = {
 
   buyTitle: 'Pay once, keep it forever',
   buyTitleTerm: 'Pay once, {n} {days} of access',
+  buyTitleUntil: 'Pay once, access until {date}',
   buyFor: 'the “{title}” program',
   buyPoints: [
     'Watch on your phone, tablet or computer',
@@ -238,6 +263,7 @@ const en: Strings = {
       q: 'Where can I watch?',
       a: 'On your phone, tablet or computer, in any browser. The videos stay yours for good, watch them as often as you like.',
       aTerm: 'On your phone, tablet or computer, in any browser. Access lasts {n} {days} from payment, and you can watch as often as you like during that time.',
+      aUntil: 'On your phone, tablet or computer, in any browser. Access lasts until {date} inclusive, and you can watch as often as you like until then.',
     },
     {
       q: 'I am in Russia. How can I pay?',
@@ -349,11 +375,21 @@ export function telegramLink(text: string): string {
   return `${TELEGRAM}?text=${encodeURIComponent(text)}`;
 }
 
-/** «доступ 30 дней» (EN «30 days of access») для программы со сроком, иначе «доступ навсегда». */
-export function accessText(accessDays: number | null | undefined, lang: Lang): string {
+/** «31 января» (EN «31 January») из даты каталога «2027-01-31»; год не пишем, челлендж идёт сейчас. */
+export function dayMonth(date: string, lang: Lang): string {
+  const [, m, d] = date.split('-').map(Number);
+  return `${d} ${STRINGS[lang].monthsGen[m - 1]}`;
+}
+
+/**
+ * «доступ до 31 января» для программы с датой конца (accessUntil), «доступ 30 дней» (EN «30 days of access»)
+ * для программы со сроком, иначе «доступ навсегда».
+ */
+export function accessText(cat: { accessDays?: number | null; accessUntil?: string | null }, lang: Lang): string {
   const t = STRINGS[lang];
-  if (!accessDays) return t.forever;
-  return fmt(t.accessFor, { n: accessDays, days: plural(accessDays, t.dayForms, lang) });
+  if (cat.accessUntil) return fmt(t.accessUntil, { date: dayMonth(cat.accessUntil, lang) });
+  if (!cat.accessDays) return t.forever;
+  return fmt(t.accessFor, { n: cat.accessDays, days: plural(cat.accessDays, t.dayForms, lang) });
 }
 
 /** Подстановки {n} {days} для текстов про срок. */

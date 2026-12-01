@@ -254,7 +254,7 @@ describe('неготовые видео (без providerVideoId)', () => {
     for (const slug of ['yagodicy', 'zaryadka']) expect(catalog.categories.find((x) => x.slug === slug)!.published).toBe(false);
     expect(catalog.bundles.find((b) => b.slug === 'all')!.published).toBe(false);
     const body = await (await call(getCatalog)).json<{ categories: Array<{ slug: string }>; bundles: unknown[] }>();
-    expect(body.categories.map((x) => x.slug)).toEqual(['postpartum', 'free']);
+    expect(body.categories.map((x) => x.slug)).toEqual(['postpartum', 'glutes', 'free']);
     expect(body.bundles).toEqual([]);
   });
 });
