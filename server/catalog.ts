@@ -59,6 +59,8 @@ export interface CatalogCategory {
   cover?: string;
   free: boolean;
   published: boolean;
+  /** Продажа закрыта вручную: на сайте программа стоит как «Скоро», купить нельзя. У кого доступ уже есть, смотрят как раньше. */
+  salesPaused?: boolean;
   price: Price | null;
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
@@ -149,6 +151,7 @@ export function isVideoReady(video: CatalogVideo): boolean {
  * Программа, которая выходит частями (rolling): «Скоро», только пока не готово ни одно основное видео.
  */
 export function isComingSoon(category: CatalogCategory): boolean {
+  if (category.salesPaused) return true;
   const mains = category.videos.filter(isMainVideo);
   if (mains.length === 0) return true;
   if (category.rolling ? !mains.some(isVideoReady) : !mains.every(isVideoReady)) return true;
@@ -164,7 +167,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 19;
+export const CABINET_CLIENT_VERSION = 20;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 

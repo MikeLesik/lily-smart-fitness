@@ -1,7 +1,7 @@
 // Экраны кабинета: гость, открытая и закрытая программа, вид видео (kind).
 import { describe, expect, it } from 'vitest';
 import { $, $$, app, boot, FakeServer, fakeStream, go, setup, text } from './harness';
-import { catalog, glutes, GLUTES_UNTIL, GUEST, me, owns, video, withoutKind, type FxCatalog } from './fixtures';
+import { catalog, glutes, GLUTES_UNTIL, GUEST, me, owns, postpartum, video, withoutKind, type FxCatalog } from './fixtures';
 
 const spies = setup();
 
@@ -230,5 +230,38 @@ describe('вид видео (kind в /api/catalog)', () => {
     const lockedWithKind = app().innerHTML;
     await boot(FakeServer.with(me(), withoutKind(catalog())), { hash: '#/c/glutes' });
     expect(app().innerHTML).toBe(lockedWithKind);
+  });
+});
+
+describe('программа снята с продажи (comingSoon при готовых видео)', () => {
+  /** Каталог, где «Послеродовое восстановление» не продаётся: сервер отдаёт comingSoon, видео на месте. */
+  function pausedCatalog(): FxCatalog {
+    const cat = postpartum();
+    cat.comingSoon = true;
+    return catalog({ categories: [cat] });
+  }
+
+  it('у кого доступ есть, программа открыта как обычно: список тренировок и «Начать»', async () => {
+    const server = FakeServer.with(me({ entitlements: [owns('postpartum')] }), pausedCatalog());
+    await boot(server, { hash: '#/c/postpartum' });
+
+    expect(text($('h1'))).toBe('Послеродовое восстановление');
+    expect(rows().length).toBeGreaterThan(0);
+    expect(rows().every((r) => r.href !== null)).toBe(true);
+    expect(text(app())).toContain('Начать');
+    expect(text(app())).not.toContain('Видео появятся скоро');
+  });
+
+  it('у кого доступа нет: «Скоро», без «Купить» и без списка', async () => {
+    const server = FakeServer.with(me(), pausedCatalog());
+    await boot(server, { hash: '#/c/postpartum' });
+
+    expect(text(app())).toContain('Видео появятся скоро');
+    expect($('[data-buy]')).toBeNull();
+    expect(rows()).toEqual([]);
+
+    await go('#/');
+    expect(text(app())).toContain('Скоро');
+    expect($('[data-buy="postpartum"]')).toBeNull();
   });
 });

@@ -14,6 +14,7 @@
       "cover": "/assets/images/programs/postpartum.jpg",
       "free": false,
       "published": true,
+      "salesPaused": true,
       "price": {
         "amount": 6900,
         "currency": "eur"

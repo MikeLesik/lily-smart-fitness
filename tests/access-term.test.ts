@@ -245,8 +245,8 @@ describe('неготовые видео (без providerVideoId)', () => {
     expect(mains.every((v) => v.equipment?.ru && v.equipment?.en)).toBe(true);
     // Превью у каждой тренировки (схема 26.11): previewOf указывает на основное видео этой же программы
     for (const p of c.videos.filter((v) => v.preview)) expect(mains.map((v) => v.id), p.id).toContain(p.previewOf);
-    // «Скоро», пока не готово хотя бы одно основное видео; неготовое не играет
-    expect(isComingSoon(c)).toBe(!mains.every(isVideoReady));
+    // «Скоро», пока не готово хотя бы одно основное видео или пока продажа закрыта вручную (salesPaused); неготовое не играет
+    expect(isComingSoon(c)).toBe(Boolean(c.salesPaused) || !mains.every(isVideoReady));
     const key = await streamTestKey();
     const first = mains[0];
     if (!isVideoReady(first)) expect((await call(playback, { params: { id: first.id }, env: key.env })).status).toBe(404);
