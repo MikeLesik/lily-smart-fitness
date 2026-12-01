@@ -1,6 +1,7 @@
 # Cloudflare Pages: lily-smart-fitness.
 # Этот файл источник правды для привязок и переменных: настройки в дашборде для них не действуют.
-# Секреты (AUTH_SECRET, RESEND_API_KEY, TURNSTILE_SECRET_KEY) задаются через
+# Секреты (AUTH_SECRET, RESEND_API_KEY, TURNSTILE_SECRET_KEY, STREAM_SIGNING_JWK, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+# ADMIN_EMAILS, TELEGRAM_BOT_TOKEN) задаются через
 #   npx wrangler pages secret put <KEY> --project-name lily-smart-fitness --env preview|production
 # Локально они берутся из .dev.vars (см. .dev.vars.example).
 
@@ -9,6 +10,7 @@ pages_build_output_dir = "./src"
 compatibility_date = "2026-11-01"
 
 # Верхний уровень = предпросмотр (все ветки, кроме main) и локальная разработка.
+# На предпросмотре (APP_ENV = "preview") платное видео отдаётся только админам: он открыт всем и принимает тестовую карту.
 [[d1_databases]]
 binding = "DB"
 database_name = "lily-coach-preview"
@@ -25,8 +27,8 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAGQgZUiRz8xYKB1O"
 STREAM_CUSTOMER_CODE = "7q5xll4rf7nzc3q6"
 STREAM_SIGNING_KEY_ID = "5ea2aea08a2bbcf92c632d8f13322492"
 
-# Боевой сайт lily.coach (ветка main). С 24.11.2026 там версия для правок Лили: Stripe в ТЕСТОВОМ режиме
-# (тестовый ключ и тестовый вебхук на lily.coach) до запуска, см. docs/PLAN-CABINET.md, этап 7.
+# Боевой сайт lily.coach (ветка main). Stripe там боевой с 26.11.2026: настоящий ключ и вебхук на lily.coach.
+# Тестовые оплаты только на предпросмотре и локально. Порядок выкладки и отката: docs/RUNBOOK.md.
 [env.production]
 
 [[env.production.d1_databases]]

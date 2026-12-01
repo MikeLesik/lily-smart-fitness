@@ -1,0 +1,30 @@
+# Проверка перед выкладкой: типы и тесты на каждый пуш и каждый pull request.
+# Cloudflare Pages выкладывает ветку main сам, как только в неё пришёл коммит, и этой проверки не ждёт.
+# Поэтому порядок такой: сначала пуш в рабочую ветку (например, cabinet), зелёная проверка здесь, и только потом main.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Типы и тесты
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

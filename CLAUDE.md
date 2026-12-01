@@ -9,22 +9,25 @@
 - Хостинг: Cloudflare Pages, проект `lily-smart-fitness`, подключён к GitHub-репозиторию MikeLesik/lily-smart-fitness. Каталог сборки `src`, команды сборки нет, функции из `functions/` Pages собирает сам.
 - `wrangler.toml` источник правды для привязок (D1) и переменных: верхний уровень = предпросмотр и локальная разработка (база `lily-coach-preview`), `[env.production]` = lily.coach (база `lily-coach`).
 - Пуш в `main` сразу выкладывает живой сайт lily.coach. **В `main` ничего не пушить и не сливать без явного OK Михаила.** Исключение (решение Михаила 25.11.2026): текстовые правки Лили, которые Михаил присылает в чат (скрин и новый текст), вносить в RU и EN и сразу выкладывать на lily.coach, без вопроса. Всё остальное (структура, код, цены, оплата, удаление блоков) по-прежнему только после OK.
-- Пуш в любую другую ветку собирает предпросмотр `https://<ветка>.lily-smart-fitness.pages.dev` (например, https://cabinet.lily-smart-fitness.pages.dev). Все проверки идут там.
+- Пуш в любую другую ветку собирает предпросмотр `https://<ветка>.lily-smart-fitness.pages.dev` (например, https://cabinet.lily-smart-fitness.pages.dev). Все проверки идут там. Предпросмотр открыт всем и принимает тестовую карту, поэтому платное видео там получают только админы (`APP_ENV = "preview"`, `functions/api/videos/[id]/playback.ts`); превью и бесплатный урок работают у всех.
+- Порядок выкладки (с 01.12.2026): пуш в `cabinet` → GitHub Actions проверяет типы и тесты (`.github/workflows/ci.yml`) → после зелёной проверки и OK Михаила `main`. Cloudflare проверки не ждёт: пуш с упавшими тестами в `main` всё равно выложится, поэтому в `main` идёт только коммит, уже проверенный в `cabinet`. Новая миграция применяется к боевой базе до пуша в `main`. Откат, резервная копия и разбор сбоев: `docs/RUNBOOK.md`.
 - Активный аккаунт `gh` на этом Mac не владелец репозитория. Пушить так: `GH_TOKEN=$(gh auth token --user MikeLesik) git push`.
 - wrangler стоит в devDependencies: `npx wrangler ...` после `npm install`. Он вошёл в аккаунт Cloudflare Михаила, права на зону только чтение.
-- Секреты (`AUTH_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `STREAM_SIGNING_JWK`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ADMIN_EMAILS`): `npx wrangler pages secret put <KEY> --project-name lily-smart-fitness --env preview` (или `production`). Заданы все в обеих средах. Секрет Pages вступает в силу только со следующей выкладкой. Production Stripe боевой с 26.11.2026: вебхук restoreLab на https://lily.coach/api/stripe/webhook (секрет в `STRIPE_WEBHOOK_SECRET`) и ограниченный ключ `lily-coach-live` в `STRIPE_SECRET_KEY` (создаёт и записывает сам Михаил, в чат ключ не присылать). Предпросмотр и локальная разработка остаются на песочнице: тестовые оплаты только там.
-- Миграции D1: `npm run db:migrate:local`, `npm run db:migrate:preview`; боевая база: `npx wrangler d1 migrations apply lily-coach --env production --remote` (0001–0003 применены 24.11, 0004 применена 25.11).
+- Секреты (`AUTH_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `STREAM_SIGNING_JWK`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ADMIN_EMAILS`, `TELEGRAM_BOT_TOKEN`): `npx wrangler pages secret put <KEY> --project-name lily-smart-fitness --env preview` (или `production`). Заданы все в обеих средах, кроме `TELEGRAM_BOT_TOKEN`: его создаёт и записывает Михаил (бот у @BotFather), без него уведомления молча не уходят. Секрет Pages вступает в силу только со следующей выкладкой. Production Stripe боевой с 26.11.2026: вебхук restoreLab на https://lily.coach/api/stripe/webhook (секрет в `STRIPE_WEBHOOK_SECRET`) и ограниченный ключ `lily-coach-live` в `STRIPE_SECRET_KEY` (создаёт и записывает сам Михаил, в чат ключ не присылать). Предпросмотр и локальная разработка остаются на песочнице: тестовые оплаты только там.
+- Миграции D1: `npm run db:migrate:local`, `npm run db:migrate:preview`; боевая база: `npx wrangler d1 migrations apply lily-coach --env production --remote` (0001–0003 применены 24.11, 0004 применена 25.11; 0005 ждёт выкладки правок аудита). Копия боевой базы перед миграцией: `npm run db:backup` (папка `backups/` в `.gitignore`).
 - Несуществующие адреса отдают `src/404.html` (для `/en/...` отдаётся `src/en/404.html`) с кодом 404. Пока этих файлов не было, Pages отдавал главную с кодом 200.
 
 ## Стек
 
 - Фронт: чистые HTML, CSS и ванильный JS. Без фреймворков, без сборки, без npm-зависимостей на фронте.
 - Сервер: Cloudflare Pages Functions на TypeScript (`functions/` = маршруты, `server/` = модули), база D1, письма через Resend, защита формы Turnstile, видео в Cloudflare Stream с подписанными ссылками, оплата через Stripe Checkout (без SDK, fetch к REST API). Без npm-зависимостей в рантайме: только Web API.
-- Тесты: vitest + `@cloudflare/vitest-plugin` (D1 в памяти, миграции из `migrations/`). `npm test`, `npm run typecheck`.
+- Тесты: vitest + `@cloudflare/vitest-plugin` (D1 в памяти, миграции из `migrations/`) для сервера и отдельный набор для кабинета в браузерной среде happy-dom (`tests/ui/`, `vitest.ui.config.ts`). `npm test` запускает оба, `npm run typecheck`.
 - RU в корне `src/`, EN-зеркало в `src/en/`. Тексты живут прямо в HTML.
-- Шрифт один на всём сайте: Cormorant Garamond из Google Fonts (400, 500, 600, 700, курсив 400 и 500; 300 у крупных заголовков). Решение владельца от 25.11.2026, Manrope больше не подключается (письма в `server/email.ts` набраны системным шрифтом).
+- Шрифт один на всём сайте: Cormorant Garamond (400, 500, 600, 700, курсив 400 и 500; 300 у крупных заголовков). Решение владельца от 25.11.2026, Manrope больше не подключается (письма в `server/email.ts` набраны системным шрифтом). С 01.12.2026 шрифт лежит на своём сервере: файлы `src/assets/fonts/*.woff2` (те же, что отдавал Google), правила в `src/css/fonts.css`; Google Fonts не подключается, политика содержимого его не пропустит.
 - Анимации на CSS, появление блоков через IntersectionObserver в `main.js`.
-- Версии файлов в ссылках (`?v=2`, `main.js?v=4`) служат сбросом кеша: при правке CSS или JS увеличь номер в обеих страницах. То же с картинками: Pages отдаёт их с кешем браузера на 4 часа, поэтому при замене фото под прежним именем добавь или увеличь `?v=` в адресе (фото «Обо мне» сейчас `?v=3`: главная RU и EN, страница программы; фото отзывов `?v=1`). Сейчас: `cabinet.css?v=14`, `account.js?v=18`, `main.js?v=13`, `workouts.css?v=11`, в `server/pages/layout.ts` `cabinet: 14` и `programsCss: 9`.
+- Версии файлов в ссылках (`?v=2`, `main.js?v=4`) служат сбросом кеша: при правке CSS или JS увеличь номер в обеих страницах. То же с картинками: Pages отдаёт их с кешем браузера на 4 часа, поэтому при замене фото под прежним именем добавь или увеличь `?v=` в адресе (фото «Обо мне» сейчас `?v=3`: главная RU и EN, страница программы; фото отзывов `?v=1`). Сейчас: `cabinet.css?v=15`, `account.js?v=19`, `main.js?v=14`, `buy.js?v=6`, `workouts.css?v=12`, `fonts.css?v=1`, в `server/pages/layout.ts` `cabinet: 15`, `buyJs: 6`, `fonts: 1` и `programsCss: 9`.
+- Версия `account.js` записана в трёх местах, и они обязаны совпадать (сверяет `tests/ui/version.test.ts`): число в `account.js?v=N` на обеих страницах кабинета, `var VERSION = N` в самом файле и `CABINET_CLIENT_VERSION` в `server/catalog.ts`. Сервер отдаёт это число в `/api/catalog` (`client`): кабинет, открытый до выкладки, видит число больше своего, один раз перезагружает страницу, а если не помогло, показывает строку «Вышло обновление кабинета». Каждое видео в `/api/catalog` несёт `kind` (`workout`, `preview`, `warmup`, `intro`); видео незнакомого вида кабинет пропускает. Новый вид видео = новая версия `account.js` во всех трёх местах.
+- Кабинет при сбоях (с 01.12.2026): все запросы идут через `api()` в `account.js` (12 секунд на ответ, один повтор GET); не загрузилась первая страница: экран «Нет связи с сервером» с кнопкой «Обновить»; вкладка вернулась на экран через минуту и больше: права и каталог перечитываются сами (так появляется доступ, выданный вручную), плеер на экране при этом не трогается.
 
 ## Структура
 
@@ -35,19 +38,23 @@ docs/
   PLAN-IMPROVE.md        стратегический разбор и план улучшений от 28.11.2026 (черновик: до согласования Михаила ничего из него не делать)
   research/              заметки исследования рынка и воронок к PLAN-IMPROVE.md (с источниками)
   brand/                 логотип для почтовых программ (1024×1024)
+  RUNBOOK.md             что делать при сбое: оповещения, откат, порядок выкладки, резервная копия, частые случаи
   WORKOUTS.md            описание июньского раздела «Видеотренировки» (модель заменяется кабинетом)
   AUDIT.md, REDESIGN-PLAN.md, lily-coach-project-brief.md   старые аудит, план редизайна и бриф
 wrangler.toml            Pages: привязки D1 и переменные по средам
 package.json             wrangler, vitest, typescript (только для разработки)
 .dev.vars.example        локальные секреты; скопировать в .dev.vars
 content/catalog.json     категории, видео, цены (источник правды; UID видео в браузер не уходят)
-migrations/              схема D1 (0001_auth: users, login_codes, sessions, entitlements, rate_limits; 0002_progress; 0003_orders: orders, stripe_events; 0004_playback_holders)
+migrations/              схема D1 (0001_auth: users, login_codes, sessions, entitlements, rate_limits; 0002_progress; 0003_orders: orders, stripe_events; 0004_playback_holders;
+                         0005_audit: users.verified_at, orders.purchase_email_at, notify_chats)
+.github/workflows/       ci.yml (типы и тесты на каждый пуш), monitor.yml (проверка «сайт жив» раз в 15 минут)
+scripts/backup-db.sh     выгрузка боевой базы в backups/ (npm run db:backup)
 functions/api/           маршруты: _middleware.ts (Origin, no-store, JSON 500), auth/*, me.ts, catalog.ts, leads.ts,
                          videos/[id]/playback.ts, videos/[id]/heartbeat.ts, progress.ts, checkout/index.ts, checkout/complete.ts,
-                         stripe/webhook.ts, [[path]].ts (JSON 404)
+                         stripe/webhook.ts, health.ts (база и ключи на месте), [[path]].ts (JSON 404)
 functions/programs/, functions/en/programs/   /programs/ и /programs/<slug>/: HTML с сервера из catalog.json
 functions/sitemap.xml.ts sitemap из каталога
-functions/api/admin/     users, grant, revoke, export (CSV): только для ADMIN_EMAILS
+functions/api/admin/     users, grant, revoke, export (CSV), telegram (получатели уведомлений): только для ADMIN_EMAILS
 functions/api/events.ts  события браузера → PostHog (без cookie и без скрипта PostHog)
 server/                  env, http, crypto, db, auth (коды), session (cookie), email (Resend), ratelimit, turnstile,
                          catalog, access (правило доступа), video-provider/ (интерфейс + stream.ts),
@@ -55,7 +62,8 @@ server/                  env, http, crypto, db, auth (коды), session (cookie
                          stripe (API, цены, подпись вебхука), orders (заказы, права, возвраты),
                          login-flow (общий путь «прислать код» для входа и лида),
                          pages/ (шаблоны страниц программ: layout, program, programs-index, i18n, html),
-                         admin (проверка админа, CSV), analytics (capture в PostHog), purchase (письмо + событие покупки)
+                         admin (проверка админа, CSV), analytics (capture в PostHog), purchase (письмо с повтором, событие покупки, сообщение в Telegram),
+                         telegram (бот: покупки и сбои), security-headers (политика содержимого для страниц и API)
 tests/                   тесты API (vitest)
 src/
   index.html             главная RU: оффер программ → обо мне → #programs → как это работает → отзывы →
@@ -70,6 +78,7 @@ src/
   legal/privacy/         политика обработки персональных данных, редакция 25.11 (ждёт согласования юриста; EN пока заглушка)
   admin/                 админка: пользователи, выдача и отзыв доступа, CSV лидов и покупателей (js/admin.js, css/admin.css)
   en/...                 EN-зеркала всех страниц, включая login, account, checkout, free, links, legal
+  _headers               защитные заголовки для статики (политика содержимого та же, что в server/security-headers.ts)
   404.html               страница 404 RU (абсолютные пути к CSS)
   robots.txt             sitemap.xml отдаёт функция (из каталога)
   en/index.html, en/404.html
@@ -88,6 +97,7 @@ src/
     lead.js, program.js  форма бесплатного урока; превью-плеер на странице программы
     analytics.js         на всех страницах: window.track(event, props) → /api/events; UTM первого касания
     login.js, account.js тексты в словаре I18N ru/en, язык по <html lang>
+    links.js, checkout-cancel.js   скрипты страниц /links/ и «оплата не завершена» (раньше были встроены в HTML)
   assets/images/         фавиконки, og-image.jpg (1200×630); foto.psd в .gitignore
                          иконки сайта с 26.11.2026: тёмный знак на кремовом квадрате (apple-touch-icon 180, favicon-192, favicon-32/16 со скруглением),
                          в ссылках ?v=2 для сброса кеша; favicon.png (знак на прозрачном фоне) остаётся логотипом в шапке
@@ -166,7 +176,11 @@ src/
 - Аккаунт Stripe общий с Restore Lab. Всё наше помечено `metadata.brand = "lily"`; вебхук остальное пропускает с ответом 200.
 - Цена живёт только в `content/catalog.json`. При первой оплате сервер сам заводит в Stripe товар `lily_<scope>` и цену с `lookup_key = lily_<scope>_<amount>_<currency>`; новая цена в каталоге = новая цена в Stripe. Руками в Stripe ничего не заводить.
 - Только евро (решение Михаила 26.11.2026): сессия оплаты создаётся с `adaptive_pricing.enabled = false`, страница Stripe не предлагает платить в валюте покупательницы. Настройку Adaptive Pricing общего аккаунта не трогаем, она нужна Restore Lab.
-- Права выдаются только из вебхука, из `/api/checkout/complete` после проверки сессии в Stripe или вручную. Полный возврат закрывает доступ, частичный нет.
+- Права выдаются только из вебхука, из `/api/checkout/complete` после проверки сессии в Stripe или вручную. Полный возврат закрывает доступ, частичный нет. Оплаченное засчитывается и по программе, снятой с продажи; если заказ создать нельзя (программы нет в каталоге, нет почты), уходит оповещение о сбое.
+- Вход после оплаты (с 01.12.2026): почту при оплате вводит плательщик, её никто не проверяет. Поэтому без кода ссылка возврата из Stripe пускает только в запись, где кроме этой покупки ничего нет (`isUntouchedAccount` в `server/orders.ts`: почта ни разу не подтверждена кодом, нет других заказов и прав) и которая не админская. В остальных случаях сервер сразу отправляет код входа на эту почту и ведёт на `/login/?paid=1`. Первый вход по коду подтверждает почту (`users.verified_at`) и закрывает сессии, выданные до этого без кода.
+- Сбой Stripe при возврате из оплаты ведёт на «Оплата обрабатывается», а не на «Оплата не завершена»: деньги могли списаться, доступ выдаст вебхук.
+- Промокоды на странице оплаты выключены (аккаунт общий, чужой купон без привязки к товарам сработал бы и здесь). У программы с `accessUntil` продажа закрывается за час до конца доступа, страница оплаты не живёт дольше доступа.
+- Письмо «Доступ открыт» одно на заказ (`orders.purchase_email_at`); если не ушло, повторяется при следующем заходе: вебхук, возврат из Stripe, открытие кабинета.
 - Чек: свой, в кабинете (`#/receipt/<id>`, кнопка печати и сохранения в PDF), рисуется из `/api/me` (id заказа, номер из первых 8 знаков id, название программы, сумма, дата). Это подтверждение оплаты, не налоговый документ. Ссылку на чек Stripe покупательнице не показываем: там реквизиты общего аккаунта Restore Lab; `receipt_url` остаётся в базе и в CSV админки.
 - Боевой ключ: ограниченный (restricted), права: Checkout Sessions, Products и Prices на запись, PaymentIntents и Charges на чтение. На выписке покупательницы платёж виден как `RESTORELAB* LILY COACH` (префикс общего аккаунта).
 - Тестовый режим (предпросмотр и локально): песочница restoreLab, ключ `lily-coach-preview` (ограниченный). Вебхук предпросмотра: `https://cabinet.lily-smart-fitness.pages.dev/api/stripe/webhook`.
@@ -177,12 +191,16 @@ src/
 - PostHog, регион EU. Ключ проекта `POSTHOG_KEY` (публичный) и `POSTHOG_HOST` в `wrangler.toml`; без ключа события молча не отправляются.
 - Браузер шлёт события на `/api/events` (sendBeacon). Гость = `anon_` + хеш IP и браузера с солью дня (на устройстве ничего не хранится, баннер cookie не нужен); вошедшая = id пользователя. `page_view` уходит как `$pageview`. События из плана 5.5: page_view, lead_submit, login_code_sent, login_success, preview_play, checkout_start, video_start, video_complete; `purchase` отправляет сервер при первой выдаче доступа по оплате (`server/purchase.ts`). Email в PostHog не уходит.
 - UTM первого касания: `localStorage.lily_utm` (analytics.js, buy.js, lead.js) → лид (`users.utm_*`), заказ (`orders.utm`), метаданные Stripe; покупателю без UTM записываются UTM покупки.
-- Админка `/admin/`: вход обычным кодом, доступ только для email из секрета `ADMIN_EMAILS` (через запятую). Выдать доступ по email (создаёт пользователя), отозвать любое право, CSV покупателей (с UTM из Stripe) и лидов бесплатного урока.
+- Админка `/admin/`: вход обычным кодом, доступ только для email из секрета `ADMIN_EMAILS` (через запятую). Выдать доступ по email (создаёт пользователя), отозвать любое право, CSV покупателей (с UTM из Stripe) и лидов бесплатного урока, блок «Уведомления в Telegram».
+- Уведомления в Telegram (с 01.12.2026, `server/telegram.ts`): бот пишет о новой покупке и о полном возврате (программа, сумма, почта покупательницы, номер заказа, UTM) тем чатам, у кого в админке стоит «Покупки», и о сбоях (оплата не открывается, упал вебхук, не уходят письма, оплаченный заказ не создан, необработанная ошибка API) тем, у кого стоит «Сбои». Получатель сам пишет боту «Старт», админ подключает его в админке (`notify_chats`). Один и тот же сбой приходит не чаще раза в 10 минут. С предпросмотра сообщения идут с пометкой `[preview]`. Ошибки Telegram оплате и входу не мешают.
+- Проверка «сайт жив»: `.github/workflows/monitor.yml` раз в 15 минут открывает главную, программы, каталог и `/api/health`; при падении GitHub пишет владельцу репозитория.
 
 ## Безопасность
 
 - В репозитории ни одного ключа и ни одной ссылки доступа (инвайты в закрытые каналы, ссылки на закрытые видео). Секреты только через `wrangler secret` и переменные проекта Cloudflare. `.dev.vars` в `.gitignore`.
 - Ссылки оплаты принимаются только `https://`.
+- Защитные заголовки (с 01.12.2026): политика содержимого, запрет открывать сайт во фрейме, HSTS. Для статики они в `src/_headers`, для страниц программ и API в `server/security-headers.ts`; политика в обоих местах одна (сверяет `tests/headers.test.ts`). Из неё следуют правила для разметки: никаких встроенных `<script>` и обработчиков `onclick=`/`onload=` (только файлы из `/js/`), чужие скрипты и фреймы только Turnstile и Cloudflare Stream, шрифты и стили только свои. Новый внешний сервис в браузере = правка политики в обоих файлах.
+- Код входа: попытка засчитывается одним запросом к базе до сравнения кода, не больше 25 проверок на почту в час. Запросы к Stripe, Resend, Turnstile, PostHog и Telegram ограничены по времени (`fetchT` в `server/http.ts`). Таблица лимитов хранит хеши ключей, без адресов и почт.
 - Почта домена: DMARC `p=quarantine; pct=100` с 30.11.2026 (условие логотипа в Apple Mail). Вся почта @lily.coach уходит через Resend с подписью DKIM домена (записи `resend._domainkey`, `send`, `rsend`). Любой новый отправитель с адреса @lily.coach обязан подписывать письма DKIM домена, иначе они попадут в спам. Записи DNS правятся в дашборде Cloudflare: у wrangler на зону только чтение.
 - Логотип для почтовых программ: `docs/brand/lily-mail-logo-1024.png`. В Apple Mail его показывает Branded Mail в Apple Business (регистрацию организации и бренда делает Михаил); на iPhone с русским языком системы Apple логотип не показывает.
 

@@ -1,0 +1,38 @@
+# Проверка «сайт жив» раз в 15 минут. Если шаг падает, GitHub присылает письмо владельцу репозитория.
+# Смотрит главную, страницу программ, каталог и /api/health (база и ключи на месте).
+# GitHub сам выключает расписание, если в репозитории 60 дней не было коммитов: тогда включи его снова во вкладке Actions.
+name: Monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: lily.coach отвечает
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Страницы и API
+        run: |
+          set -euo pipefail
+          check() {
+            # $1 адрес, $2 строка, которая должна быть в ответе. Три попытки с паузой: короткий сбой или идущая выкладка не повод для письма.
+            for attempt in 1 2 3; do
+              if body=$(curl --silent --show-error --fail --max-time 20 "$1") && echo "$body" | grep -q "$2"; then
+                echo "ok $1"
+                return 0
+              fi
+              echo "попытка $attempt не удалась: $1"
+              sleep 30
+            done
+            echo "Не отвечает как надо: $1 (ждали «$2»)"
+            exit 1
+          }
+          check https://lily.coach/ 'LILY'
+          check https://lily.coach/programs/ '/programs/'
+          check https://lily.coach/api/catalog '"categories"'
+          check https://lily.coach/api/health '"ok":true'
