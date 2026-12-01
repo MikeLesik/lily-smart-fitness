@@ -239,7 +239,7 @@ describe('неготовые видео (без providerVideoId)', () => {
     setCatalogForTests(real);
     const c = catalog.categories.find((x) => x.slug === 'postpartum')!;
     expect(catalog.categories[0].slug).toBe('postpartum');
-    expect(c).toMatchObject({ published: true, free: false, price: { amount: 5900, currency: 'eur' }, accessDays: 30 });
+    expect(c).toMatchObject({ published: true, free: false, price: { amount: 6900, currency: 'eur' }, accessDays: 30 });
     const mains = c.videos.filter((v) => !v.preview);
     expect(mains.map((v) => v.id)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `postpartum-0${n}`));
     expect(mains.every((v) => v.equipment?.ru && v.equipment?.en)).toBe(true);
@@ -355,7 +355,7 @@ describe('/programs/postpartum/', () => {
     const soon = isComingSoon(cat);
     const ru = await page(programRu, '/programs/postpartum/');
     expect(ru).toContain('>Послеродовое восстановление</h1>');
-    expect(ru).toContain('€59');
+    expect(ru).toContain('€69');
     expect(ru).toMatch(soon ? /<p class="prg-meta">Скоро · доступ 30 дней<\/p>/ : /<p class="prg-meta">7 тренировок · \d+ мин · доступ 30 дней<\/p>/);
     expect(ru).not.toMatch(/навсегда/i);
     if (soon) expect(ru).not.toContain('data-buy=');
