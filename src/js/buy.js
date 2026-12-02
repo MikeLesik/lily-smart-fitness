@@ -29,6 +29,10 @@
       walletTotal: 'К оплате {total}.',
       close: 'Закрыть',
       account: 'Открыть кабинет',
+      navAccount: 'Кабинет',
+      open: 'Открыть',
+      ownedTitle: '«{title}»',
+      ownedTitleShort: 'Программа уже твоя',
       errors: {
         invalid_email: 'Проверь email: кажется, в нём опечатка.',
         already_owned: 'Эта программа уже есть в твоём кабинете.',
@@ -55,6 +59,10 @@
       walletTotal: 'Total: {total}.',
       close: 'Close',
       account: 'Open my account',
+      navAccount: 'Account',
+      open: 'Open',
+      ownedTitle: '“{title}”',
+      ownedTitleShort: 'You already have this program',
       errors: {
         invalid_email: 'Please check your email address.',
         already_owned: 'This program is already in your account.',
@@ -138,6 +146,42 @@
         .then(function (res) { return res.ok ? res.data : { user: null }; });
     }
     return mePromise;
+  }
+
+  /* ---------- уже куплено: вместо «Купить» ведём в кабинет ---------- */
+  /** У вошедшей есть действующий доступ к программе (право на неё или на все программы). */
+  function isOwned(me, scope) {
+    var list = (me && me.user && me.entitlements) || [];
+    return list.some(function (e) { return e.scope === scope || e.scope === 'all'; });
+  }
+
+  /** Кабинет, сразу на странице программы. */
+  function accountUrl(scope) {
+    return (lang === 'en' ? '/en' : '') + '/account/' + (scope && scope !== 'all' ? '#/c/' + encodeURIComponent(scope) : '');
+  }
+
+  /** Кнопки «Купить» купленных программ становятся ссылкой «Открыть» в кабинет: купленное заново не предлагаем. */
+  function markOwned(me) {
+    document.querySelectorAll('[data-buy]').forEach(function (el) {
+      var scope = el.getAttribute('data-buy');
+      if (!isOwned(me, scope)) return;
+      var title = el.getAttribute('data-buy-title');
+      el.removeAttribute('data-buy');
+      el.removeAttribute('data-analytics'); // это уже не нажатие «Купить»
+      el.setAttribute('data-owned', scope);
+      el.setAttribute('href', accountUrl(scope));
+      el.textContent = T.open;
+      if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', T.open + (title ? ': ' + title : ''));
+    });
+  }
+
+  /** Карточки программ и кабинет рисуются после загрузки страницы: следим за новыми кнопками «Купить». */
+  function watchOwned(me) {
+    if (!me || !me.user || !(me.entitlements || []).length) return;
+    markOwned(me);
+    if (window.MutationObserver && document.body) {
+      new MutationObserver(function () { markOwned(me); }).observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   var catalogPromise = null;
@@ -442,7 +486,7 @@
     dialog.innerHTML =
       '<form class="buy-inner" method="dialog" novalidate>' +
         '<button type="button" class="buy-close" data-buy-close aria-label="' + t('close') + '">×</button>' +
-        '<h2 class="buy-title" id="buy-title"></h2>' +
+        '<h2 class="buy-title" id="buy-title" tabindex="-1"></h2>' +
         '<div class="buy-wallet" data-buy-wallet hidden>' +
           '<div class="buy-wallet-buttons" data-buy-wallet-slot></div>' +
           '<p class="buy-wallet-note" data-buy-wallet-note hidden></p>' +
@@ -474,20 +518,25 @@
     var el = q('.buy-error');
     // «Скоро»: оплатить нечего, поле email и кнопку оплаты прячем, остаётся строка и «Закрыть»
     var soon = code === 'coming_soon';
-    q('[data-buy-email]').hidden = soon || current.loggedIn;
-    q('.buy-text').hidden = soon || current.loggedIn;
+    // «Уже куплено»: платить не за что. Кнопка окна ведёт в кабинет, про оплату ни слова.
+    var owned = code === 'already_owned';
+    current.owned = owned;
+    q('[data-buy-email]').hidden = soon || owned || current.loggedIn;
+    q('.buy-text').hidden = soon || owned || current.loggedIn;
     q('.buy-submit').style.display = soon ? 'none' : ''; // у .btn-primary свой display, hidden не сработает
-    q('.buy-note').hidden = soon;
+    q('.buy-note').hidden = soon || owned;
+    q('.buy-title').textContent = owned
+      ? (current.info.title ? fmt(T.ownedTitle, { title: current.info.title }) : T.ownedTitleShort)
+      : (current.info.title ? fmt(T.title, { title: current.info.title }) : T.titleShort);
+    if (owned) {
+      var btn = q('.buy-submit');
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      btn.textContent = T.account;
+    }
     if (!code) { el.hidden = true; el.textContent = ''; return; }
     // Незнакомый код и 'timeout' (сервер не ответил за 15 секунд): «Не получилось открыть оплату…»
     el.textContent = T.errors[code] || T.errors.stripe_error;
-    if (code === 'already_owned') {
-      el.appendChild(document.createTextNode(' '));
-      var a = document.createElement('a');
-      a.href = (lang === 'en' ? '/en' : '') + '/account/';
-      a.textContent = T.account;
-      el.appendChild(a);
-    }
     el.hidden = false;
   }
 
@@ -496,7 +545,9 @@
     btn.disabled = busy;
     if (busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
-    btn.textContent = busy ? T.sending : (current.info.price ? fmt(T.pay, { price: current.info.price }) : T.payShort);
+    btn.textContent = current.owned
+      ? T.account
+      : busy ? T.sending : (current.info.price ? fmt(T.pay, { price: current.info.price }) : T.payShort);
   }
 
   /** Идёт оплата кошельком: кнопка «Перейти к оплате» на это время выключена. */
@@ -545,7 +596,6 @@
       // С ошибкой в окне (уже куплено, скоро) платить нечем: кошелёк не показываем
       wallet: (opts && !opts.error && opts.wallet) || null
     };
-    q('.buy-title').textContent = current.info.title ? fmt(T.title, { title: current.info.title }) : T.titleShort;
     q('.buy-text').textContent = T.text;
     q('.buy-note').textContent = T.note;
     showError(opts && opts.error);
@@ -556,7 +606,10 @@
     } else {
       dialog.setAttribute('open', '');
     }
+    // Окно само ставит фокус на первый элемент, а это крестик: с рамкой фокуса он выглядит как отдельная кнопка.
+    // Фокус идёт в поле email, а если его нет, на заголовок (его прочитает программа экранного доступа).
     if (!q('[data-buy-email]').hidden) q('#buy-email').focus();
+    else q('.buy-title').focus();
   }
 
   function close() {
@@ -583,6 +636,7 @@
 
   function submit() {
     if (pending) return;
+    if (current.owned) { window.location.assign(accountUrl(current.scope)); return; }
     var email = current.loggedIn ? '' : q('#buy-email').value.trim();
     if (!current.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       showError('invalid_email');
@@ -634,6 +688,12 @@
       var fromCatalog = infoOf(cat, scope);
       var data = info && info.title ? info : fromCatalog;
       var loggedIn = !!(me && me.user);
+      // Уже куплено (кнопку не успели переделать в «Открыть»): не окно оплаты, а сразу программа в кабинете
+      if (isOwned(me, scope)) {
+        unlock();
+        window.location.assign(accountUrl(scope));
+        return;
+      }
       if (fromCatalog.comingSoon) {
         unlock();
         open(scope, data, { loggedIn: loggedIn, error: 'coming_soon' });
@@ -681,18 +741,16 @@
     if (e.persisted) reset();
   });
 
-  /* «Войти» в шапке светлых страниц ведёт в кабинет, если уже вошла */
-  (function navLogin() {
-    var links = document.querySelectorAll('[data-nav-login]');
-    if (!links.length) return;
-    getMe().then(function (me) {
-      if (!me || !me.user) return;
-      links.forEach(function (a) {
-        a.href = (lang === 'en' ? '/en' : '') + '/account/';
-        a.textContent = lang === 'en' ? 'Account' : 'Кабинет';
-      });
+  /* Вошедшая: «Войти» ведёт в кабинет (data-nav-login; со значением "long" пишем «Открыть кабинет»),
+     а у купленных программ вместо «Купить» стоит «Открыть». */
+  getMe().then(function (me) {
+    if (!me || !me.user) return;
+    document.querySelectorAll('[data-nav-login]').forEach(function (a) {
+      a.href = accountUrl();
+      a.textContent = a.getAttribute('data-nav-login') === 'long' ? T.account : T.navAccount;
     });
-  })();
+    watchOwned(me);
+  });
 
   window.LilyBuy = { start: start };
 })();

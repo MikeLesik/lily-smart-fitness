@@ -27,14 +27,15 @@
 
 .buy-close {
   position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
+  top: 0.5rem;
+  right: 0.5rem;
   width: 44px;
   height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  /* знак «×» из шрифта мелкий и неровный: крестик нарисован двумя линиями, текст кнопки скрыт */
+  font-size: 0;
   line-height: 1;
   color: var(--text-muted);
   background: none;
@@ -42,8 +43,37 @@
   cursor: pointer;
 }
 
+.buy-close::before,
+.buy-close::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.buy-close::before {
+  transform: rotate(45deg);
+}
+
+.buy-close::after {
+  transform: rotate(-45deg);
+}
+
 .buy-close:hover {
   color: var(--warm-black);
+}
+
+/* Рамка фокуса у крестика: тонкая и внутри кнопки, а не квадрат во весь угол окна */
+.buy-dialog .buy-close:focus-visible {
+  outline: 1px solid var(--olive);
+  outline-offset: -8px;
+}
+
+/* Заголовок получает фокус при открытии окна без поля email (js/buy.js): рамка ему не нужна */
+.buy-dialog .buy-title:focus,
+.buy-dialog .buy-title:focus-visible {
+  outline: none;
 }
 
 .buy-title {
@@ -51,7 +81,7 @@
   font-size: var(--text-2xl);
   font-weight: 400;
   line-height: 1.2;
-  padding-right: 2rem;
+  padding-right: 2.5rem;
   margin-bottom: 0.5rem;
 }
 

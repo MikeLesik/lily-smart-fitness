@@ -2,12 +2,35 @@
 // (Apple Pay, Google Pay) прямо в окне. Сервер и Stripe.js подменены. Что сервер делает с ui: 'wallet',
 // проверяет tests/wallet.test.ts.
 import nodeConsole from 'node:console';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Element as HappyElement } from 'happy-dom';
 import { WALLET_API_VERSION } from '../../server/stripe';
 import { $, click, doc, FakeServer, flush, read, setup, text, win } from './harness';
 
 setup();
+
+// buy.js следит за страницей (MutationObserver), чтобы у купленных программ вместо «Купить» стояло «Открыть».
+// В браузере скрипт живёт одну страницу; здесь страница общая на все тесты, поэтому наблюдателей прошлого теста отключаем.
+type ObserverCallback = (...args: unknown[]) => void;
+interface PageObserver {
+  disconnect(): void;
+}
+const RealObserver = (win as unknown as { MutationObserver: new (callback: ObserverCallback) => PageObserver }).MutationObserver;
+const observers: PageObserver[] = [];
+beforeEach(() => {
+  vi.stubGlobal(
+    'MutationObserver',
+    class extends RealObserver {
+      constructor(callback: ObserverCallback) {
+        super(callback);
+        observers.push(this);
+      }
+    },
+  );
+});
+afterEach(() => {
+  observers.splice(0).forEach((o) => o.disconnect());
+});
 
 const SCRIPT = read('src/js/buy.js');
 const PAGE_URL = 'https://checkout.stripe.com/c/pay/cs_test_page';
@@ -524,20 +547,40 @@ describe('вошедшая и кошелёк', () => {
     expect(dialog()?.open ?? false).toBe(false);
   });
 
-  it('уже куплено: окно с этой строкой и ссылкой в кабинет, кнопок кошелька нет', async () => {
+  it('сервер ответил «уже куплено» (страница об этом не знала): окно без оплаты, кнопка ведёт в кабинет', async () => {
     walletBrowser();
     const stripe = fakeStripe();
     const server = FakeServer.with(MEMBER, catalog(KEY)).on('POST /api/checkout', { status: 409, body: { error: 'already_owned' } });
     const { assign } = await page(server);
     await click($('#buy'));
     expect(dialog()?.open).toBe(true);
-    expect(text($('.buy-error'))).toBe('Эта программа уже есть в твоём кабинете. Открыть кабинет');
-    expect($('.buy-error a')?.getAttribute('href')).toBe('/account/');
+    expect(text($('.buy-title'))).toBe('«Круглые ягодицы»');
+    expect(text($('.buy-error'))).toBe('Эта программа уже есть в твоём кабинете.');
+    // Платить не за что: вместо «Перейти к оплате · €69» кнопка в кабинет, строки про оплату нет
+    expect(text(submit())).toBe('Открыть кабинет');
+    expect(submit()?.disabled).toBe(false);
+    expect(shown('.buy-note')).toBe(false);
     expect(shown('[data-buy-wallet]')).toBe(false);
     expect(stripe.instance.initCheckoutElementsSdk).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
+    await pay();
+    expect(assign).toHaveBeenCalledWith('/account/#/c/glutes');
     // Одного ответа сервера хватило: второй раз за тем же отказом не ходим
     expect(server.calls.filter((c) => c.path === '/api/checkout')).toHaveLength(1);
+  });
+
+  it('после «уже куплено» окно другой программы снова про оплату', async () => {
+    const server = FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', (body) =>
+      (body as { scope: string }).scope === 'glutes' ? { status: 409, body: { error: 'already_owned' } } : { status: 502, body: { error: 'stripe_error' } },
+    );
+    await page(server);
+    await click($('#buy'));
+    expect(text(submit())).toBe('Открыть кабинет');
+    await click($('[data-buy-close]'));
+    await click($('#buy2'));
+    expect(text($('.buy-title'))).toBe('Оплата: «Послеродовое восстановление»');
+    expect(text(submit())).toBe('Перейти к оплате · €69');
+    expect(shown('.buy-note')).toBe(true);
   });
 
   it('готовый кошелёк при втором нажатии «Купить» открывает окно сразу', async () => {
@@ -554,5 +597,126 @@ describe('вошедшая и кошелёк', () => {
     expect(dialog()?.open).toBe(true);
     expect(shown('[data-buy-or]')).toBe(true);
     expect(walletRequests(server)).toHaveLength(1);
+  });
+});
+
+/** Вошедшая, у которой программа «Круглые ягодицы» уже куплена. */
+const OWNER = { user: { id: 'u1', email: 'anna@example.com' }, entitlements: [{ scope: 'glutes', source: 'stripe', expiresAt: null }] };
+
+/** Страница с произвольной разметкой и запущенным buy.js. */
+async function pageWith(html: string, server: FakeServer, lang: 'ru' | 'en' = 'ru') {
+  doc.documentElement.setAttribute('lang', lang);
+  doc.body.innerHTML = html;
+  vi.stubGlobal('fetch', server.fetch);
+  const assign = vi.spyOn(win.location, 'assign').mockImplementation(() => {});
+  new Function(SCRIPT)();
+  await flush();
+  return { assign };
+}
+
+describe('уже куплено: купить заново не предлагаем', () => {
+  it('кнопка «Купить» купленной программы становится ссылкой «Открыть» в кабинет, остальные не меняются', async () => {
+    const server = serverFor(OWNER);
+    await page(server);
+    const owned = $('#buy');
+    expect(text(owned)).toBe('Открыть');
+    expect(owned?.getAttribute('href')).toBe('/account/#/c/glutes');
+    expect(owned?.hasAttribute('data-buy')).toBe(false);
+    expect(text($('#buy2'))).toBe('Купить');
+    expect($('#buy2')?.getAttribute('data-buy')).toBe('postpartum');
+    // Ни окна, ни сессий оплаты
+    expect(dialog()).toBeNull();
+    expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
+  });
+
+  it('карточка, нарисованная после загрузки страницы (главная, кабинет), тоже получает «Открыть»', async () => {
+    await page(serverFor(OWNER));
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      '<a id="late" class="btn-primary program-card-buy" href="/programs/glutes/" data-buy="glutes" data-buy-title="Круглые ягодицы"' +
+        ' data-analytics="course_buy_click" aria-label="Купить: Круглые ягодицы, €69">Купить</a>',
+    );
+    await flush(20);
+    const late = $('#late');
+    expect(text(late)).toBe('Открыть');
+    expect(late?.getAttribute('href')).toBe('/account/#/c/glutes');
+    expect(late?.getAttribute('aria-label')).toBe('Открыть: Круглые ягодицы');
+    // Это уже не нажатие «Купить»: в статистику покупок оно не идёт
+    expect(late?.hasAttribute('data-analytics')).toBe(false);
+  });
+
+  it('покупку всё же начали (кнопку не успели переделать): сразу программа в кабинете, без окна и без Stripe', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(OWNER);
+    const { assign } = await page(server);
+    (win as unknown as { LilyBuy: { start(scope: string, info?: unknown): void } }).LilyBuy.start('glutes', {});
+    await flush();
+    expect(assign).toHaveBeenCalledWith('/account/#/c/glutes');
+    expect(dialog()?.open ?? false).toBe(false);
+    expect(stripe.Stripe).not.toHaveBeenCalled();
+    expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
+  });
+
+  it('право на все программы: «Открыть» у каждой; английская страница ведёт в английский кабинет', async () => {
+    const all = { user: OWNER.user, entitlements: [{ scope: 'all', source: 'admin', expiresAt: null }] };
+    await page(serverFor(all), 'en');
+    expect(text($('#buy'))).toBe('Open');
+    expect($('#buy')?.getAttribute('href')).toBe('/en/account/#/c/glutes');
+    expect(text($('#buy2'))).toBe('Open');
+    expect($('#buy2')?.getAttribute('href')).toBe('/en/account/#/c/postpartum');
+  });
+
+  it('гостья и вошедшая без покупок: кнопки «Купить» на месте', async () => {
+    for (const me of [GUEST, MEMBER, { user: MEMBER.user, entitlements: [] }]) {
+      await page(serverFor(me));
+      expect(text($('#buy'))).toBe('Купить');
+      expect($('#buy')?.getAttribute('data-buy')).toBe('glutes');
+    }
+  });
+});
+
+describe('вошедшая: «Войти» ведёт в кабинет', () => {
+  const LINKS =
+    '<a id="nav" href="/login/" data-nav-login>Войти</a>' +
+    '<a id="long" href="/login/" data-nav-login="long">Уже покупала? Войти в кабинет</a>';
+
+  it('вошедшая: «Кабинет» и «Открыть кабинет»', async () => {
+    await pageWith(LINKS, serverFor(MEMBER));
+    expect(text($('#nav'))).toBe('Кабинет');
+    expect($('#nav')?.getAttribute('href')).toBe('/account/');
+    expect(text($('#long'))).toBe('Открыть кабинет');
+    expect($('#long')?.getAttribute('href')).toBe('/account/');
+  });
+
+  it('гостья: ссылки входа не меняются', async () => {
+    await pageWith(LINKS, serverFor(GUEST));
+    expect(text($('#nav'))).toBe('Войти');
+    expect($('#nav')?.getAttribute('href')).toBe('/login/');
+    expect(text($('#long'))).toBe('Уже покупала? Войти в кабинет');
+  });
+
+  it('на главной RU и EN ссылки входа помечены для buy.js', () => {
+    for (const file of ['src/index.html', 'src/en/index.html']) {
+      const html = read(file);
+      expect(html.match(/data-nav-login(?!=)/g) ?? []).toHaveLength(3);
+      expect(html.match(/data-nav-login="long"/g) ?? []).toHaveLength(1);
+    }
+  });
+});
+
+describe('фокус при открытии окна', () => {
+  it('гостья: фокус в поле email', async () => {
+    await page(serverFor(GUEST, null));
+    await click($('#buy'));
+    expect(doc.activeElement).toBe($('#buy-email'));
+  });
+
+  it('окно без поля email (вошедшая): фокус на заголовке, а не на крестике', async () => {
+    await page(FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', { status: 502, body: { error: 'stripe_error' } }));
+    await click($('#buy'));
+    expect(dialog()?.open).toBe(true);
+    expect($('.buy-title')?.getAttribute('tabindex')).toBe('-1');
+    expect(doc.activeElement).toBe($('.buy-title'));
   });
 });

@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="../css/animations.css?v=4">
   <link rel="stylesheet" href="../css/responsive.css?v=10">
   <link rel="stylesheet" href="../css/workouts.css?v=12">
-  <link rel="stylesheet" href="../css/buy.css?v=4">
+  <link rel="stylesheet" href="../css/buy.css?v=5">
   <!-- Without JavaScript: reveal blocks are visible at once, FAQ answers are open, no space is held for program cards -->
   <noscript>
     <style>
@@ -76,7 +76,7 @@
     </div>
 
     <div class="nav-actions">
-      <a href="/en/login/" class="nav-text-link">Sign in</a>
+      <a href="/en/login/" class="nav-text-link" data-nav-login>Sign in</a>
       <a href="/" class="nav-text-link lang-switch" lang="ru" aria-label="Русская версия">RU</a>
       <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F!%20%D0%9D%D0%B0%D1%88%D0%BB%D0%B0%20%D1%82%D0%B5%D0%B1%D1%8F%20%D1%87%D0%B5%D1%80%D0%B5%D0%B7%20%D1%81%D0%B0%D0%B9%D1%82%20%D0%B8%20%D1%85%D0%BE%D1%87%D1%83%20%D1%83%D0%B7%D0%BD%D0%B0%D1%82%D1%8C%20%D0%B1%D0%BE%D0%BB%D1%8C%D1%88%D0%B5%20%D0%BE%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%B0%D1%85." target="_blank" rel="noopener" class="btn-primary nav-cta">Message Lily</a>
       <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
@@ -94,7 +94,7 @@
     <a href="#about" class="mobile-nav-link">About</a>
     <a href="#services" class="mobile-nav-link">Coaching</a>
     <a href="#faq" class="mobile-nav-link">FAQ</a>
-    <a href="/en/login/" class="mobile-nav-link mobile-nav-link--small">Sign in to your account</a>
+    <a href="/en/login/" class="mobile-nav-link mobile-nav-link--small" data-nav-login>Sign in to your account</a>
     <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F!%20%D0%9D%D0%B0%D1%88%D0%BB%D0%B0%20%D1%82%D0%B5%D0%B1%D1%8F%20%D1%87%D0%B5%D1%80%D0%B5%D0%B7%20%D1%81%D0%B0%D0%B9%D1%82%20%D0%B8%20%D1%85%D0%BE%D1%87%D1%83%20%D1%83%D0%B7%D0%BD%D0%B0%D1%82%D1%8C%20%D0%B1%D0%BE%D0%BB%D1%8C%D1%88%D0%B5%20%D0%BE%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D0%B0%D1%85." target="_blank" rel="noopener" class="mobile-nav-link mobile-nav-link--cta">Message Lily</a>
   </div>
 
@@ -169,7 +169,7 @@
     <div class="container">
       <div class="programs-links">
         <a href="/en/programs/" class="text-link programs-all">All programs <span aria-hidden="true">→</span></a>
-        <a href="/en/login/" class="text-link programs-login">Already bought? Sign in</a>
+        <a href="/en/login/" class="text-link programs-login" data-nav-login="long">Already bought? Sign in</a>
       </div>
       <p class="programs-note">Pay by card, Apple Pay or Google Pay. Sign in with a&nbsp;code from your email, no password.</p>
     </div>
@@ -551,7 +551,7 @@
         <a href="/en/recipes/">Recipes</a>
         <a href="#services">Coaching</a>
         <a href="#faq">FAQ</a>
-        <a href="/en/login/">Sign in</a>
+        <a href="/en/login/" data-nav-login>Sign in</a>
       </nav>
 
       <nav class="footer-legal" aria-label="Legal">
@@ -580,7 +580,7 @@
 
   <!-- Scripts -->
   <script src="../js/main.js?v=14"></script>
-  <script src="../js/buy.js?v=7"></script>
+  <script src="../js/buy.js?v=8"></script>
 
 </body>
 </html>
