@@ -1,12 +1,14 @@
 /* ============================================
    BUY — покупка программы через Stripe.
-   Любой элемент с data-buy="<scope>" открывает покупку.
+   Любой элемент с data-buy="<scope>" открывает окно покупки:
+   сверху программа (обложка, название, состав, цена), ниже оплата.
    Карта: POST /api/checkout → { url } → страница оплаты Stripe
-   (вошедшая уходит туда сразу, гостья сначала вводит email).
-   Кошельки (Apple Pay, Google Pay): кнопки прямо в окне покупки,
+   (гостья перед этим вводит email).
+   Кошельки (Apple Pay, Google Pay): кнопка прямо в окне,
    без перехода на страницу Stripe. Работают, когда сервер отдаёт
    в /api/catalog публичный ключ Stripe (wallet.key) и браузер
-   покупательницы умеет кошелёк; иначе всё идёт по пути «карта».
+   покупательницы умеет кошелёк; иначе в окне только оплата картой.
+   Купленная программа: вместо «Купить» ссылка «Открыть» в кабинет.
    Тексты: черновик до согласования с Лилей.
    ============================================ */
 
@@ -16,23 +18,31 @@
   var lang = (document.documentElement.lang || 'ru').toLowerCase().indexOf('en') === 0 ? 'en' : 'ru';
   var T = {
     ru: {
-      title: 'Оплата: «{title}»',
-      titleShort: 'Оплата программы',
-      text: 'Укажи email: на него откроется доступ, и придёт письмо со входом в кабинет.',
+      titleShort: 'Покупка программы',
       email: 'Email',
-      pay: 'Перейти к оплате · {price}',
-      payShort: 'Перейти к оплате',
+      emailHint: 'На эту почту откроется доступ и придёт письмо со входом в кабинет.',
+      pay: 'Перейти к оплате',
+      payCard: 'Оплатить картой',
       sending: 'Открываем оплату…',
-      note: 'Оплата через Stripe: карта, Apple Pay или Google Pay.',
-      or: 'или картой',
-      walletEmail: 'Доступ откроется на почту из Apple Pay или Google Pay.',
-      walletTotal: 'К оплате {total}.',
+      total: 'К оплате',
+      note: 'Доступ откроется сразу после оплаты.',
+      // Гостья платит кошельком без ввода email: говорим, на какую почту придёт доступ
+      noteWallet: {
+        apple: 'Доступ откроется сразу после оплаты, на почту из Apple Pay.',
+        google: 'Доступ откроется сразу после оплаты, на почту из Google Pay.',
+        both: 'Доступ откроется сразу после оплаты, на почту из Apple Pay или Google Pay.'
+      },
+      count: function (n) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']); },
+      access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); },
+      until: function (date) {
+        var p = date.split('-');
+        return 'доступ до ' + Number(p[2]) + ' ' +
+          ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][Number(p[1]) - 1];
+      },
       close: 'Закрыть',
       account: 'Открыть кабинет',
       navAccount: 'Кабинет',
       open: 'Открыть',
-      ownedTitle: '«{title}»',
-      ownedTitleShort: 'Программа уже твоя',
       errors: {
         invalid_email: 'Проверь email: кажется, в нём опечатка.',
         already_owned: 'Эта программа уже есть в твоём кабинете.',
@@ -46,23 +56,30 @@
       }
     },
     en: {
-      title: 'Buy “{title}”',
       titleShort: 'Buy a program',
-      text: 'Enter your email. Your access is linked to it, and we will email you a sign-in link.',
       email: 'Email',
-      pay: 'Continue to payment · {price}',
-      payShort: 'Continue to payment',
+      emailHint: 'Your access is linked to this email. We will send a sign-in link there.',
+      pay: 'Continue to payment',
+      payCard: 'Pay by card',
       sending: 'Opening payment…',
-      note: 'Payment via Stripe: card, Apple Pay or Google Pay.',
-      or: 'or pay by card',
-      walletEmail: 'Your access is linked to the email from Apple Pay or Google Pay.',
-      walletTotal: 'Total: {total}.',
+      total: 'Total',
+      note: 'Access opens right after payment.',
+      noteWallet: {
+        apple: 'Access opens right after payment, on the email from Apple Pay.',
+        google: 'Access opens right after payment, on the email from Google Pay.',
+        both: 'Access opens right after payment, on the email from Apple Pay or Google Pay.'
+      },
+      count: function (n) { return n + ' ' + (n === 1 ? 'workout' : 'workouts'); },
+      access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
+      until: function (date) {
+        var p = date.split('-');
+        return 'access until ' + Number(p[2]) + ' ' +
+          ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(p[1]) - 1];
+      },
       close: 'Close',
       account: 'Open my account',
       navAccount: 'Account',
       open: 'Open',
-      ownedTitle: '“{title}”',
-      ownedTitleShort: 'You already have this program',
       errors: {
         invalid_email: 'Please check your email address.',
         already_owned: 'This program is already in your account.',
@@ -95,8 +112,11 @@
   }
 
   /* ---------- helpers ---------- */
-  function fmt(str, vars) {
-    return str.replace(/\{(\w+)\}/g, function (_, k) { return vars && vars[k] != null ? vars[k] : ''; });
+  function plural(n, forms) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return forms[0];
+    if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return forms[1];
+    return forms[2];
   }
 
   function formatPrice(p) {
@@ -140,10 +160,14 @@
   }
 
   var mePromise = null;
+  var meValue = null; // ответ /api/me, когда он пришёл: по нему «Купить» купленной программы сразу ведёт в кабинет
   function getMe() {
     if (!mePromise) {
       mePromise = request('/api/me', { credentials: 'same-origin' }, INFO_TIMEOUT_MS)
-        .then(function (res) { return res.ok ? res.data : { user: null }; });
+        .then(function (res) {
+          meValue = res.ok ? res.data : { user: null };
+          return meValue;
+        });
     }
     return mePromise;
   }
@@ -194,11 +218,25 @@
     return catalogPromise;
   }
 
-  /** Название, цена и «скоро» (comingSoon: видео ещё нет) по scope из каталога. */
+  /**
+   * Программа по scope из каталога: название, цена, обложка, строки «8 тренировок» и «Доступ до 31 января»
+   * (meta) и «скоро» (comingSoon: видео ещё нет).
+   */
   function infoOf(cat, scope) {
     if (!cat) return {};
     var item = (cat.categories || []).concat(cat.bundles || []).find(function (c) { return c.slug === scope; });
-    return item ? { title: item.title[lang] || item.title.ru, price: formatPrice(item.price), comingSoon: !!item.comingSoon } : {};
+    if (!item) return {};
+    // Тренировки без превью, разминки и вступления: тот же счёт, что на карточке программы
+    var mains = (item.videos || []).filter(function (v) { return !v.preview && !v.warmup && !v.intro; });
+    // Срок: дата конца доступа (accessUntil) сильнее срока в днях
+    var term = item.accessUntil ? T.until(item.accessUntil) : item.accessDays ? T.access(item.accessDays) : '';
+    return {
+      title: item.title[lang] || item.title.ru,
+      price: formatPrice(item.price),
+      comingSoon: !!item.comingSoon,
+      cover: item.cover || '',
+      meta: [mains.length ? T.count(mains.length) : '', term ? term.charAt(0).toUpperCase() + term.slice(1) : ''].filter(Boolean)
+    };
   }
 
   /**
@@ -248,12 +286,11 @@
   // Кнопки рисует Stripe (Express Checkout Element) поверх сессии оплаты, которую создаёт наш сервер (ui: 'wallet').
   // После оплаты Stripe.js сам ведёт на /api/checkout/complete, туда же, куда возвращает страница оплаты Stripe.
   // Адрес Stripe.js и версия API на сервере (WALLET_API_VERSION в server/stripe.ts) из одного выпуска Stripe: меняются вместе.
+  // Stripe.js загружается только по нажатию «Купить»: посетительнице, которая не покупает, чужой скрипт не нужен.
   var STRIPE_JS = 'https://js.stripe.com/endive/stripe.js';
   var STRIPE_JS_TIMEOUT_MS = 8000;
   // Сколько кошелёк может готовиться (Stripe.js, сессия, ответ Stripe, есть ли кнопки). Дольше: считаем, что его нет.
   var WALLET_DEADLINE_MS = 8000;
-  // Вошедшая ждёт кошелёк не дольше этого и уходит на страницу Stripe, как раньше.
-  var WALLET_WAIT_MS = 4000;
   // Готовый кошелёк живёт на странице полчаса (сессия оплаты Stripe живёт не меньше), потом создаётся заново.
   var WALLET_TTL_MS = 30 * 60 * 1000;
   // Stripe ответил, что кошельков в этом браузере нет: до конца вкладки больше не спрашиваем.
@@ -266,7 +303,7 @@
   /**
    * Публичный ключ Stripe из каталога или null: кошельки выключены на сервере, браузер не умеет ни Apple Pay
    * (ApplePaySession), ни Google Pay (Payment Request API), либо Stripe в этой вкладке уже ответил «кнопок нет».
-   * null = Stripe.js не загружается вовсе, покупка идёт как раньше.
+   * null = Stripe.js не загружается вовсе, в окне только оплата картой.
    */
   function walletKey(cat) {
     var key = cat && cat.wallet && cat.wallet.key;
@@ -308,10 +345,10 @@
     return stripe;
   }
 
-  /** Есть ли среди кнопок, которые покажет Stripe, Apple Pay или Google Pay. */
-  function hasWallet(methods) {
+  /** Какие кошельки покажет Stripe: { apple, google }. */
+  function walletKinds(methods) {
     function on(v) { return v === true || !!(v && v.available); }
-    return !!methods && (on(methods.applePay) || on(methods.googlePay));
+    return { apple: !!methods && on(methods.applePay), google: !!methods && on(methods.googlePay) };
   }
 
   // scope → кошелёк. status: loading (готовится) → ready (кнопки есть, платить можно) | none (кнопок нет) | failed.
@@ -321,8 +358,7 @@
     if (w.status === status) return;
     w.status = status;
     if (status !== 'loading') clearTimeout(w.deadline);
-    w.waiters.slice().forEach(function (fn) { fn(); });
-    if (current && current.wallet === w) renderWallet();
+    if (current && current.wallet === w) render();
   }
 
   /** Пересчитывает состояние: готов, когда Stripe показал кнопку и загрузил действия оплаты. */
@@ -359,24 +395,9 @@
     }
   }
 
-  /** Ждёт, пока кошелёк определится (любое состояние, кроме loading), но не дольше ms. */
-  function walletSettled(w, ms) {
-    return new Promise(function (resolve) {
-      if (w.status !== 'loading') { resolve(); return; }
-      var timer = setTimeout(done, ms);
-      function done() {
-        clearTimeout(timer);
-        var i = w.waiters.indexOf(done);
-        if (i >= 0) w.waiters.splice(i, 1);
-        resolve();
-      }
-      w.waiters.push(done);
-    });
-  }
-
   /**
    * Кошелёк для программы: один на scope, пока страница открыта. Загружает Stripe.js, просит у сервера сессию,
-   * создаёт кнопки. Сами кнопки появляются там, куда их поставит placeWallet (окно покупки или место для проверки).
+   * создаёт кнопки. Кнопки появляются в окне покупки: туда их ставит placeWallet.
    */
   function prepareWallet(scope, key) {
     var w = wallets[scope];
@@ -384,8 +405,8 @@
     if (w) failWallet(w);
     w = wallets[scope] = {
       scope: scope, at: Date.now(), status: 'loading',
-      available: null, actions: null, element: null, total: '', error: null,
-      host: null, mounted: null, waiters: [], deadline: 0
+      available: null, kinds: null, actions: null, element: null, price: '', error: null,
+      host: null, mounted: null, deadline: 0
     };
     w.deadline = setTimeout(function () { if (w.status === 'loading') failWallet(w); }, WALLET_DEADLINE_MS);
     Promise.all([loadStripeJs(), checkout(scope, '', 'wallet', WALLET_DEADLINE_MS)]).then(function (r) {
@@ -403,12 +424,13 @@
         // Скругление как у наших кнопок
         elementsOptions: { appearance: { variables: { borderRadius: '2px' } } }
       });
-      // Stripe требует прочитать сумму сессии и показать её до подтверждения оплаты: она стоит в строке под кнопками
+      // Сумма сессии от Stripe: в окне показываем именно её (если Stripe дал её числом), а не цену из каталога
       sdk.on('change', function (session) {
-        var total = session && session.total && session.total.total && session.total.total.amount;
-        if (!total) return;
-        w.total = total;
-        if (current && current.wallet === w) renderWallet();
+        var total = session && session.total && session.total.total;
+        var minor = total && total.minorUnitsAmount;
+        if (typeof minor !== 'number' || !session.currency) return;
+        w.price = formatPrice({ amount: minor, currency: session.currency });
+        if (current && current.wallet === w) render();
       });
       var el = sdk.createExpressCheckoutElement({
         buttonHeight: 48,
@@ -419,7 +441,8 @@
       w.element = el;
       // Приходит после первой отрисовки и при каждом изменении: какие кнопки покажет Stripe (undefined = никаких)
       el.on('availablepaymentmethodschange', function (e) {
-        w.available = hasWallet(e && e.paymentMethods);
+        w.kinds = walletKinds(e && e.paymentMethods);
+        w.available = w.kinds.apple || w.kinds.google;
         var store = tabStorage();
         try {
           if (store && w.available) store.removeItem(WALLET_NONE_KEY);
@@ -446,14 +469,19 @@
       if (event && typeof event.paymentFailed === 'function') event.paymentFailed({ reason: 'fail' });
       return;
     }
-    showError(null);
     lock();
-    setPaying(true);
+    if (current) {
+      current.error = null;
+      current.paying = true;
+      render();
+    }
     if (window.track) window.track('checkout_start', { slug: w.scope, method: (event && event.expressPaymentType) || 'wallet' });
     function failed() {
       unlock();
-      setPaying(false);
-      showError('wallet_failed');
+      if (!current) return;
+      current.paying = false;
+      current.error = 'wallet_failed';
+      render();
     }
     w.actions.confirm({ expressCheckoutConfirmEvent: event }).then(function (res) {
       // Оплата прошла: Stripe.js сам уводит на /api/checkout/complete. Сюда с ошибкой приходим сразу.
@@ -463,21 +491,13 @@
     }, failed);
   }
 
-  var probeEl = null;
-  /** Невидимое место на странице, где Stripe проверяет кошелёк вошедшей до открытия окна (см. start). */
-  function probe() {
-    if (!probeEl) {
-      probeEl = document.createElement('div');
-      probeEl.className = 'buy-wallet-probe';
-      probeEl.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(probeEl);
-    }
-    return probeEl;
-  }
-
-  /* ---------- окно ---------- */
+  /* ---------- окно покупки ---------- */
+  // Сверху что покупаем: обложка, название, состав и срок, цена. Ниже чем платим: кнопка кошелька, если он есть
+  // (тогда «Оплатить картой» стоит под ней второй, спокойной кнопкой), иначе email гостьи и «Перейти к оплате».
+  // Окно открывается сразу по нажатию «Купить»; пока идут ответы сервера и Stripe, на месте кнопок стоит заглушка.
   var dialog = null;
-  var current = null; // { scope, info, loggedIn, wallet }
+  // Состояние окна: { scope, info, loading, loggedIn, wallet, error, cardOpen, busy, paying }
+  var current = null;
 
   function build() {
     dialog = document.createElement('dialog');
@@ -485,21 +505,28 @@
     dialog.setAttribute('aria-labelledby', 'buy-title');
     dialog.innerHTML =
       '<form class="buy-inner" method="dialog" novalidate>' +
-        '<button type="button" class="buy-close" data-buy-close aria-label="' + t('close') + '">×</button>' +
-        '<h2 class="buy-title" id="buy-title" tabindex="-1"></h2>' +
-        '<div class="buy-wallet" data-buy-wallet hidden>' +
-          '<div class="buy-wallet-buttons" data-buy-wallet-slot></div>' +
-          '<p class="buy-wallet-note" data-buy-wallet-note hidden></p>' +
+        '<button type="button" class="buy-close" data-buy-close aria-label="' + T.close + '">×</button>' +
+        '<div class="buy-summary">' +
+          '<div class="buy-cover" data-buy-cover aria-hidden="true"></div>' +
+          '<div class="buy-summary-text">' +
+            '<h2 class="buy-title" id="buy-title" tabindex="-1"></h2>' +
+            '<p class="buy-meta" data-buy-meta></p>' +
+          '</div>' +
         '</div>' +
-        '<p class="buy-or" data-buy-or hidden>' + t('or') + '</p>' +
-        '<p class="buy-text"></p>' +
-        '<div data-buy-email>' +
-          '<label class="buy-label" for="buy-email">' + t('email') + '</label>' +
-          '<input class="buy-input" id="buy-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="buy-error" required>' +
+        '<p class="buy-total" data-buy-total><span>' + T.total + '</span><span class="buy-price" data-buy-sum></span></p>' +
+        '<div class="buy-actions" data-buy-actions>' +
+          '<div class="buy-wallet" data-buy-wallet hidden>' +
+            '<div class="buy-wallet-buttons" data-buy-wallet-slot></div>' +
+          '</div>' +
+          '<div class="buy-email" data-buy-email hidden>' +
+            '<label class="buy-label" for="buy-email">' + T.email + '</label>' +
+            '<input class="buy-input" id="buy-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="buy-email-hint buy-error" required>' +
+            '<p class="buy-hint" id="buy-email-hint">' + T.emailHint + '</p>' +
+          '</div>' +
+          '<p class="buy-error" id="buy-error" role="alert" hidden></p>' +
+          '<button type="submit" class="btn-primary buy-submit"></button>' +
+          '<p class="buy-note"></p>' +
         '</div>' +
-        '<p class="buy-error" id="buy-error" role="alert" hidden></p>' +
-        '<button type="submit" class="btn-primary buy-submit"></button>' +
-        '<p class="buy-note"></p>' +
       '</form>';
     document.body.appendChild(dialog);
     dialog.querySelector('[data-buy-close]').addEventListener('click', close);
@@ -510,106 +537,130 @@
     });
   }
 
-  function t(key) { return T[key]; }
-
   function q(sel) { return dialog.querySelector(sel); }
 
-  function showError(code) {
-    var el = q('.buy-error');
-    // «Скоро»: оплатить нечего, поле email и кнопку оплаты прячем, остаётся строка и «Закрыть»
-    var soon = code === 'coming_soon';
-    // «Уже куплено»: платить не за что. Кнопка окна ведёт в кабинет, про оплату ни слова.
-    var owned = code === 'already_owned';
-    current.owned = owned;
-    q('[data-buy-email]').hidden = soon || owned || current.loggedIn;
-    q('.buy-text').hidden = soon || owned || current.loggedIn;
-    q('.buy-submit').style.display = soon ? 'none' : ''; // у .btn-primary свой display, hidden не сработает
-    q('.buy-note').hidden = soon || owned;
-    q('.buy-title').textContent = owned
-      ? (current.info.title ? fmt(T.ownedTitle, { title: current.info.title }) : T.ownedTitleShort)
-      : (current.info.title ? fmt(T.title, { title: current.info.title }) : T.titleShort);
-    if (owned) {
-      var btn = q('.buy-submit');
-      btn.disabled = false;
-      btn.removeAttribute('aria-busy');
-      btn.textContent = T.account;
+  /** «…на почту из Apple Pay»: гостья платит кошельком без ввода email. */
+  function walletNote(w) {
+    var k = (w && w.kinds) || {};
+    return k.apple && k.google ? T.noteWallet.both : k.google ? T.noteWallet.google : T.noteWallet.apple;
+  }
+
+  /** Есть ли у окна кошелёк: готов или ещё готовится (под кнопку держим место). */
+  function hasWallet(c) {
+    var w = c.wallet;
+    return !!w && !c.loading && c.error !== 'coming_soon' && c.error !== 'already_owned' &&
+      (w.status === 'ready' || w.status === 'loading');
+  }
+
+  /** Рисует окно по состоянию current. Вызывается при любом изменении: ответ сервера, кошелёк, ошибка, оплата. */
+  function render() {
+    if (!dialog || !current) return;
+    var c = current;
+    var w = c.wallet;
+    // Сервер отказал в сессии кошелька («уже куплено», «скоро»): это ответ и для оплаты картой
+    if (w && w.error && !c.error) c.error = w.error;
+    var soon = c.error === 'coming_soon';
+    var owned = c.error === 'already_owned';
+    var canPay = !c.loading && !soon && !owned;
+    var wallet = hasWallet(c);
+    var ready = wallet && w.status === 'ready';
+    // Поле email нужно гостье, которая платит картой: кошелька нет или она сама выбрала «Оплатить картой»
+    var emailOn = canPay && !c.loggedIn && (c.cardOpen || !wallet);
+    // Рядом с кнопкой кошелька оплата картой стоит второй, спокойной кнопкой
+    var secondary = canPay && wallet && !emailOn;
+
+    // Что покупаем
+    q('.buy-title').textContent = c.info.title || T.titleShort;
+    var meta = q('[data-buy-meta]');
+    var lines = c.info.meta || [];
+    meta.textContent = '';
+    lines.forEach(function (line) {
+      var row = document.createElement('span');
+      row.textContent = line;
+      meta.appendChild(row);
+    });
+    meta.hidden = !lines.length && !c.loading; // пока каталог не пришёл, место под строки держим
+    var price = (w && w.price) || c.info.price || '';
+    q('[data-buy-sum]').textContent = price;
+    q('[data-buy-total]').hidden = !price || soon || owned;
+    var cover = q('[data-buy-cover]');
+    cover.hidden = !c.info.cover && !c.loading;
+    if (c.info.cover && cover.getAttribute('data-src') !== c.info.cover) {
+      cover.setAttribute('data-src', c.info.cover);
+      cover.textContent = '';
+      var img = document.createElement('img');
+      img.src = c.info.cover;
+      img.alt = '';
+      img.width = 72;
+      img.height = 90;
+      img.decoding = 'async';
+      cover.appendChild(img);
+    } else if (!c.info.cover) {
+      cover.removeAttribute('data-src');
+      cover.textContent = '';
     }
-    if (!code) { el.hidden = true; el.textContent = ''; return; }
+
+    // Чем платим
+    var actions = q('[data-buy-actions]');
+    if (c.loading) actions.setAttribute('data-loading', '');
+    else actions.removeAttribute('data-loading');
+    var box = q('[data-buy-wallet]');
+    box.hidden = !wallet;
+    if (ready) box.setAttribute('data-ready', '');
+    else box.removeAttribute('data-ready');
+    q('[data-buy-email]').hidden = !emailOn;
+
+    var err = q('.buy-error');
+    err.hidden = !c.error;
     // Незнакомый код и 'timeout' (сервер не ответил за 15 секунд): «Не получилось открыть оплату…»
-    el.textContent = T.errors[code] || T.errors.stripe_error;
-    el.hidden = false;
-  }
+    err.textContent = c.error ? (T.errors[c.error] || T.errors.stripe_error) : '';
 
-  function setBusy(busy) {
     var btn = q('.buy-submit');
-    btn.disabled = busy;
-    if (busy) btn.setAttribute('aria-busy', 'true');
+    btn.style.display = soon || c.loading ? 'none' : ''; // у .btn-primary свой display, hidden не сработает
+    if (secondary) btn.classList.add('is-secondary');
+    else btn.classList.remove('is-secondary');
+    btn.disabled = !owned && (!!c.busy || !!c.paying);
+    if (c.busy) btn.setAttribute('aria-busy', 'true');
     else btn.removeAttribute('aria-busy');
-    btn.textContent = current.owned
-      ? T.account
-      : busy ? T.sending : (current.info.price ? fmt(T.pay, { price: current.info.price }) : T.payShort);
-  }
+    // «Уже куплено»: платить не за что, кнопка ведёт в кабинет
+    btn.textContent = owned ? T.account : c.busy ? T.sending : secondary ? T.payCard : T.pay;
 
-  /** Идёт оплата кошельком: кнопка «Перейти к оплате» на это время выключена. */
-  function setPaying(on) {
-    if (!dialog) return;
-    q('.buy-submit').disabled = on;
+    var note = q('.buy-note');
+    // С полем email подпись не нужна: про доступ сказано под самим полем
+    note.hidden = !canPay || emailOn;
+    // Гостья с кнопкой кошелька: доступ придёт на почту из кошелька
+    note.textContent = ready && !c.loggedIn ? walletNote(w) : T.note;
   }
 
   /**
-   * Блок кошелька в окне. Готовится: пустое место под кнопку, чтобы окно не прыгало, когда она появится.
-   * Готов: кнопки, строка про почту и сумму, разделитель «или картой». Кошелька нет: блока нет, окно как раньше.
+   * Ставит в окно кнопки кошелька этой программы; кнопки другой программы из окна уходят.
+   * Кошелёк этой же программы, оставшийся с прошлого открытия, не трогаем: снимать и ставить его заново незачем.
    */
-  function renderWallet() {
-    if (!dialog || !current) return;
-    var w = current.wallet;
-    var status = w ? w.status : 'none';
-    var ready = status === 'ready';
-    var note = q('[data-buy-wallet-note]');
-    q('[data-buy-wallet]').hidden = !(ready || status === 'loading');
-    q('[data-buy-or]').hidden = !ready;
-    note.hidden = !ready;
-    if (ready) {
-      note.textContent = [current.loggedIn ? '' : T.walletEmail, w.total ? fmt(T.walletTotal, { total: w.total }) : '']
-        .filter(Boolean).join(' ');
-    }
-  }
-
-  /** Ставит в окно кнопки кошелька этой программы (кнопки другой программы из окна уходят). */
   function attachWallet() {
     var slot = q('[data-buy-wallet-slot]');
     Object.keys(wallets).forEach(function (scope) {
       var other = wallets[scope];
-      if (other !== current.wallet && other.host === slot) placeWallet(other, null);
+      if (other.scope !== current.scope && other.host === slot) placeWallet(other, null);
     });
     if (current.wallet) placeWallet(current.wallet, slot);
-    renderWallet();
   }
 
-  /** opts: loggedIn, error (код ошибки сразу в окне), wallet (кошелёк программы из prepareWallet). */
-  function open(scope, info, opts) {
+  /** Открывает окно с состоянием state. Фокус на названии программы: крестик с рамкой фокуса выглядел отдельной кнопкой. */
+  function show(state) {
     if (!dialog) build();
-    current = {
-      scope: scope,
-      info: info || {},
-      loggedIn: !!(opts && opts.loggedIn),
-      // С ошибкой в окне (уже куплено, скоро) платить нечем: кошелёк не показываем
-      wallet: (opts && !opts.error && opts.wallet) || null
-    };
-    q('.buy-text').textContent = T.text;
-    q('.buy-note').textContent = T.note;
-    showError(opts && opts.error);
-    setBusy(false);
+    current = state;
     attachWallet();
+    render();
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
-    // Окно само ставит фокус на первый элемент, а это крестик: с рамкой фокуса он выглядит как отдельная кнопка.
-    // Фокус идёт в поле email, а если его нет, на заголовок (его прочитает программа экранного доступа).
-    if (!q('[data-buy-email]').hidden) q('#buy-email').focus();
-    else q('.buy-title').focus();
+    q('.buy-title').focus();
+  }
+
+  function isOpen() {
+    return !!dialog && (dialog.open || dialog.hasAttribute('open'));
   }
 
   function close() {
@@ -624,7 +675,10 @@
   function reset() {
     clearTimeout(leaveTimer);
     unlock();
-    if (dialog && current) setBusy(false); // заодно включает кнопку после оплаты кошельком
+    if (!current) return;
+    current.busy = false;
+    current.paying = false;
+    render();
   }
 
   /** Уход на страницу оплаты. Пока страница уходит, остаёмся занятыми. Если переход
@@ -634,96 +688,104 @@
     leaveTimer = setTimeout(reset, 10000);
   }
 
+  /** Кнопка окна: «Перейти к оплате», «Оплатить картой» или, у купленной программы, «Открыть кабинет». */
   function submit() {
-    if (pending) return;
-    if (current.owned) { window.location.assign(accountUrl(current.scope)); return; }
-    var email = current.loggedIn ? '' : q('#buy-email').value.trim();
-    if (!current.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      showError('invalid_email');
+    var c = current;
+    if (pending || !c || c.loading) return;
+    if (c.error === 'already_owned') { window.location.assign(accountUrl(c.scope)); return; }
+    // Гостья рядом с кнопкой кошелька выбрала карту: показываем поле email, оплата по следующему нажатию
+    if (!c.loggedIn && hasWallet(c) && !c.cardOpen) {
+      c.cardOpen = true;
+      c.error = null;
+      render();
       q('#buy-email').focus();
       return;
     }
-    showError(null);
+    var email = c.loggedIn ? '' : q('#buy-email').value.trim();
+    if (!c.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      c.error = 'invalid_email';
+      render();
+      q('#buy-email').focus();
+      return;
+    }
+    c.error = null;
+    c.busy = true;
     lock();
-    setBusy(true);
-    checkout(current.scope, email).then(function (res) {
+    render();
+    checkout(c.scope, email).then(function (res) {
       if (res.ok && res.data.url) {
-        if (window.track) window.track('checkout_start', { slug: current.scope, method: 'card' });
+        if (window.track) window.track('checkout_start', { slug: c.scope, method: 'card' });
         leave(res.data.url);
         return;
       }
       unlock();
-      setBusy(false);
-      showError(res.data.error || 'stripe_error');
-    });
-  }
-
-  /** Вошедшая платит картой: сразу на страницу Stripe, окно открывается только с ошибкой. */
-  function payByCard(scope, data) {
-    return checkout(scope).then(function (res) {
-      if (res.ok && res.data.url) {
-        if (window.track) window.track('checkout_start', { slug: scope, method: 'card' });
-        leave(res.data.url);
-        return;
-      }
-      unlock();
-      open(scope, data, { loggedIn: true, error: res.data.error || 'stripe_error' });
+      c.busy = false;
+      c.error = res.data.error || 'stripe_error';
+      if (current === c) render();
     });
   }
 
   /**
-   * Покупка. «Скоро»: окно сразу с этой строкой, без email.
-   * Гостья: окно с email; если кошельки включены, сверху появляются кнопки Apple Pay и Google Pay.
-   * Вошедшая: если у неё есть кошелёк, окно с его кнопками и с «Перейти к оплате»; нет кошелька (или он не успел
-   * определиться за 4 секунды): сразу на страницу Stripe, как раньше. Есть ли кошелёк, знает только Stripe, и только
-   * когда его кнопки стоят на странице: до открытия окна они стоят в невидимом месте (probe), потом переезжают в окно.
+   * Покупка: окно открывается сразу, с названием и ценой с кнопки. Дальше приходят /api/me и каталог:
+   * обложка, состав и срок программы, вход или нет, есть ли кошельки. Если кошельки включены, в окне появляется
+   * кнопка Apple Pay или Google Pay (её готовит Stripe, секунду-две). «Скоро»: окно с этой строкой, без оплаты.
+   * Купленная программа: вместо окна сразу программа в кабинете.
    * el: кнопка, с которой начали (необязательно); пока идёт запрос, она помечена занятой.
    */
   function start(scope, info, el) {
     if (pending) return;
+    if (meValue && isOwned(meValue, scope)) { window.location.assign(accountUrl(scope)); return; }
     lock(el);
+    var state = {
+      scope: scope,
+      info: { title: (info && info.title) || '', price: (info && info.price) || '', cover: '', meta: [] },
+      loading: true, loggedIn: false, wallet: null, error: null, cardOpen: false, busy: false, paying: false
+    };
+    show(state);
     Promise.all([getMe(), getCatalog()]).then(function (r) {
+      unlock();
+      if (current !== state || !isOpen()) return; // окно закрыли, пока ждали
       var me = r[0];
       var cat = r[1];
-      var fromCatalog = infoOf(cat, scope);
-      var data = info && info.title ? info : fromCatalog;
-      var loggedIn = !!(me && me.user);
-      // Уже куплено (кнопку не успели переделать в «Открыть»): не окно оплаты, а сразу программа в кабинете
+      // Уже куплено (кнопку не успели переделать в «Открыть»): не оплата, а сразу программа в кабинете
       if (isOwned(me, scope)) {
-        unlock();
+        close();
         window.location.assign(accountUrl(scope));
         return;
       }
+      var fromCatalog = infoOf(cat, scope);
+      state.info = {
+        title: state.info.title || fromCatalog.title || '',
+        price: state.info.price || fromCatalog.price || '',
+        cover: fromCatalog.cover || '',
+        meta: fromCatalog.meta || []
+      };
+      state.loggedIn = !!(me && me.user);
+      state.loading = false;
       if (fromCatalog.comingSoon) {
-        unlock();
-        open(scope, data, { loggedIn: loggedIn, error: 'coming_soon' });
+        state.error = 'coming_soon';
+        render();
         return;
       }
       var key = walletKey(cat);
-      var wallet = key ? prepareWallet(scope, key) : null;
-      if (!loggedIn) {
-        unlock();
-        open(scope, data, { wallet: wallet });
-        return;
-      }
-      if (!wallet) return payByCard(scope, data);
-      if (wallet.status === 'loading') placeWallet(wallet, probe());
-      return walletSettled(wallet, WALLET_WAIT_MS).then(function () {
-        if (wallet.error) {
-          unlock();
-          open(scope, data, { loggedIn: true, error: wallet.error });
-          return;
-        }
-        if (wallet.status === 'ready') {
-          unlock();
-          open(scope, data, { loggedIn: true, wallet: wallet });
-          return;
-        }
-        if (wallet.host === probeEl) placeWallet(wallet, null);
-        return payByCard(scope, data);
-      });
-    }).catch(unlock);
+      state.wallet = key ? prepareWallet(scope, key) : null;
+      attachWallet();
+      render();
+      // Гостья без кошелька: сразу в поле email, как раньше
+      if (!q('[data-buy-email]').hidden) q('#buy-email').focus();
+    }).catch(function () {
+      unlock();
+      if (current !== state) return;
+      state.loading = false;
+      state.error = 'network';
+      render();
+    });
   }
+
+  // Палец или курсор уже на «Купить»: каталог (обложка, состав, ключ кошельков) просим заранее, до самого нажатия
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('[data-buy]')) getCatalog();
+  }, { passive: true });
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-buy]');

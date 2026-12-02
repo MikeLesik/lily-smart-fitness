@@ -1,5 +1,5 @@
-// Окно покупки src/js/buy.js в браузерной среде: путь «карта» (страница Stripe) и кнопки кошельков
-// (Apple Pay, Google Pay) прямо в окне. Сервер и Stripe.js подменены. Что сервер делает с ui: 'wallet',
+// Окно покупки src/js/buy.js в браузерной среде: что покупаем (обложка, состав, цена), оплата картой
+// (страница Stripe) и кнопки кошельков (Apple Pay, Google Pay) прямо в окне. Сервер и Stripe.js подменены. Что сервер делает с ui: 'wallet',
 // проверяет tests/wallet.test.ts.
 import nodeConsole from 'node:console';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,8 +43,29 @@ function catalog(wallet: { key: string } | null) {
     client: 20,
     wallet,
     categories: [
-      { slug: 'glutes', title: { ru: 'Круглые ягодицы', en: 'Round Glutes' }, price: { amount: 6900, currency: 'EUR' }, comingSoon: false },
-      { slug: 'postpartum', title: { ru: 'Послеродовое восстановление', en: 'Postpartum Recovery' }, price: { amount: 6900, currency: 'EUR' }, comingSoon: false },
+      {
+        slug: 'glutes',
+        title: { ru: 'Круглые ягодицы', en: 'Round Glutes' },
+        price: { amount: 6900, currency: 'EUR' },
+        comingSoon: false,
+        cover: '/assets/images/programs/glutes.jpg',
+        accessUntil: '2027-01-31',
+        // 8 тренировок; вступление, разминка и превью в счёт не идут
+        videos: [
+          { id: 'glutes-breathing', intro: true },
+          { id: 'glutes-warmup', warmup: true },
+          { id: 'glutes-01-preview', preview: true },
+          ...Array.from({ length: 8 }, (_, i) => ({ id: `glutes-0${i + 1}` })),
+        ],
+      },
+      {
+        slug: 'postpartum',
+        title: { ru: 'Послеродовое восстановление', en: 'Postpartum Recovery' },
+        price: { amount: 6900, currency: 'EUR' },
+        comingSoon: false,
+        accessDays: 30,
+        videos: Array.from({ length: 7 }, (_, i) => ({ id: `postpartum-0${i + 1}` })),
+      },
     ],
     bundles: [],
   };
@@ -72,8 +93,8 @@ interface FakeWallet {
   confirm: ReturnType<typeof vi.fn>;
   /** Событие кнопок: 'availablepaymentmethodschange', 'confirm', 'loaderror'. */
   emit(event: string, payload?: unknown): void;
-  /** Событие change у SDK: Stripe прислал сессию с суммой. */
-  total(amount: string): void;
+  /** Событие change у SDK: Stripe прислал сессию с суммой (в минимальных единицах валюты). */
+  total(minor: number, currency: string): void;
 }
 
 /**
@@ -95,7 +116,8 @@ function fakeStripe(opts: { actions?: 'fail' } = {}) {
         element: { on: vi.fn(add(handlers)), mount: vi.fn(), unmount: vi.fn(), destroy: vi.fn() },
         confirm: vi.fn(() => new Promise(() => {})),
         emit: (event, payload) => (handlers.get(event) ?? []).forEach((fn) => fn(payload)),
-        total: (amount) => (sdkHandlers.get('change') ?? []).forEach((fn) => fn({ total: { total: { amount } } })),
+        total: (minor, currency) =>
+          (sdkHandlers.get('change') ?? []).forEach((fn) => fn({ currency, total: { total: { amount: String(minor / 100), minorUnitsAmount: minor } } })),
       };
       wallets.push(wallet);
       return {
@@ -152,35 +174,167 @@ async function pay(): Promise<void> {
   await flush();
 }
 
-describe('кошельки выключены или недоступны: всё как раньше', () => {
-  it('сервер не отдал ключ: гостья видит прежнее окно с email, Stripe.js не загружается', async () => {
+const metaLines = () => Array.from(doc.querySelectorAll('[data-buy-meta] span')).map((s) => s.textContent);
+const loadingNow = () => $('[data-buy-actions]')?.hasAttribute('data-loading') ?? false;
+const secondary = () => submit()?.classList.contains('is-secondary') ?? false;
+const email = () => $('#buy-email') as unknown as { value: string };
+
+describe('окно покупки: что покупаем', () => {
+  it('открывается сразу по нажатию, до ответов сервера: название с кнопки, на месте кнопок заглушка', async () => {
+    const server = serverFor(GUEST, null).on('GET /api/catalog', 'hang');
+    doc.documentElement.setAttribute('lang', 'ru');
+    doc.body.innerHTML = '<a href="#buy" id="buy" data-buy="glutes" data-buy-title="Круглые ягодицы" data-buy-price="€69">Купить · €69</a>';
+    vi.stubGlobal('fetch', server.fetch);
+    vi.spyOn(win.location, 'assign').mockImplementation(() => {});
+    new Function(SCRIPT)();
+    await flush();
+    await click($('#buy'));
+    expect(dialog()?.open).toBe(true);
+    expect(text($('.buy-title'))).toBe('Круглые ягодицы');
+    expect(text($('[data-buy-sum]'))).toBe('€69');
+    expect(loadingNow()).toBe(true);
+    // Заглушка вместо кнопок: платить ещё нечем
+    expect((submit() as unknown as { style: { display: string } }).style.display).toBe('none');
+    expect($('#buy')?.getAttribute('aria-busy')).toBe('true');
+    // Каталог так и не пришёл (8 секунд): окно всё равно рабочее, с оплатой картой
+    await flush(8000);
+    expect(loadingNow()).toBe(false);
+    expect($('#buy')?.hasAttribute('aria-busy')).toBe(false);
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(shown('[data-buy-email]')).toBe(true);
+  });
+
+  it('программа из каталога: обложка, название, состав и срок отдельными строками, «К оплате» с ценой', async () => {
+    await page(serverFor(GUEST, null));
+    await click($('#buy'));
+    expect(loadingNow()).toBe(false);
+    expect(text($('.buy-title'))).toBe('Круглые ягодицы');
+    // Тренировки без превью, разминки и вступления; срок с заглавной буквы на своей строке
+    expect(metaLines()).toEqual(['8 тренировок', 'Доступ до 31 января']);
+    expect(text($('[data-buy-total]'))).toBe('К оплате€69');
+    expect($('[data-buy-cover] img')?.getAttribute('src')).toBe('/assets/images/programs/glutes.jpg');
+    expect($('[data-buy-cover] img')?.getAttribute('alt')).toBe('');
+  });
+
+  it('срок в днях и программа без обложки', async () => {
+    await page(serverFor(GUEST, null));
+    await click($('#buy2'));
+    expect(text($('.buy-title'))).toBe('Послеродовое восстановление');
+    expect(metaLines()).toEqual(['7 тренировок', 'Доступ 30 дней']);
+    expect(shown('[data-buy-cover]')).toBe(false);
+  });
+
+  it('английская страница', async () => {
+    await page(serverFor(GUEST, null), 'en');
+    await click($('#buy'));
+    expect(text($('.buy-title'))).toBe('Round Glutes');
+    expect(metaLines()).toEqual(['8 workouts', 'Access until 31 January']);
+    expect(text($('[data-buy-total]'))).toBe('Total€69');
+    expect(text(submit())).toBe('Continue to payment');
+    expect(text($('#buy-email-hint'))).toBe('Your access is linked to this email. We will send a sign-in link there.');
+  });
+
+  it('«скоро»: строка об этом, ни цены к оплате, ни кнопки, ни Stripe', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const cat = catalog(KEY);
+    cat.categories[0].comingSoon = true;
+    const server = FakeServer.with(GUEST, cat);
+    await page(server);
+    await click($('#buy'));
+    expect(text($('.buy-error'))).toBe('Программа скоро появится.');
+    expect(shown('[data-buy-total]')).toBe(false);
+    expect(shown('[data-buy-wallet]')).toBe(false);
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(shown('.buy-note')).toBe(false);
+    expect((submit() as unknown as { style: { display: string } }).style.display).toBe('none');
+    expect(stripe.Stripe).not.toHaveBeenCalled();
+    expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
+  });
+});
+
+describe('оплата картой: кошельков нет', () => {
+  it('гостья: поле email с пояснением и одна главная кнопка; Stripe.js не загружается', async () => {
     walletBrowser();
     const server = serverFor(GUEST, null);
     await page(server);
     await click($('#buy'));
-    expect(dialog()?.open).toBe(true);
-    expect(text($('.buy-title'))).toBe('Оплата: «Круглые ягодицы»');
     expect(shown('[data-buy-email]')).toBe(true);
+    expect(text($('#buy-email-hint'))).toBe('На эту почту откроется доступ и придёт письмо со входом в кабинет.');
     expect(shown('[data-buy-wallet]')).toBe(false);
-    expect(shown('[data-buy-or]')).toBe(false);
-    expect(text(submit())).toBe('Перейти к оплате · €69');
-    // Промокоды выключены: в примечании о них ни слова
-    expect(text($('.buy-note'))).toBe('Оплата через Stripe: карта, Apple Pay или Google Pay.');
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
+    // Про доступ сказано под полем: второй подписи нет
+    expect(shown('.buy-note')).toBe(false);
     expect(stripeScripts()).toEqual([]);
-    expect(walletRequests(server)).toEqual([]);
     expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
   });
 
-  it('сервер не отдал ключ: вошедшая сразу уходит на страницу Stripe, окно не открывается', async () => {
+  it('гостья платит: email уходит на сервер, переход на страницу Stripe', async () => {
+    const server = serverFor(GUEST, null);
+    const { assign, track } = await page(server);
+    await click($('#buy'));
+    email().value = 'anna@example.com';
+    await pay();
+    expect(cardRequests(server)[0].body).toMatchObject({ scope: 'glutes', email: 'anna@example.com', locale: 'ru' });
+    expect(assign).toHaveBeenCalledWith(PAGE_URL);
+    expect(track).toHaveBeenCalledWith('checkout_start', { slug: 'glutes', method: 'card' });
+  });
+
+  it('гостья с опечаткой в email: строка об ошибке, на сервер не идём', async () => {
+    const server = serverFor(GUEST, null);
+    await page(server);
+    await click($('#buy'));
+    email().value = 'anna@';
+    await pay();
+    expect(text($('.buy-error'))).toBe('Проверь email: кажется, в нём опечатка.');
+    expect(cardRequests(server)).toEqual([]);
+    expect(shown('[data-buy-email]')).toBe(true);
+  });
+
+  it('вошедшая: окно без email, оплата по кнопке (сама страница Stripe не открывается)', async () => {
     walletBrowser();
     const server = serverFor(MEMBER, null);
     const { assign, track } = await page(server);
     await click($('#buy'));
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-    expect(dialog()).toBeNull();
+    expect(dialog()?.open).toBe(true);
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
+    expect(text($('.buy-note'))).toBe('Доступ откроется сразу после оплаты.');
+    expect(shown('.buy-note')).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+    expect(cardRequests(server)).toEqual([]);
+    await pay();
     expect(cardRequests(server)).toHaveLength(1);
+    expect((cardRequests(server)[0].body as { email?: string }).email).toBeUndefined();
+    expect(assign).toHaveBeenCalledWith(PAGE_URL);
     expect(track).toHaveBeenCalledWith('checkout_start', { slug: 'glutes', method: 'card' });
     expect(stripeScripts()).toEqual([]);
+  });
+
+  it('второе нажатие, пока идёт запрос, вторую оплату не начинает', async () => {
+    const server = serverFor(MEMBER, null);
+    await page(server);
+    await click($('#buy'));
+    const form = $('.buy-dialog form');
+    form?.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+    expect(text(submit())).toBe('Открываем оплату…');
+    expect(submit()?.disabled).toBe(true);
+    form?.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(cardRequests(server)).toHaveLength(1);
+  });
+
+  it('сервер не открыл оплату: строка об ошибке, кнопка снова рабочая', async () => {
+    const server = FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', { status: 502, body: { error: 'stripe_error' } });
+    const { assign } = await page(server);
+    await click($('#buy'));
+    await pay();
+    expect(text($('.buy-error'))).toBe('Не получилось открыть оплату. Попробуй ещё раз через минуту.');
+    expect(submit()?.disabled).toBe(false);
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('браузер не умеет ни Apple Pay, ни Google Pay: ключ есть, но Stripe.js не загружается', async () => {
@@ -190,32 +344,13 @@ describe('кошельки выключены или недоступны: вс�
     await click($('#buy'));
     expect(dialog()?.open).toBe(true);
     expect(shown('[data-buy-wallet]')).toBe(false);
+    expect(shown('[data-buy-email]')).toBe(true);
     expect(stripe.Stripe).not.toHaveBeenCalled();
     expect(walletRequests(server)).toEqual([]);
   });
-
-  it('гостья платит картой: email, «Перейти к оплате», переход на страницу Stripe', async () => {
-    const server = serverFor(GUEST, null);
-    const { assign, track } = await page(server);
-    await click($('#buy'));
-    ($('#buy-email') as unknown as { value: string }).value = 'anna@example.com';
-    await pay();
-    expect(cardRequests(server)[0].body).toMatchObject({ scope: 'glutes', email: 'anna@example.com', locale: 'ru' });
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-    expect(track).toHaveBeenCalledWith('checkout_start', { slug: 'glutes', method: 'card' });
-  });
-
-  it('второе нажатие «Купить», пока идёт запрос, вторую оплату не начинает', async () => {
-    const server = serverFor(MEMBER, null);
-    await page(server);
-    $('#buy')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
-    $('#buy')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
-    await flush();
-    expect(cardRequests(server)).toHaveLength(1);
-  });
 });
 
-describe('гостья и кошелёк', () => {
+describe('кошелёк: Apple Pay и Google Pay в окне', () => {
   it('Stripe.js подгружается только по нажатию «Купить», с js.stripe.com и из того же выпуска, что версия API на сервере', async () => {
     walletBrowser();
     // Файл не загрузится (в тестах сеть закрыта): важно, что тег появился только после нажатия
@@ -231,19 +366,19 @@ describe('гостья и кошелёк', () => {
     expect(SCRIPT).not.toMatch(/<script/i);
   });
 
-  it('окно открывается сразу; когда Stripe показал кнопку, появляются блок кошелька, «или картой» и сумма', async () => {
+  it('гостья: под кнопку кошелька держится место, оплата картой стоит второй кнопкой, поля email нет', async () => {
     walletBrowser();
     const stripe = fakeStripe();
     const server = serverFor(GUEST);
     await page(server);
     await click($('#buy'));
 
-    // Окно уже открыто, под кнопку кошелька держится место, разделителя ещё нет
     expect(dialog()?.open).toBe(true);
-    expect(shown('[data-buy-email]')).toBe(true);
     expect(shown('[data-buy-wallet]')).toBe(true);
-    expect(shown('[data-buy-or]')).toBe(false);
-    expect(shown('[data-buy-wallet-note]')).toBe(false);
+    expect($('[data-buy-wallet]')?.hasAttribute('data-ready')).toBe(false);
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(text(submit())).toBe('Оплатить картой');
+    expect(secondary()).toBe(true);
 
     // Сессия для кошелька: без почты (её передаст кошелёк), один раз
     expect(walletRequests(server)).toHaveLength(1);
@@ -261,23 +396,101 @@ describe('гостья и кошелёк', () => {
       buttonType: { applePay: 'buy', googlePay: 'buy' },
       paymentMethods: { link: 'never', amazonPay: 'never', paypal: 'never', klarna: 'never' },
     });
-    // Кнопки стоят в окне
+    // Кнопка стоит в окне
     expect(w.element.mount).toHaveBeenCalledTimes(1);
     expect((w.element.mount.mock.calls[0][0] as HappyElement).hasAttribute('data-buy-wallet-slot')).toBe(true);
 
-    w.total('€69.00');
     w.emit('availablepaymentmethodschange', APPLE);
     await flush();
-    expect(shown('[data-buy-wallet]')).toBe(true);
-    expect(shown('[data-buy-or]')).toBe(true);
-    expect(text($('[data-buy-or]'))).toBe('или картой');
-    expect(text($('[data-buy-wallet-note]'))).toBe('Доступ откроется на почту из Apple Pay или Google Pay. К оплате €69.00.');
-    // Путь «карта» остаётся под разделителем
-    expect(shown('[data-buy-email]')).toBe(true);
-    expect(text(submit())).toBe('Перейти к оплате · €69');
+    expect($('[data-buy-wallet]')?.hasAttribute('data-ready')).toBe(true);
+    // Гостья платит без ввода email: говорим, на какую почту придёт доступ
+    expect(text($('.buy-note'))).toBe('Доступ откроется сразу после оплаты, на почту из Apple Pay.');
+    expect(shown('.buy-note')).toBe(true);
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(text(submit())).toBe('Оплатить картой');
+    expect(secondary()).toBe(true);
   });
 
-  it('Stripe ответил, что кнопок нет: блок кошелька исчезает, до конца вкладки больше не спрашиваем', async () => {
+  it('подпись называет тот кошелёк, который показал Stripe', async () => {
+    const cases: Array<[unknown, string]> = [
+      [{ paymentMethods: { googlePay: { available: true } } }, 'Доступ откроется сразу после оплаты, на почту из Google Pay.'],
+      [{ paymentMethods: { applePay: true, googlePay: true } }, 'Доступ откроется сразу после оплаты, на почту из Apple Pay или Google Pay.'],
+    ];
+    for (const [methods, note] of cases) {
+      walletBrowser();
+      const stripe = fakeStripe();
+      await page(serverFor(GUEST));
+      await click($('#buy'));
+      stripe.wallets[0].emit('availablepaymentmethodschange', methods);
+      await flush();
+      expect(text($('.buy-note'))).toBe(note);
+      doc.body.innerHTML = '';
+    }
+  });
+
+  it('гостья выбрала карту: «Оплатить картой» открывает поле email, оплата по следующему нажатию', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(GUEST);
+    const { assign } = await page(server);
+    await click($('#buy'));
+    stripe.wallets[0].emit('availablepaymentmethodschange', APPLE);
+    await flush();
+
+    await pay();
+    expect(cardRequests(server)).toEqual([]);
+    expect(shown('[data-buy-email]')).toBe(true);
+    expect(doc.activeElement).toBe($('#buy-email'));
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
+    expect(shown('.buy-note')).toBe(false);
+    // Кнопка кошелька остаётся сверху
+    expect(shown('[data-buy-wallet]')).toBe(true);
+
+    email().value = 'anna@example.com';
+    await pay();
+    expect(cardRequests(server)[0].body).toMatchObject({ scope: 'glutes', email: 'anna@example.com' });
+    expect(assign).toHaveBeenCalledWith(PAGE_URL);
+  });
+
+  it('вошедшая: окно сразу, без ожидания Stripe; email не нужен, картой по второй кнопке', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(MEMBER);
+    const { assign } = await page(server);
+    await click($('#buy'));
+    expect(dialog()?.open).toBe(true);
+    expect($('#buy')?.hasAttribute('aria-busy')).toBe(false);
+    expect(shown('[data-buy-wallet]')).toBe(true);
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(text(submit())).toBe('Оплатить картой');
+    expect(assign).not.toHaveBeenCalled();
+
+    stripe.wallets[0].emit('availablepaymentmethodschange', APPLE);
+    await flush();
+    // Почта у неё своя: про почту кошелька ни слова
+    expect(text($('.buy-note'))).toBe('Доступ откроется сразу после оплаты.');
+    expect(secondary()).toBe(true);
+    expect(cardRequests(server)).toEqual([]);
+
+    await pay();
+    expect(shown('[data-buy-email]')).toBe(false);
+    expect(cardRequests(server)).toHaveLength(1);
+    expect(assign).toHaveBeenCalledWith(PAGE_URL);
+  });
+
+  it('сумма к оплате берётся из сессии Stripe, когда он её прислал', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    await page(serverFor(MEMBER));
+    await click($('#buy'));
+    expect(text($('[data-buy-sum]'))).toBe('€69');
+    stripe.wallets[0].total(5900, 'eur');
+    await flush();
+    expect(text($('[data-buy-sum]'))).toBe('€59');
+  });
+
+  it('Stripe ответил, что кнопок нет: остаётся оплата картой, до конца вкладки больше не спрашиваем', async () => {
     walletBrowser();
     const stripe = fakeStripe();
     const server = serverFor(GUEST);
@@ -286,8 +499,9 @@ describe('гостья и кошелёк', () => {
     stripe.wallets[0].emit('availablepaymentmethodschange', NO_BUTTONS);
     await flush();
     expect(shown('[data-buy-wallet]')).toBe(false);
-    expect(shown('[data-buy-or]')).toBe(false);
     expect(shown('[data-buy-email]')).toBe(true);
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
 
     await click($('[data-buy-close]'));
     await click($('#buy2'));
@@ -297,10 +511,24 @@ describe('гостья и кошелёк', () => {
     expect(stripe.wallets).toHaveLength(1);
   });
 
-  it('оплата кошельком: подтверждение уходит в Stripe, «Перейти к оплате» на это время выключена', async () => {
+  it('вошедшая без кошелька: кнопка оплаты картой становится главной, сама страница Stripe не открывается', async () => {
     walletBrowser();
     const stripe = fakeStripe();
-    const server = serverFor(GUEST);
+    const server = serverFor(MEMBER);
+    const { assign } = await page(server);
+    await click($('#buy'));
+    stripe.wallets[0].emit('availablepaymentmethodschange', NO_BUTTONS);
+    await flush();
+    expect(shown('[data-buy-wallet]')).toBe(false);
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('оплата кошельком: подтверждение уходит в Stripe, оплата картой на это время выключена', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(MEMBER);
     const { track, assign } = await page(server);
     await click($('#buy'));
     const w = stripe.wallets[0];
@@ -328,7 +556,7 @@ describe('гостья и кошелёк', () => {
   it('оплата кошельком не прошла: строка об ошибке, после неё можно заплатить картой', async () => {
     walletBrowser();
     const stripe = fakeStripe();
-    const server = serverFor(GUEST);
+    const server = serverFor(MEMBER);
     const { assign } = await page(server);
     await click($('#buy'));
     const w = stripe.wallets[0];
@@ -341,40 +569,50 @@ describe('гостья и кошелёк', () => {
     expect(submit()?.disabled).toBe(false);
     expect(shown('[data-buy-wallet]')).toBe(true);
 
-    ($('#buy-email') as unknown as { value: string }).value = 'anna@example.com';
     await pay();
     expect(cardRequests(server)).toHaveLength(1);
     expect(assign).toHaveBeenCalledWith(PAGE_URL);
   });
 
-  it('кошелёк ещё не готов (действия оплаты не загрузились): подтверждение отклоняется', async () => {
+  it('Stripe не отдал действия оплаты: кошелёк убран, остаётся оплата картой', async () => {
     walletBrowser();
     const stripe = fakeStripe({ actions: 'fail' });
-    const server = serverFor(GUEST);
-    await page(server);
+    await page(serverFor(GUEST));
     await click($('#buy'));
-    // Stripe не отдал действия оплаты: кошелёк убран со страницы, окно как раньше
     expect(shown('[data-buy-wallet]')).toBe(false);
     expect(stripe.wallets[0].element.destroy).toHaveBeenCalled();
     expect(shown('[data-buy-email]')).toBe(true);
+    expect(text(submit())).toBe('Перейти к оплате');
   });
 
-  it('Stripe.js не загрузился: место под кнопку исчезает, окно как раньше', async () => {
+  it('Stripe.js не загрузился: через 8 секунд место под кнопку исчезает, остаётся оплата картой', async () => {
     walletBrowser();
     // Файл не приходит и об ошибке не сообщает: ждём свои 8 секунд
     vi.spyOn(doc.head, 'appendChild').mockImplementation(((node: unknown) => node) as never);
-    const server = serverFor(GUEST);
-    await page(server);
+    await page(serverFor(GUEST));
     await click($('#buy'));
     expect(shown('[data-buy-wallet]')).toBe(true);
     await flush(8000);
     expect(shown('[data-buy-wallet]')).toBe(false);
-    expect(shown('[data-buy-or]')).toBe(false);
     expect(shown('[data-buy-email]')).toBe(true);
-    expect(text(submit())).toBe('Перейти к оплате · €69');
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(secondary()).toBe(false);
   });
 
-  it('сервер не дал сессию кошелька (лимит, сбой Stripe): окно как раньше, Stripe.js кнопок не рисует', async () => {
+  it('Stripe.js сообщил об ошибке загрузки: сразу оплата картой', async () => {
+    walletBrowser();
+    // happy-dom файлы не загружает и сообщает об ошибке загрузки: так же ведёт себя браузер без доступа к js.stripe.com.
+    // Об этой ошибке он ещё и пишет в консоль: здесь она ожидаема.
+    vi.spyOn(nodeConsole, 'error').mockImplementation(() => {});
+    await page(serverFor(MEMBER));
+    await click($('#buy'));
+    await flush(50);
+    expect(dialog()?.open).toBe(true);
+    expect(shown('[data-buy-wallet]')).toBe(false);
+    expect(text(submit())).toBe('Перейти к оплате');
+  });
+
+  it('сервер не дал сессию кошелька (лимит, сбой Stripe): оплата картой, строки об ошибке нет', async () => {
     for (const reply of [{ status: 429, body: { error: 'rate_limited' } }, { status: 502, body: { error: 'stripe_error' } }, 'network' as const]) {
       walletBrowser();
       const stripe = fakeStripe();
@@ -384,6 +622,7 @@ describe('гостья и кошелёк', () => {
       expect(dialog()?.open).toBe(true);
       expect(shown('[data-buy-wallet]')).toBe(false);
       expect(shown('.buy-error')).toBe(false);
+      expect(shown('[data-buy-email]')).toBe(true);
       expect(stripe.instance.initCheckoutElementsSdk).not.toHaveBeenCalled();
       doc.body.innerHTML = '';
     }
@@ -410,20 +649,20 @@ describe('гостья и кошелёк', () => {
     await click($('[data-buy-close]'));
     await click($('#buy'));
     expect(walletRequests(server)).toHaveLength(1);
-    expect(shown('[data-buy-or]')).toBe(true);
+    expect($('[data-buy-wallet]')?.hasAttribute('data-ready')).toBe(true);
     expect(stripe.wallets[0].element.mount).toHaveBeenCalledTimes(1);
 
     await click($('[data-buy-close]'));
     await click($('#buy2'));
-    expect(text($('.buy-title'))).toBe('Оплата: «Послеродовое восстановление»');
+    expect(text($('.buy-title'))).toBe('Послеродовое восстановление');
     expect(walletRequests(server).map((c) => (c.body as { scope: string }).scope)).toEqual(['glutes', 'postpartum']);
     // Кнопки первой программы из окна ушли, второй встали; Stripe.js на странице один
     expect(stripe.wallets[0].element.unmount).toHaveBeenCalledTimes(1);
     expect(stripe.wallets[1].element.mount).toHaveBeenCalledTimes(1);
     expect(stripe.Stripe).toHaveBeenCalledTimes(1);
-    // У второй программы Stripe ещё не ответил: место есть, разделителя нет
+    // У второй программы Stripe ещё не ответил: место есть, кнопка не готова
     expect(shown('[data-buy-wallet]')).toBe(true);
-    expect(shown('[data-buy-or]')).toBe(false);
+    expect($('[data-buy-wallet]')?.hasAttribute('data-ready')).toBe(false);
   });
 
   it('через полчаса кошелёк создаётся заново: сессия оплаты Stripe не вечная', async () => {
@@ -441,110 +680,16 @@ describe('гостья и кошелёк', () => {
     expect(stripe.wallets).toHaveLength(2);
   });
 
-  it('«скоро»: окно с этой строкой, кошелёк не готовится', async () => {
-    walletBrowser();
-    const stripe = fakeStripe();
-    const cat = catalog(KEY);
-    cat.categories[0].comingSoon = true;
-    const server = FakeServer.with(GUEST, cat);
-    await page(server);
-    await click($('#buy'));
-    expect(text($('.buy-error'))).toBe('Программа скоро появится.');
-    expect(shown('[data-buy-wallet]')).toBe(false);
-    expect(stripe.Stripe).not.toHaveBeenCalled();
-    expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
-  });
-
-  it('английская страница: тексты на английском, Stripe.js на английском', async () => {
+  it('английская страница: Stripe.js на английском, подписи на английском', async () => {
     walletBrowser();
     const stripe = fakeStripe();
     await page(serverFor(GUEST), 'en');
     await click($('#buy'));
-    const w = stripe.wallets[0];
-    w.total('€69.00');
-    w.emit('availablepaymentmethodschange', { paymentMethods: { googlePay: { available: true } } });
+    stripe.wallets[0].emit('availablepaymentmethodschange', { paymentMethods: { googlePay: { available: true } } });
     await flush();
     expect(stripe.Stripe.mock.calls[0][1]).toMatchObject({ locale: 'en' });
-    expect(text($('.buy-title'))).toBe('Buy “Round Glutes”');
-    expect(text($('[data-buy-or]'))).toBe('or pay by card');
-    expect(text($('[data-buy-wallet-note]'))).toBe('Your access is linked to the email from Apple Pay or Google Pay. Total: €69.00.');
-    expect(text($('.buy-note'))).toBe('Payment via Stripe: card, Apple Pay or Google Pay.');
-  });
-});
-
-describe('вошедшая и кошелёк', () => {
-  it('кошелёк есть: окно открывается, когда Stripe показал кнопку; в окне кнопки, сумма и «Перейти к оплате» без email', async () => {
-    walletBrowser();
-    const stripe = fakeStripe();
-    const server = serverFor(MEMBER);
-    const { assign } = await page(server);
-    await click($('#buy'));
-
-    // Пока Stripe не ответил, окна нет: кнопки стоят в невидимом месте, кнопка «Купить» занята
-    expect(dialog()?.open ?? false).toBe(false);
-    expect($('#buy')?.getAttribute('aria-busy')).toBe('true');
-    const w = stripe.wallets[0];
-    expect((w.element.mount.mock.calls[0][0] as HappyElement).className).toBe('buy-wallet-probe');
-    expect($('.buy-wallet-probe')?.getAttribute('aria-hidden')).toBe('true');
-    expect(assign).not.toHaveBeenCalled();
-
-    w.total('€69.00');
-    w.emit('availablepaymentmethodschange', APPLE);
-    await flush();
-    expect(dialog()?.open).toBe(true);
-    expect($('#buy')?.hasAttribute('aria-busy')).toBe(false);
-    // Кнопки переехали в окно: сняты с невидимого места и поставлены в слот
-    expect(w.element.unmount).toHaveBeenCalledTimes(1);
-    expect((w.element.mount.mock.calls[1][0] as HappyElement).hasAttribute('data-buy-wallet-slot')).toBe(true);
-    expect(shown('[data-buy-wallet]')).toBe(true);
-    expect(shown('[data-buy-or]')).toBe(true);
-    // Почта у неё своя: поля email и строки про почту кошелька нет
-    expect(shown('[data-buy-email]')).toBe(false);
-    expect(text($('[data-buy-wallet-note]'))).toBe('К оплате €69.00.');
-    expect(cardRequests(server)).toEqual([]);
-
-    await pay();
-    expect(cardRequests(server)).toHaveLength(1);
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-  });
-
-  it('кошелька нет: уходит на страницу Stripe без окна, как раньше', async () => {
-    walletBrowser();
-    const stripe = fakeStripe();
-    const server = serverFor(MEMBER);
-    const { assign } = await page(server);
-    await click($('#buy'));
-    stripe.wallets[0].emit('availablepaymentmethodschange', NO_BUTTONS);
-    await flush();
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-    expect(dialog()?.open ?? false).toBe(false);
-    expect(stripe.wallets[0].element.unmount).toHaveBeenCalled();
-  });
-
-  it('Stripe молчит: через 4 секунды уходит на страницу Stripe', async () => {
-    walletBrowser();
-    fakeStripe();
-    const server = serverFor(MEMBER);
-    const { assign } = await page(server);
-    await click($('#buy'));
-    await flush(3900);
-    expect(assign).not.toHaveBeenCalled();
-    await flush(200);
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-    expect(dialog()?.open ?? false).toBe(false);
-  });
-
-  it('Stripe.js не загрузился: уходит на страницу Stripe', async () => {
-    walletBrowser();
-    // happy-dom файлы не загружает и сообщает об ошибке загрузки: так же ведёт себя браузер без доступа к js.stripe.com.
-    // Об этой ошибке он ещё и пишет в консоль: здесь она ожидаема.
-    vi.spyOn(nodeConsole, 'error').mockImplementation(() => {});
-    const server = serverFor(MEMBER);
-    const { assign } = await page(server);
-    await click($('#buy'));
-    await flush(50);
-    expect(assign).toHaveBeenCalledWith(PAGE_URL);
-    expect(dialog()?.open ?? false).toBe(false);
+    expect(text(submit())).toBe('Pay by card');
+    expect(text($('.buy-note'))).toBe('Access opens right after payment, on the email from Google Pay.');
   });
 
   it('сервер ответил «уже куплено» (страница об этом не знала): окно без оплаты, кнопка ведёт в кабинет', async () => {
@@ -554,11 +699,13 @@ describe('вошедшая и кошелёк', () => {
     const { assign } = await page(server);
     await click($('#buy'));
     expect(dialog()?.open).toBe(true);
-    expect(text($('.buy-title'))).toBe('«Круглые ягодицы»');
+    expect(text($('.buy-title'))).toBe('Круглые ягодицы');
     expect(text($('.buy-error'))).toBe('Эта программа уже есть в твоём кабинете.');
-    // Платить не за что: вместо «Перейти к оплате · €69» кнопка в кабинет, строки про оплату нет
+    // Платить не за что: ни суммы к оплате, ни кошелька, ни подписи; кнопка ведёт в кабинет
     expect(text(submit())).toBe('Открыть кабинет');
+    expect(secondary()).toBe(false);
     expect(submit()?.disabled).toBe(false);
+    expect(shown('[data-buy-total]')).toBe(false);
     expect(shown('.buy-note')).toBe(false);
     expect(shown('[data-buy-wallet]')).toBe(false);
     expect(stripe.instance.initCheckoutElementsSdk).not.toHaveBeenCalled();
@@ -570,33 +717,18 @@ describe('вошедшая и кошелёк', () => {
   });
 
   it('после «уже куплено» окно другой программы снова про оплату', async () => {
-    const server = FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', (body) =>
-      (body as { scope: string }).scope === 'glutes' ? { status: 409, body: { error: 'already_owned' } } : { status: 502, body: { error: 'stripe_error' } },
-    );
+    const server = FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', { status: 409, body: { error: 'already_owned' } });
     await page(server);
     await click($('#buy'));
+    await pay();
     expect(text(submit())).toBe('Открыть кабинет');
     await click($('[data-buy-close]'));
     await click($('#buy2'));
-    expect(text($('.buy-title'))).toBe('Оплата: «Послеродовое восстановление»');
-    expect(text(submit())).toBe('Перейти к оплате · €69');
+    expect(text($('.buy-title'))).toBe('Послеродовое восстановление');
+    expect(text(submit())).toBe('Перейти к оплате');
+    expect(shown('[data-buy-total]')).toBe(true);
     expect(shown('.buy-note')).toBe(true);
-  });
-
-  it('готовый кошелёк при втором нажатии «Купить» открывает окно сразу', async () => {
-    walletBrowser();
-    const stripe = fakeStripe();
-    const server = serverFor(MEMBER);
-    await page(server);
-    await click($('#buy'));
-    stripe.wallets[0].emit('availablepaymentmethodschange', APPLE);
-    await flush();
-    await click($('[data-buy-close]'));
-    expect(dialog()?.open).toBe(false);
-    await click($('#buy'));
-    expect(dialog()?.open).toBe(true);
-    expect(shown('[data-buy-or]')).toBe(true);
-    expect(walletRequests(server)).toHaveLength(1);
+    expect(shown('.buy-error')).toBe(false);
   });
 });
 
@@ -706,17 +838,25 @@ describe('вошедшая: «Войти» ведёт в кабинет', () => 
 });
 
 describe('фокус при открытии окна', () => {
-  it('гостья: фокус в поле email', async () => {
+  it('гостья без кошелька: фокус в поле email', async () => {
     await page(serverFor(GUEST, null));
     await click($('#buy'));
     expect(doc.activeElement).toBe($('#buy-email'));
   });
 
-  it('окно без поля email (вошедшая): фокус на заголовке, а не на крестике', async () => {
-    await page(FakeServer.with(MEMBER, catalog(null)).on('POST /api/checkout', { status: 502, body: { error: 'stripe_error' } }));
+  it('окно без поля email: фокус на названии программы, а не на крестике', async () => {
+    await page(serverFor(MEMBER, null));
     await click($('#buy'));
     expect(dialog()?.open).toBe(true);
     expect($('.buy-title')?.getAttribute('tabindex')).toBe('-1');
+    expect(doc.activeElement).toBe($('.buy-title'));
+  });
+
+  it('гостья с кошельком: клавиатура сама не выскакивает, фокус на названии', async () => {
+    walletBrowser();
+    fakeStripe();
+    await page(serverFor(GUEST));
+    await click($('#buy'));
     expect(doc.activeElement).toBe($('.buy-title'));
   });
 });

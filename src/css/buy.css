@@ -1,6 +1,9 @@
 /* ============================================
-   BUY — окно покупки (js/buy.js): кнопки Apple Pay и Google Pay,
-   email → страница оплаты Stripe.
+   BUY — окно покупки (js/buy.js).
+   Сверху что покупаем: обложка, название, состав и срок, цена.
+   Ниже чем платим: кнопка Apple Pay или Google Pay, если кошелёк есть
+   (тогда «Оплатить картой» стоит под ней второй, спокойной кнопкой),
+   иначе email гостьи и «Перейти к оплате».
    Подключается на главной, на страницах программ, в кабинете и на /checkout/cancel/.
    ============================================ */
 
@@ -20,15 +23,35 @@
   background: rgba(26, 23, 20, 0.55);
 }
 
+/* Окно открывается по нажатию: короткий подъём показывает, откуда оно взялось */
+@media (prefers-reduced-motion: no-preference) {
+  .buy-dialog[open] {
+    animation: buy-in 0.18s ease-out;
+  }
+
+  @keyframes buy-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
 .buy-inner {
   position: relative;
-  padding: 1.75rem 1.5rem 1.5rem;
+  padding: 1.25rem;
 }
+
+.buy-dialog [hidden] {
+  display: none;
+}
+
+/* ---------- Закрыть ---------- */
 
 .buy-close {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 0.375rem;
+  right: 0.375rem;
   width: 44px;
   height: 44px;
   display: inline-flex;
@@ -47,7 +70,7 @@
 .buy-close::after {
   content: '';
   position: absolute;
-  width: 20px;
+  width: 18px;
   height: 1.5px;
   background: currentColor;
 }
@@ -64,32 +87,127 @@
   color: var(--warm-black);
 }
 
-/* Рамка фокуса у крестика: тонкая и внутри кнопки, а не квадрат во весь угол окна */
-.buy-dialog .buy-close:focus-visible {
-  outline: 1px solid var(--olive);
-  outline-offset: -8px;
+/* ---------- Что покупаем ---------- */
+
+.buy-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
 }
 
-/* Заголовок получает фокус при открытии окна без поля email (js/buy.js): рамка ему не нужна */
-.buy-dialog .buy-title:focus,
-.buy-dialog .buy-title:focus-visible {
-  outline: none;
+/* Обложка программы 4:5. Фото скруглены на 8 px, как на всём сайте */
+.buy-cover {
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--cream);
+}
+
+.buy-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.buy-summary-text {
+  min-width: 0;
 }
 
 .buy-title {
+  /* справа место под крестик */
+  padding-right: 1.75rem;
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  line-height: 1.2;
-  padding-right: 2.5rem;
-  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.15;
 }
 
-.buy-text {
-  font-size: var(--text-sm);
-  line-height: 1.4;
+/* «8 тренировок», «Доступ до 31 января»: каждая строка своя */
+.buy-meta {
+  margin-top: 0.25rem;
+  min-height: 2.6em;
+  font-size: var(--text-xs);
+  line-height: 1.3;
   color: var(--text-muted);
-  margin-bottom: 1.25rem;
+}
+
+.buy-meta span {
+  display: block;
+}
+
+/* Итог: слева «К оплате», справа сумма */
+.buy-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.125rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.buy-price {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  color: var(--warm-black);
+}
+
+/* ---------- Чем платим ---------- */
+
+.buy-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+/* Итога нет («скоро», «уже куплено»): блок действий сам отделяется от программы линией */
+.buy-total[hidden] + .buy-actions {
+  margin-top: 1.125rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Пока идут ответы сервера: на месте кнопок спокойная заглушка той же высоты, окно не прыгает */
+.buy-actions[data-loading] > * {
+  display: none;
+}
+
+.buy-actions[data-loading]::before {
+  content: '';
+  display: block;
+  height: 3rem;
+  border-radius: 2px;
+  background: var(--cream);
+}
+
+/* Кошельки: кнопку Apple Pay или Google Pay рисует Stripe внутри .buy-wallet-buttons */
+.buy-wallet-buttons {
+  /* место под кнопку, пока Stripe её готовит */
+  min-height: 3rem;
+  border-radius: 2px;
+  background: var(--cream);
+}
+
+.buy-wallet[data-ready] .buy-wallet-buttons {
+  background: none;
+}
+
+.buy-note {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .buy-label {
@@ -113,15 +231,14 @@
   padding: 0.85rem 1rem;
 }
 
-.buy-dialog .buy-input:focus {
-  /* сильнее общего :focus-visible ниже: у поля своя рамка, без второго контура */
-  outline: none;
-  border-color: var(--warm-black);
-  box-shadow: 0 0 0 1px var(--warm-black);
+.buy-hint {
+  margin-top: 0.5rem;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
 }
 
 .buy-error {
-  margin-top: 0.75rem;
   padding-left: 0.75rem;
   border-left: 2px solid var(--gold);
   font-size: var(--text-sm);
@@ -129,23 +246,25 @@
   color: var(--warm-black);
 }
 
-.buy-error a {
-  text-decoration: underline;
-  text-decoration-color: var(--gold);
-  text-underline-offset: 3px;
-}
-
-.buy-error[hidden] {
-  display: none;
-}
-
 .buy-submit {
   width: 100%;
   min-height: 3rem;
-  margin-top: 1rem;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   letter-spacing: 0.1em;
+}
+
+/* Оплата картой рядом с кнопкой кошелька: вторая кнопка, контуром, чтобы главная была одна */
+.buy-submit.is-secondary {
+  background: transparent;
+  color: var(--warm-black);
+  border: 1px solid rgba(26, 23, 20, 0.28);
+  font-weight: 600;
+}
+
+.buy-submit.is-secondary:hover {
+  background: transparent;
+  border-color: var(--warm-black);
 }
 
 .buy-submit[disabled] {
@@ -153,81 +272,28 @@
   cursor: progress;
 }
 
-.buy-note {
-  margin-top: 0.875rem;
-  font-size: var(--text-xs);
-  line-height: 1.3;
-  color: var(--text-muted);
-}
+/* ---------- Фокус ---------- */
 
 .buy-dialog :focus-visible {
   outline: 2px solid var(--olive);
   outline-offset: 3px;
 }
 
-/* Кошельки: кнопки Apple Pay и Google Pay рисует Stripe внутри .buy-wallet-buttons (js/buy.js) */
-.buy-wallet {
-  margin-top: 1rem;
+.buy-dialog .buy-input:focus {
+  /* у поля своя рамка, без второго контура */
+  outline: none;
+  border-color: var(--warm-black);
+  box-shadow: 0 0 0 1px var(--warm-black);
 }
 
-.buy-wallet[hidden] {
-  display: none;
+/* Рамка фокуса у крестика: тонкая и внутри кнопки, а не квадрат во весь угол окна */
+.buy-dialog .buy-close:focus-visible {
+  outline: 1px solid var(--olive);
+  outline-offset: -8px;
 }
 
-.buy-wallet-buttons {
-  /* место под кнопку, пока Stripe её готовит: окно не прыгает, когда она появляется */
-  min-height: 3rem;
-}
-
-.buy-wallet-note {
-  margin-top: 0.625rem;
-  font-size: var(--text-xs);
-  line-height: 1.3;
-  color: var(--text-muted);
-}
-
-.buy-wallet-note[hidden] {
-  display: none;
-}
-
-.buy-or {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  /* отступ снизу дают соседи: у текста про email он задан ниже, у кнопки «Перейти к оплате» свой */
-  margin: 1.25rem 0 0;
-  font-size: var(--text-caps);
-  font-weight: 600;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.buy-or::before,
-.buy-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.buy-or[hidden] {
-  display: none;
-}
-
-.buy-or:not([hidden]) + .buy-text {
-  margin-top: 1rem;
-}
-
-/* Место, где Stripe проверяет кошелёк до открытия окна: на экране, но невидимо и не мешает нажатиям */
-.buy-wallet-probe {
-  position: fixed;
-  left: 0;
-  top: 0;
-  width: 320px;
-  height: 3rem;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  z-index: -1;
+/* Название получает фокус при открытии окна (js/buy.js): рамка ему не нужна */
+.buy-dialog .buy-title:focus,
+.buy-dialog .buy-title:focus-visible {
+  outline: none;
 }
