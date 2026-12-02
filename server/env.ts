@@ -22,6 +22,11 @@ export interface Env {
   STRIPE_SECRET_KEY?: string;
   /** Секрет подписи вебхука (whsec_...). Секрет. */
   STRIPE_WEBHOOK_SECRET?: string;
+  /**
+   * Публичный ключ Stripe (pk_test_/pk_live_) для кнопок Apple Pay и Google Pay в окне покупки. Не секрет.
+   * Без него (или если он из другого режима, чем STRIPE_SECRET_KEY) кошельки выключены: оплата только через страницу Stripe.
+   */
+  STRIPE_PUBLISHABLE_KEY?: string;
   /** Email админов через запятую (регистр не важен). Секрет. */
   ADMIN_EMAILS?: string;
   /** Публичный ключ проекта PostHog (phc_...). Без него события не отправляются. */

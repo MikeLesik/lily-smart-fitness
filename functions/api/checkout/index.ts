@@ -5,7 +5,7 @@ import { getActiveEntitlements, nowSec } from '../../../server/db';
 import { alert } from '../../../server/telegram';
 import { getSessionUser } from '../../../server/session';
 import { hit } from '../../../server/ratelimit';
-import { createCheckoutSession, StripeError } from '../../../server/stripe';
+import { createCheckoutSession, StripeError, walletConfig } from '../../../server/stripe';
 
 const HOUR = 60 * 60;
 
@@ -20,22 +20,29 @@ function cleanUtm(raw: unknown): Record<string, string> {
 }
 
 /**
- * POST { scope, email?, utm?, locale? } → { url } Stripe Checkout.
+ * POST { scope, email?, utm?, locale?, ui? } → { url } Stripe Checkout.
  * Регистрация до оплаты не нужна: гостю достаточно email. Вошедшая платит со своим email.
+ * ui: "wallet" → { clientSecret }: сессия для кнопок Apple Pay и Google Pay в окне покупки (без страницы Stripe).
+ * Гостье почта здесь не нужна: её передаёт кошелёк, поле email в этом режиме не читается.
  * 400 invalid_scope | invalid_email, 409 coming_soon (видео ещё нет, в Stripe не идём) | already_owned,
- * 429, 502 stripe_error, 503 payments_unavailable.
+ * 429, 502 stripe_error, 503 payments_unavailable | wallets_unavailable (нет публичного ключа Stripe).
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
-  if (!(await hit(env, `checkout:ip:${clientIp(request)}`, 30, HOUR))) return json({ error: 'rate_limited' }, 429);
+  const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string; ui: string }>(request);
+  const wallet = body.ui === 'wallet';
+  // Сессия кошелька создаётся при каждом открытии окна покупки, поэтому у неё свой счётчик: он не съедает попытки оплаты.
+  const allowed = wallet
+    ? await hit(env, `checkout-wallet:ip:${clientIp(request)}`, 60, HOUR)
+    : await hit(env, `checkout:ip:${clientIp(request)}`, 30, HOUR);
+  if (!allowed) return json({ error: 'rate_limited' }, 429);
 
-  const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string }>(request);
   const item = typeof body.scope === 'string' ? findSellable(body.scope) : null;
   if (!item) return json({ error: 'invalid_scope' }, 400);
   if (item.comingSoon) return json({ error: 'coming_soon' }, 409);
 
   const user = await getSessionUser(env, request);
-  const email = user?.email ?? normalizeEmail(body.email);
-  if (!email) return json({ error: 'invalid_email' }, 400);
+  const email = user?.email ?? (wallet ? null : normalizeEmail(body.email));
+  if (!email && !wallet) return json({ error: 'invalid_email' }, 400);
 
   if (user) {
     const owned = await getActiveEntitlements(env, user.id);
@@ -43,6 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   }
 
   if (!env.STRIPE_SECRET_KEY) return json({ error: 'payments_unavailable' }, 503);
+  if (wallet && !walletConfig(env)) return json({ error: 'wallets_unavailable' }, 503);
 
   try {
     const session = await createCheckoutSession(env, {
@@ -54,13 +62,20 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
       utm: cleanUtm(body.utm),
       // У программы с доступом до даты страница оплаты не живёт дольше самого доступа (обычный срок у Stripe 24 часа).
       expiresAt: item.accessEndsAt ? Math.min(nowSec() + 23 * HOUR, item.accessEndsAt) : undefined,
+      ui: wallet ? 'wallet' : 'page',
     });
+    if (wallet) {
+      if (!session.client_secret) throw new StripeError(0, undefined, 'no client secret');
+      return json({ clientSecret: session.client_secret });
+    }
     if (!session.url) throw new StripeError(0, undefined, 'no session url');
     return json({ url: session.url });
   } catch (err) {
     const detail = err instanceof StripeError ? `${err.status} ${err.code} ${err.message}` : String(err);
     console.error('[checkout] stripe error', detail);
-    waitUntil(alert(env, 'checkout-stripe', `Не открывается оплата (${item.scope}): ${detail}`));
+    // Кошелёк не открылся: оплата картой через страницу Stripe остаётся, но человек должен узнать.
+    const what = wallet ? 'Не создаётся оплата кошельком (кнопки Apple Pay и Google Pay не появятся, карта работает)' : 'Не открывается оплата';
+    waitUntil(alert(env, wallet ? 'checkout-wallet-stripe' : 'checkout-stripe', `${what} (${item.scope}): ${detail}`));
     return json({ error: 'stripe_error' }, 502);
   }
 };

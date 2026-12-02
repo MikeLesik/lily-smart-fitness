@@ -59,7 +59,10 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
   const scope = s.metadata?.scope ?? '';
   // Программу могли снять с продажи, пока у покупательницы была открыта страница оплаты: оплаченное всё равно засчитываем.
   if (!scopeTitle(scope)) return { result: 'skipped', reason: 'unknown_scope' };
-  const email = (s.customer_details?.email ?? s.customer_email ?? '').trim().toLowerCase();
+  // Почта, заданная при создании сессии (вошедшая или гостья с формой), главнее той, что передал кошелёк:
+  // покупка из своего кабинета остаётся в нём, какой бы адрес ни стоял в Apple Pay или Google Pay.
+  // У страницы оплаты Stripe эти два поля совпадают. Гостья с кошельком: customer_email пуст, берём почту кошелька.
+  const email = (s.customer_email || s.customer_details?.email || '').trim().toLowerCase();
   if (!email) return { result: 'skipped', reason: 'no_email' };
 
   const user = await getOrCreateUser(env, email, s.metadata?.locale === 'en' ? 'en' : 'ru');

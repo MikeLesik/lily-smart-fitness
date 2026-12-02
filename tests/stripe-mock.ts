@@ -6,6 +6,8 @@ export interface StripeCall {
   query: URLSearchParams;
   body: URLSearchParams;
   auth: string | null;
+  /** Заголовок Stripe-Version: версия API, закреплённая за запросом (null = версия аккаунта по умолчанию). */
+  version: string | null;
 }
 
 type Route = (call: StripeCall) => { status?: number; body: unknown } | undefined;
@@ -27,6 +29,7 @@ export function mockStripe(routes: Route[]) {
       query: url.searchParams,
       body: new URLSearchParams(req.method === 'GET' ? '' : await req.text()),
       auth: req.headers.get('authorization'),
+      version: req.headers.get('stripe-version'),
     };
     calls.push(call);
     for (const route of routes) {

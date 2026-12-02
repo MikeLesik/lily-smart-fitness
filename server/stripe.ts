@@ -42,11 +42,15 @@ export function encodeForm(params: Params, prefix = '', out = new URLSearchParam
   return out;
 }
 
+/**
+ * version: версия API для этого запроса (заголовок Stripe-Version). Без неё действует версия аккаунта по умолчанию.
+ */
 export async function stripeRequest<T = any>(
   env: Env,
   method: 'GET' | 'POST',
   path: string,
   params: Params = {},
+  opts: { version?: string } = {},
 ): Promise<T> {
   if (!env.STRIPE_SECRET_KEY) throw new StripeError(0, 'not_configured', 'STRIPE_SECRET_KEY is not set');
   const form = encodeForm(params);
@@ -57,6 +61,7 @@ export async function stripeRequest<T = any>(
       method,
       headers: {
         authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        ...(opts.version ? { 'stripe-version': opts.version } : {}),
         ...(method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
       },
       body: method === 'POST' ? form.toString() : undefined,
@@ -144,6 +149,8 @@ export async function ensurePrice(env: Env, item: Sellable, locale: Locale = 'ru
 export interface CheckoutSession {
   id: string;
   url?: string;
+  /** Есть у сессии для кнопок кошельков (ui_mode elements): с ним Stripe.js рисует кнопки и подтверждает оплату. */
+  client_secret?: string | null;
   status?: string;
   payment_status: 'paid' | 'unpaid' | 'no_payment_required';
   amount_total: number | null;
@@ -157,23 +164,53 @@ export interface CheckoutSession {
 
 export interface CheckoutInput {
   item: Sellable;
-  email: string;
+  /** Почта покупательницы. null только у гостьи, которая платит кошельком: почту в сессию передаст сам кошелёк. */
+  email: string | null;
   userId?: string;
   origin: string;
   locale: 'ru' | 'en';
   utm: Record<string, string>;
   /** Секунды Unix: после этого момента страница оплаты перестаёт принимать платёж (у программы с доступом до даты). */
   expiresAt?: number;
+  /**
+   * 'page' (по умолчанию): страница оплаты Stripe, в ответе url.
+   * 'wallet': кнопки Apple Pay и Google Pay в окне покупки на сайте, в ответе client_secret.
+   */
+  ui?: 'page' | 'wallet';
+}
+
+/**
+ * Кошельки на сайте: Express Checkout Element поверх Checkout Session с ui_mode "elements".
+ * Версия API запроса и Stripe.js в браузере (STRIPE_JS в src/js/buy.js) из одного выпуска Stripe: так советует
+ * документация (docs.stripe.com/sdks/stripejs-versioning), и так оплата не зависит от версии по умолчанию у общего аккаунта.
+ * Обновляются вместе: tests/ui/buy.test.ts сверяет имя выпуска в обоих местах.
+ */
+export const WALLET_API_VERSION = '2026-11-18.endive';
+
+/**
+ * Публичный ключ Stripe для браузера (уходит в /api/catalog) или null, если кошельки выключены:
+ * ключа нет, он не похож на публичный, оплата не настроена либо ключи из разных режимов (тестовый и боевой).
+ */
+export function walletConfig(env: Env): { key: string } | null {
+  const key = (env.STRIPE_PUBLISHABLE_KEY ?? '').trim();
+  const secret = env.STRIPE_SECRET_KEY ?? '';
+  const m = /^pk_(test|live)_[A-Za-z0-9]+$/.exec(key);
+  if (!m || !secret) return null;
+  if (secret.includes('_test_') !== (m[1] === 'test')) return null;
+  return { key };
 }
 
 export async function createCheckoutSession(env: Env, input: CheckoutInput): Promise<CheckoutSession> {
   const price = await ensurePrice(env, input.item, input.locale);
-  const metadata = { brand: BRAND, scope: input.item.scope, locale: input.locale, ...input.utm };
+  const wallet = input.ui === 'wallet';
+  const metadata = { brand: BRAND, scope: input.item.scope, locale: input.locale, ...input.utm, ...(wallet ? { ui: 'wallet' } : {}) };
   const prefix = input.locale === 'en' ? '/en' : '';
-  return stripeRequest<CheckoutSession>(env, 'POST', '/v1/checkout/sessions', {
+  const returnTo = `${input.origin}/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}`;
+  const common = {
     mode: 'payment',
     line_items: [{ price, quantity: 1 }],
-    customer_email: input.email,
+    // Почта задана: покупательница её на оплате не меняет. Нет почты (гостья с кошельком): её передаст кошелёк.
+    customer_email: input.email ?? undefined,
     client_reference_id: input.userId,
     metadata,
     payment_intent_data: {
@@ -186,7 +223,27 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
     // Только евро: без пересчёта в валюту покупательницы. Перекрывает настройку Adaptive Pricing общего аккаунта.
     adaptive_pricing: { enabled: false },
     locale: input.locale,
-    success_url: `${input.origin}/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}`,
+  };
+  if (wallet) {
+    return stripeRequest<CheckoutSession>(
+      env,
+      'POST',
+      '/v1/checkout/sessions',
+      {
+        ...common,
+        ui_mode: 'elements',
+        // Только карта: с ней идут Apple Pay и Google Pay (если включены в настройках аккаунта), без Link, Klarna и прочих кнопок.
+        allowed_payment_method_types: ['card'],
+        // После оплаты Stripe.js ведёт сюда же, куда возвращает страница оплаты. success_url, cancel_url и
+        // branding_settings у сессии с ui_mode elements Stripe не принимает.
+        return_url: returnTo,
+      },
+      { version: WALLET_API_VERSION },
+    );
+  }
+  return stripeRequest<CheckoutSession>(env, 'POST', '/v1/checkout/sessions', {
+    ...common,
+    success_url: returnTo,
     cancel_url: `${input.origin}${prefix}/checkout/cancel/?scope=${encodeURIComponent(input.item.scope)}`,
     // Оформление страницы оплаты под lily.coach (аккаунт общий с Restore Lab).
     branding_settings: {

@@ -1,6 +1,7 @@
 /* ============================================
-   BUY — окно покупки (js/buy.js): email → Stripe Checkout.
-   Подключается на главной, в кабинете и на /checkout/cancel/.
+   BUY — окно покупки (js/buy.js): кнопки Apple Pay и Google Pay,
+   email → страница оплаты Stripe.
+   Подключается на главной, на страницах программ, в кабинете и на /checkout/cancel/.
    ============================================ */
 
 .buy-dialog {
@@ -132,4 +133,71 @@
 .buy-dialog :focus-visible {
   outline: 2px solid var(--olive);
   outline-offset: 3px;
+}
+
+/* Кошельки: кнопки Apple Pay и Google Pay рисует Stripe внутри .buy-wallet-buttons (js/buy.js) */
+.buy-wallet {
+  margin-top: 1rem;
+}
+
+.buy-wallet[hidden] {
+  display: none;
+}
+
+.buy-wallet-buttons {
+  /* место под кнопку, пока Stripe её готовит: окно не прыгает, когда она появляется */
+  min-height: 3rem;
+}
+
+.buy-wallet-note {
+  margin-top: 0.625rem;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.buy-wallet-note[hidden] {
+  display: none;
+}
+
+.buy-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* отступ снизу дают соседи: у текста про email он задан ниже, у кнопки «Перейти к оплате» свой */
+  margin: 1.25rem 0 0;
+  font-size: var(--text-caps);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.buy-or::before,
+.buy-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.buy-or[hidden] {
+  display: none;
+}
+
+.buy-or:not([hidden]) + .buy-text {
+  margin-top: 1rem;
+}
+
+/* Место, где Stripe проверяет кошелёк до открытия окна: на экране, но невидимо и не мешает нажатиям */
+.buy-wallet-probe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 3rem;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
 }
