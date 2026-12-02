@@ -46,6 +46,30 @@
   display: none;
 }
 
+/* Кошелёк готовится заранее (js/buy.js, warm): закрытое окно остаётся на странице невидимым, чтобы Stripe
+   нарисовал в нём кнопку до нажатия «Купить». Нажать или дойти клавишей Tab до него нельзя (inert). */
+.buy-dialog[data-warm]:not([open]) {
+  display: block;
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* То же у блока кошелька внутри окна: скрытый, он не занимает места, но кнопка в нём уже нарисована */
+.buy-dialog .buy-wallet[hidden] {
+  display: block;
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
 /* ---------- Закрыть ---------- */
 
 .buy-close {
@@ -179,7 +203,7 @@
 }
 
 /* Пока идут ответы сервера: на месте кнопок спокойная заглушка той же высоты, окно не прыгает */
-.buy-actions[data-loading] > * {
+.buy-actions[data-loading] > :not(.buy-wallet) {
   display: none;
 }
 

@@ -8,9 +8,9 @@ export const ASSET_VERSIONS = {
   components: 12,
   cabinet: 15,
   fonts: 1,
-  buyCss: 6,
+  buyCss: 7,
   programsCss: 9,
-  buyJs: 9,
+  buyJs: 10,
   programJs: 4,
   analyticsJs: 2,
 };
