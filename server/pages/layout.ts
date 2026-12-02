@@ -12,7 +12,7 @@ export const ASSET_VERSIONS = {
   programsCss: 9,
   buyJs: 6,
   programJs: 4,
-  analyticsJs: 1,
+  analyticsJs: 2,
 };
 
 export interface DocumentOptions {

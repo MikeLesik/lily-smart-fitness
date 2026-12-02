@@ -381,6 +381,16 @@
   min-height: 44px;
 }
 
+/* «Не учитывать мои посещения» в политике: кнопка выглядит как ссылка в тексте,
+   зона нажатия 44 px за счёт полей, высота строки не меняется */
+.legal-toggle {
+  display: inline-block;
+  padding: 0.85rem 0.5rem;
+  margin: -0.85rem -0.5rem;
+  font: inherit;
+  text-align: left;
+}
+
 /* ============================================
    /links/ — страница для шапки Instagram
    Свой минимум стилей: грузится без cabinet.css и components.css

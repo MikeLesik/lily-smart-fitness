@@ -4,6 +4,7 @@ import { getSessionUser } from '../../server/session';
 import { hit } from '../../server/ratelimit';
 import { hmacHex } from '../../server/crypto';
 import { capture } from '../../server/analytics';
+import { adminEmails } from '../../server/admin';
 
 /** События из плана (5.5), которые шлёт браузер. purchase отправляет только сервер. */
 const EVENTS: Record<string, string> = {
@@ -19,14 +20,21 @@ const EVENTS: Record<string, string> = {
 
 const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign'] as const;
 
+/** Номер посетителя из браузера (analytics.js: 16 случайных байт в hex, хранится до 13 месяцев). */
+const VISITOR = /^[a-f0-9]{32}$/;
+const CABINET = /^\/(?:en\/)?account\/?$/;
+
 function str(v: unknown, max = 200): string | null {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
 }
 
 /**
- * POST { event, props } → 204. Прокси событий в PostHog без скрипта PostHog и без cookie:
- * гость = анонимный id из хеша IP + браузера с солью дня (меняется каждый день, на устройстве ничего не хранится),
- * вошедшая = id пользователя (тот же, что у purchase с сервера).
+ * POST { event, props } → 204. Прокси событий в PostHog без скрипта PostHog и без cookie.
+ * Гость = номер посетителя из его браузера (props.vid), один и тот же в любой день и с любого адреса;
+ * если номера нет (браузер не даёт хранить, старый скрипт в кеше), гость считается по-старому:
+ * хеш IP + браузера с солью дня. Вошедшая = id пользователя (тот же, что у purchase с сервера).
+ * Вход и открытие кабинета склеивают номер браузера с учёткой ($identify): всё, что гостья смотрела
+ * до входа и покупки, становится историей одного человека. Заходы админов помечены internal.
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const body = await readJson<{ event: string; props: Record<string, unknown> }>(request);
@@ -67,18 +75,31 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   if (ua) props.$raw_user_agent = ua.slice(0, 400);
   props.$ip = ip;
 
+  const visitor = typeof raw.vid === 'string' && VISITOR.test(raw.vid) ? raw.vid : null;
+  if (visitor) props.visitor = visitor;
+
   const user = await getSessionUser(env, request);
   let distinctId: string;
+  let link: Promise<void> | null = null;
   if (user) {
     distinctId = user.id;
     props.$process_person_profile = true;
+    if (adminEmails(env).includes(user.email.toLowerCase())) props.internal = true;
+    // Кабинет открывают и после входа без кода (возврат из оплаты), и те, кто вошёл до появления номера
+    const cabinet = name === '$pageview' && typeof props.$pathname === 'string' && CABINET.test(props.$pathname);
+    if (visitor && (name === 'login_success' || cabinet)) {
+      link = capture(env, '$identify', user.id, { $anon_distinct_id: `v_${visitor}`, visitor });
+    }
+  } else if (visitor) {
+    distinctId = `v_${visitor}`;
+    props.$process_person_profile = false;
   } else {
     const day = new Date().toISOString().slice(0, 10);
     distinctId = 'anon_' + (await hmacHex(`${env.AUTH_SECRET}:${day}`, `${ip}|${ua ?? ''}`)).slice(0, 32);
     props.$process_person_profile = false;
   }
 
-  const send = capture(env, name, distinctId, props);
+  const send = Promise.all([capture(env, name, distinctId, props), link]);
   if (typeof waitUntil === 'function') waitUntil(send);
   await send;
   return new Response(null, { status: 204 });

@@ -67,6 +67,79 @@ describe('POST /api/events', () => {
     expect(sent[0].properties).toMatchObject({ slug: 'yagodicy', video_id: 'yagodicy-01' });
   });
 
+  describe('номер посетителя из браузера', () => {
+    const VID = 'a3f09c1d5e7b42688d0c1f2e3a4b5c6d';
+
+    it('гостья с номером: один и тот же человек с любого адреса и в любой день', async () => {
+      const sent = posthogMock();
+      await call(events, { env: PH, ip: freshIp(), headers: { 'user-agent': 'Phone/1' }, body: { event: 'page_view', props: { path: '/', vid: VID } } });
+      await call(events, { env: PH, ip: freshIp(), headers: { 'user-agent': 'Phone/1' }, body: { event: 'preview_play', props: { slug: 'glutes', vid: VID } } });
+      expect(sent.map((e) => e.distinct_id)).toEqual([`v_${VID}`, `v_${VID}`]);
+      expect(sent[0].properties).toMatchObject({ visitor: VID, $process_person_profile: false });
+      // В PostHog номер идёт своим свойством, поле vid из браузера туда не попадает
+      expect(sent[0].properties.vid).toBeUndefined();
+      expect(sent[0].properties.internal).toBeUndefined();
+    });
+
+    it('номер не того вида не принимается: считаем по-старому, хешем на день', async () => {
+      const sent = posthogMock();
+      for (const vid of ['short', VID.toUpperCase(), `${VID}00`, '<script>alert(1)</script>', 42, null]) {
+        await call(events, { env: PH, body: { event: 'page_view', props: { path: '/', vid } } });
+      }
+      expect(sent).toHaveLength(6);
+      for (const e of sent) {
+        expect(e.distinct_id).toMatch(/^anon_[a-f0-9]{32}$/);
+        expect(e.properties.visitor).toBeUndefined();
+      }
+    });
+
+    it('вход склеивает номер браузера с учёткой: $identify с номером гостьи', async () => {
+      const sent = posthogMock();
+      const { cookie, userId } = await loginAs();
+      await call(events, { env: PH, cookie, body: { event: 'login_success', props: { path: '/login/', vid: VID } } });
+      expect(sent.map((e) => e.event).sort()).toEqual(['$identify', 'login_success']);
+      const identify = sent.find((e) => e.event === '$identify');
+      expect(identify.distinct_id).toBe(userId);
+      expect(identify.properties).toMatchObject({ $anon_distinct_id: `v_${VID}`, visitor: VID });
+      const login = sent.find((e) => e.event === 'login_success');
+      expect(login.distinct_id).toBe(userId);
+      expect(login.properties.visitor).toBe(VID);
+    });
+
+    it('кабинет тоже склеивает (вход без кода после оплаты, вход до появления номера), остальные страницы нет', async () => {
+      const sent = posthogMock();
+      const { cookie, userId } = await loginAs();
+      await call(events, { env: PH, cookie, body: { event: 'page_view', props: { path: '/account/', vid: VID } } });
+      await call(events, { env: PH, cookie, body: { event: 'page_view', props: { path: '/en/account/', vid: VID } } });
+      expect(sent.filter((e) => e.event === '$identify')).toHaveLength(2);
+      expect(sent.filter((e) => e.event === '$identify').every((e) => e.distinct_id === userId)).toBe(true);
+
+      sent.length = 0;
+      await call(events, { env: PH, cookie, body: { event: 'page_view', props: { path: '/programs/glutes/', vid: VID } } });
+      await call(events, { env: PH, cookie, body: { event: 'video_start', props: { slug: 'glutes', video_id: 'glutes-01', vid: VID } } });
+      expect(sent.map((e) => e.event)).toEqual(['$pageview', 'video_start']);
+    });
+
+    it('без номера склеивать нечего; гостья в кабинете (сессии нет) учётку не получает', async () => {
+      const sent = posthogMock();
+      const { cookie } = await loginAs();
+      await call(events, { env: PH, cookie, body: { event: 'login_success', props: { path: '/login/' } } });
+      await call(events, { env: PH, body: { event: 'page_view', props: { path: '/account/', vid: VID } } });
+      expect(sent.map((e) => e.event)).toEqual(['login_success', '$pageview']);
+      expect(sent[1].distinct_id).toBe(`v_${VID}`);
+    });
+
+    it('заходы админа помечены internal, чтобы их можно было убрать из отчёта', async () => {
+      const sent = posthogMock();
+      const admin = await loginAs('boss@example.com');
+      const client = await loginAs();
+      await call(events, { env: PH, cookie: admin.cookie, body: { event: 'page_view', props: { path: '/', vid: VID } } });
+      await call(events, { env: PH, cookie: client.cookie, body: { event: 'page_view', props: { path: '/' } } });
+      expect(sent[0].properties.internal).toBe(true);
+      expect(sent[1].properties.internal).toBeUndefined();
+    });
+  });
+
   it('только события из плана; лишние свойства отбрасываются', async () => {
     const sent = posthogMock();
     expect((await call(events, { env: PH, body: { event: 'purchase', props: {} } })).status).toBe(400);
