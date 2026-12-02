@@ -166,7 +166,7 @@ describe('программа выходит частями (rolling)', () => {
 describe('настоящий каталог: «Круглые ягодицы»', () => {
   const real = realCatalog as unknown as Catalog;
 
-  it('8 тренировок, первая готова, продаётся, доступ до 31 января, видео горизонтальные', async () => {
+  it('8 тренировок, две готовы, продаётся, доступ до 31 января, видео горизонтальные', async () => {
     setCatalogForTests(real);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
@@ -187,6 +187,11 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(c.videos.filter((v) => v.warmup).map((v) => v.id)).toEqual(['glutes-warmup']);
     expect(isVideoReady(mains[0])).toBe(true);
     expect(mains[0].cover).toBe('/assets/images/programs/glutes/01.jpg');
+    // вторая тренировка вышла 02.12.2026: готова, со своей обложкой и превью
+    expect(isVideoReady(mains[1])).toBe(true);
+    expect(mains[1].cover).toBe('/assets/images/programs/glutes/02.jpg');
+    expect(c.videos.find((v) => v.previewOf === 'glutes-02')).toMatchObject({ id: 'glutes-02-preview', preview: true });
+    expect(mains.slice(2).some((v) => isVideoReady(v))).toBe(false);
     expect(isComingSoon(c)).toBe(false);
     expect(findSellable('glutes')).toMatchObject({ comingSoon: false, price: { amount: 6900 } });
     const ru = await page(programRu, '/programs/glutes/', 'glutes');
@@ -194,9 +199,12 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(ru).toContain('доступ до 31 января');
     expect(ru).toContain('prg-eps--wide');
     expect(ru).toContain('€69');
+    expect(ru).toContain('8 тренировок · открыты 2');
+    expect(ru).toContain('Сейчас открыты 2 тренировки из 8.');
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
     expect(en).toContain('access until 31 January');
+    expect(en).toContain('2 workouts of 8 are open now.');
   });
 });
 

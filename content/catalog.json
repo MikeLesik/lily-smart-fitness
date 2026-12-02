@@ -26,8 +26,8 @@
         "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. Workouts come out as they are ready, with access until 31 January."
       },
       "equipment": {
-        "ru": "резинка и гантель (вместо гантели подойдёт бутылка воды)",
-        "en": "a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
+        "ru": "коврик, резинка и гантель (вместо гантели подойдёт бутылка воды)",
+        "en": "a mat, a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
       },
       "forWhom": {
         "ru": [
@@ -116,15 +116,37 @@
           "providerVideoId": "b47de753bad6d81acb33b50632611b10"
         },
         {
+          "id": "glutes-02-preview",
+          "title": {
+            "ru": "Тренировка 2: превью",
+            "en": "Workout 2: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-02",
+          "cover": "/assets/images/programs/glutes/02.jpg",
+          "provider": "stream",
+          "providerVideoId": "b7acd2bfb20ee79cbe3ed15fd6bfc704"
+        },
+        {
           "id": "glutes-02",
           "title": {
             "ru": "Тренировка 2",
             "en": "Workout 2"
           },
-          "durationSec": null,
+          "description": {
+            "ru": "На коврике, три упражнения в два круга: ягодичный мост с резинкой, подъём таза лёжа на боку с гантелью и подъём согнутой ноги на четвереньках. Между упражнениями раскрытие таза на коленях и растяжка.",
+            "en": "On the mat, three exercises in two rounds: a banded glute bridge, a side-lying hip lift with a dumbbell and a bent-leg lift on all fours. Between them, kneeling hip openers and stretches."
+          },
+          "equipment": {
+            "ru": "коврик, резинка и гантель",
+            "en": "a mat, a resistance band and a dumbbell"
+          },
+          "durationSec": 1281,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/02.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "a5612441407621e394a12ee34a46fe77"
         },
         {
           "id": "glutes-03",
