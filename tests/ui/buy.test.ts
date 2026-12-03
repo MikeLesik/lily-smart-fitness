@@ -143,6 +143,11 @@ function walletBrowser(): void {
   vi.stubGlobal('PaymentRequest', function PaymentRequest() {});
 }
 
+/** Режим экономии трафика (Save-Data): заранее кошелёк не готовится, только по нажатию «Купить». */
+function dataSaver(): void {
+  vi.stubGlobal('navigator', Object.assign(Object.create(win.navigator), { connection: { saveData: true } }));
+}
+
 const APPLE = { paymentMethods: { applePay: { available: true }, googlePay: { available: false } } };
 const NO_BUTTONS = { paymentMethods: undefined };
 
@@ -353,14 +358,17 @@ describe('оплата картой: кошельков нет', () => {
 });
 
 describe('кошелёк: Apple Pay и Google Pay в окне', () => {
-  it('пока «Купить» не на экране, Stripe.js не загружается; по нажатию берётся с js.stripe.com, из того же выпуска, что версия API на сервере', async () => {
+  it('Stripe.js берётся с js.stripe.com, из того же выпуска, что версия API на сервере; в режиме экономии трафика только по нажатию', async () => {
     walletBrowser();
+    dataSaver();
     // Файл не загрузится (в тестах сеть закрыта): важно, что тег появился только после нажатия
     const append = vi.spyOn(doc.head, 'appendChild').mockImplementation(((node: unknown) => node) as never);
     const server = serverFor(GUEST);
     await page(server);
     expect(append).not.toHaveBeenCalled();
+    expect(walletRequests(server)).toEqual([]);
     await click($('#buy'));
+    expect(walletRequests(server)).toHaveLength(1);
     const tag = append.mock.calls[0][0] as unknown as { src: string; async: boolean };
     const release = /^https:\/\/js\.stripe\.com\/([a-z]+)\/stripe\.js$/.exec(tag.src)?.[1];
     expect(release, `адрес Stripe.js: ${tag.src}`).toBeTruthy();
@@ -734,27 +742,9 @@ describe('кошелёк: Apple Pay и Google Pay в окне', () => {
   });
 });
 
-/**
- * Кнопка «Купить» на экране: IntersectionObserver сообщает об этом сразу, как только за кнопкой начали следить.
- * (happy-dom страницу не рисует и сам о видимости не сообщает.)
- */
-function buttonsOnScreen(): void {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(private readonly report: (entries: unknown[]) => void) {}
-      observe(target: unknown): void {
-        this.report([{ isIntersecting: true, target }]);
-      }
-      disconnect(): void {}
-    },
-  );
-}
-
-describe('кошелёк заранее: «Купить» на экране', () => {
+describe('кошелёк заранее: готовится сразу после загрузки страницы', () => {
   it('кошелёк готовится до нажатия, окно открывается сразу готовым, с кнопкой на месте', async () => {
     walletBrowser();
-    buttonsOnScreen();
     const stripe = fakeStripe();
     const server = serverFor(GUEST);
     await page(server);
@@ -786,9 +776,8 @@ describe('кошелёк заранее: «Купить» на экране', ()
     expect(stripe.wallets).toHaveLength(1);
   });
 
-  it('готовится кошелёк одной программы: той, чья кнопка первой оказалась на экране', async () => {
+  it('готовится кошелёк одной программы: первой на странице', async () => {
     walletBrowser();
-    buttonsOnScreen();
     fakeStripe();
     const server = serverFor(GUEST);
     await page(server);
@@ -797,7 +786,6 @@ describe('кошелёк заранее: «Купить» на экране', ()
 
   it('следующая страница в той же вкладке берёт ту же сессию оплаты, новая не создаётся', async () => {
     walletBrowser();
-    buttonsOnScreen();
     const first = fakeStripe();
     const server = serverFor(GUEST);
     await page(server);
@@ -813,7 +801,6 @@ describe('кошелёк заранее: «Купить» на экране', ()
 
   it('после входа сессия нужна новая: в прежней нет почты кабинета', async () => {
     walletBrowser();
-    buttonsOnScreen();
     fakeStripe();
     await page(serverFor(GUEST));
     const asMember = serverFor(MEMBER);
@@ -824,7 +811,6 @@ describe('кошелёк заранее: «Купить» на экране', ()
 
   it('оплата кошельком забирает сессию: на следующей странице создаётся новая', async () => {
     walletBrowser();
-    buttonsOnScreen();
     const stripe = fakeStripe();
     await page(serverFor(GUEST));
     stripe.wallets[0].emit('availablepaymentmethodschange', APPLE);
@@ -837,13 +823,12 @@ describe('кошелёк заранее: «Купить» на экране', ()
     expect(walletRequests(next)).toHaveLength(1);
   });
 
-  it('кошельки выключены, программа куплена или «скоро»: заранее ничего не готовится, Stripe.js не загружается', async () => {
+  it('кошельки выключены или программа «скоро»: заранее ничего не готовится, Stripe.js не загружается', async () => {
     const soon = catalog(KEY);
     soon.categories[0].comingSoon = true;
-    const servers = [serverFor(GUEST, null), serverFor(OWNER), FakeServer.with(GUEST, soon)];
+    const servers = [serverFor(GUEST, null), FakeServer.with(GUEST, soon)];
     for (const server of servers) {
       walletBrowser();
-      buttonsOnScreen();
       const stripe = fakeStripe();
       await page(server);
       expect(stripe.Stripe).not.toHaveBeenCalled();
@@ -853,8 +838,60 @@ describe('кошелёк заранее: «Купить» на экране', ()
     }
   });
 
+  it('купленную программу не готовим: кошелёк берётся для следующей, которую ещё можно купить', async () => {
+    walletBrowser();
+    fakeStripe();
+    const server = serverFor(OWNER);
+    await page(server);
+    expect(walletRequests(server).map((c) => (c.body as { scope: string }).scope)).toEqual(['postpartum']);
+  });
+
+  it('пока окно закрыто, кошельку даётся 30 секунд, а не 8: на медленной связи он успевает к нажатию', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(GUEST);
+    await page(server);
+    await flush(20000);
+    expect(stripe.wallets[0].element.destroy).not.toHaveBeenCalled();
+    stripe.wallets[0].emit('availablepaymentmethodschange', APPLE);
+    await click($('#buy'));
+    expect($('[data-buy-wallet]')?.hasAttribute('data-ready')).toBe(true);
+    expect(walletRequests(server)).toHaveLength(1);
+  });
+
+  it('кошелёк так и не ответил за 30 секунд: убираем, по нажатию попробуем заново', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    const server = serverFor(GUEST);
+    await page(server);
+    await flush(30000);
+    expect(stripe.wallets[0].element.destroy).toHaveBeenCalled();
+    await click($('#buy'));
+    expect(walletRequests(server)).toHaveLength(2);
+  });
+
+  it('режим отладки: строка с временем подготовки кошелька; без него строки нет', async () => {
+    walletBrowser();
+    const stripe = fakeStripe();
+    await page(serverFor(GUEST));
+    await click($('#buy'));
+    expect($('.buy-debug')).toBeNull();
+    doc.body.innerHTML = '';
+
+    win.sessionStorage.setItem('lily_wallet_debug', '1');
+    const again = fakeStripe();
+    await page(serverFor(GUEST));
+    again.wallets[0].emit('availablepaymentmethodschange', APPLE);
+    await click($('#buy'));
+    const line = text($('.buy-debug'));
+    expect(line).toContain('отладка');
+    expect(line).toContain('кошелёк тогда: ready');
+    expect(line).toContain('(заранее)');
+    expect(line).toContain('(из вкладки)');
+    expect(stripe.wallets).toHaveLength(1);
+  });
+
   it('браузер без кошельков: Stripe.js не загружается, даже когда кнопка на экране', async () => {
-    buttonsOnScreen();
     const stripe = fakeStripe();
     const server = serverFor(GUEST);
     await page(server);
@@ -865,7 +902,6 @@ describe('кошелёк заранее: «Купить» на экране', ()
 
   it('Stripe ответил «кнопок нет» ещё до нажатия: окно открывается сразу с оплатой картой', async () => {
     walletBrowser();
-    buttonsOnScreen();
     const stripe = fakeStripe();
     await page(serverFor(GUEST));
     stripe.wallets[0].emit('availablepaymentmethodschange', NO_BUTTONS);
@@ -929,8 +965,9 @@ describe('уже куплено: купить заново не предлага
     await flush();
     expect(assign).toHaveBeenCalledWith('/account/#/c/glutes');
     expect(dialog()?.open ?? false).toBe(false);
-    expect(stripe.Stripe).not.toHaveBeenCalled();
-    expect(server.calls.some((c) => c.path === '/api/checkout')).toBe(false);
+    // Ни сессии кошелька, ни оплаты картой для купленной программы
+    expect(stripe.wallets.map((w) => w.init.clientSecret)).not.toContain('cs_secret_glutes');
+    expect(server.calls.filter((c) => c.path === '/api/checkout').map((c) => (c.body as { scope: string }).scope)).not.toContain('glutes');
   });
 
   it('право на все программы: «Открыть» у каждой; английская страница ведёт в английский кабинет', async () => {

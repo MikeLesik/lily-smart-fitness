@@ -130,6 +130,10 @@
   var CHECKOUT_TIMEOUT_MS = 15000;
   var INFO_TIMEOUT_MS = 8000;
 
+  /** Секунды от запуска скрипта, с десятыми: отметки времени для подготовки кошелька. */
+  var T0 = Date.now();
+  function sinceStart() { return Math.round((Date.now() - T0) / 100) / 10; }
+
   /**
    * fetch + JSON с пределом по времени. Всегда отвечает { ok, data } и никогда не отклоняется:
    * нет сети → data.error = 'network'; не уложились в срок → 'timeout' (запрос обрывается).
@@ -290,13 +294,16 @@
   // Кнопки рисует Stripe (Express Checkout Element) поверх сессии оплаты, которую создаёт наш сервер (ui: 'wallet').
   // После оплаты Stripe.js сам ведёт на /api/checkout/complete, туда же, куда возвращает страница оплаты Stripe.
   // Адрес Stripe.js и версия API на сервере (WALLET_API_VERSION в server/stripe.ts) из одного выпуска Stripe: меняются вместе.
-  // Кнопку готовим заранее, как только «Купить» появилась на экране (см. warm): Stripe.js весит треть мегабайта,
+  // Кнопку готовим заранее, сразу после загрузки страницы с «Купить» (см. warm): Stripe.js весит треть мегабайта,
   // сессия создаётся около секунды, и после нажатия покупательница ждала бы кнопку 2–3 секунды.
-  // Там, где «Купить» на экране не было, Stripe.js не загружается.
+  // На страницах без «Купить» Stripe.js не загружается.
   var STRIPE_JS = 'https://js.stripe.com/endive/stripe.js';
   var STRIPE_JS_TIMEOUT_MS = 8000;
-  // Сколько кошелёк может готовиться (Stripe.js, сессия, ответ Stripe, есть ли кнопки). Дольше: считаем, что его нет.
+  // Сколько кошелёк может готовиться при открытом окне (Stripe.js, сессия, ответ Stripe, есть ли кнопки).
+  // Дольше: считаем, что его нет, и оставляем оплату картой.
   var WALLET_DEADLINE_MS = 8000;
+  // Заранее, пока окно закрыто, ждать можно дольше: на медленной связи кошелёк успеет к нажатию, а не оборвётся на полпути
+  var WALLET_EARLY_DEADLINE_MS = 30000;
   // Готовый кошелёк живёт на странице полчаса (сессия оплаты Stripe живёт не меньше), потом создаётся заново.
   var WALLET_TTL_MS = 30 * 60 * 1000;
   // Stripe ответил, что кошельков в этом браузере нет: до конца вкладки больше не спрашиваем.
@@ -394,12 +401,24 @@
 
   // scope → кошелёк. status: loading (готовится) → ready (кнопки есть, платить можно) | none (кнопок нет) | failed.
   var wallets = {};
+  // scope → ответ сервера, который касается и оплаты картой («уже куплено», «скоро»): второй раз за ним не ходим
+  var refused = {};
 
   function setStatus(w, status) {
     if (w.status === status) return;
     w.status = status;
-    if (status !== 'loading') clearTimeout(w.deadline);
+    if (status !== 'loading') {
+      clearTimeout(w.deadline);
+      w.marks.settled = sinceStart();
+    }
     if (current && current.wallet === w) render();
+  }
+
+  /** Срок, за который кошелёк должен определиться: вышел, а он всё готовится, значит кошелька нет. */
+  function setDeadline(w, ms) {
+    clearTimeout(w.deadline);
+    if (w.status !== 'loading') return;
+    w.deadline = setTimeout(function () { if (w.status === 'loading') failWallet(w); }, ms);
   }
 
   /** Пересчитывает состояние: готов, когда Stripe показал кнопку и загрузил действия оплаты. */
@@ -441,7 +460,7 @@
    * Кошелёк для программы: один на scope, пока страница открыта. Загружает Stripe.js, просит у сервера сессию,
    * создаёт кнопки. Кнопки появляются в окне покупки: туда их ставит placeWallet.
    */
-  function prepareWallet(scope, key) {
+  function prepareWallet(scope, key, early) {
     var w = wallets[scope];
     if (w && Date.now() - w.at < WALLET_TTL_MS) return w;
     if (w) failWallet(w);
@@ -449,21 +468,31 @@
     w = wallets[scope] = {
       scope: scope, at: kept ? kept.at : Date.now(), status: 'loading',
       available: null, kinds: null, actions: null, element: null, price: '', error: null,
-      host: null, mounted: null, deadline: 0
+      host: null, mounted: null, deadline: 0,
+      // Отметки времени (секунды от запуска скрипта): видны в окне в режиме отладки, ?walletdebug=1
+      marks: { start: sinceStart(), early: !!early, kept: !!kept }
     };
-    w.deadline = setTimeout(function () { if (w.status === 'loading') failWallet(w); }, WALLET_DEADLINE_MS);
+    setDeadline(w, early ? WALLET_EARLY_DEADLINE_MS : WALLET_DEADLINE_MS);
     var session = kept
       ? Promise.resolve({ ok: true, data: { clientSecret: kept.secret } })
       : checkout(scope, '', 'wallet', WALLET_DEADLINE_MS).then(function (res) {
         if (res.ok && res.data.clientSecret) saveSecret(scope, res.data.clientSecret);
         return res;
       });
-    Promise.all([loadStripeJs(), session]).then(function (r) {
+    var script = loadStripeJs().then(function (StripeJs) {
+      w.marks.js = sinceStart();
+      return StripeJs;
+    });
+    session = session.then(function (res) {
+      w.marks.session = sinceStart();
+      return res;
+    });
+    Promise.all([script, session]).then(function (r) {
       var StripeJs = r[0];
       var res = r[1];
       if (w.status !== 'loading') return; // срок вышел, пока ждали
       if (!res.ok || !res.data.clientSecret) {
-        if (WALLET_SHOWN_ERRORS[res.data.error]) w.error = res.data.error;
+        if (WALLET_SHOWN_ERRORS[res.data.error]) refused[scope] = w.error = res.data.error;
         failWallet(w);
         return;
       }
@@ -490,6 +519,7 @@
       w.element = el;
       // Приходит после первой отрисовки и при каждом изменении: какие кнопки покажет Stripe (undefined = никаких)
       el.on('availablepaymentmethodschange', function (e) {
+        if (w.marks.available == null) w.marks.available = sinceStart();
         w.kinds = walletKinds(e && e.paymentMethods);
         w.available = w.kinds.apple || w.kinds.google;
         var store = tabStorage();
@@ -504,9 +534,11 @@
       sdk.loadActions().then(function (loaded) {
         if (!loaded || loaded.type !== 'success') { failWallet(w); return; }
         w.actions = loaded.actions;
+        w.marks.actions = sinceStart();
         updateWallet(w);
       }, function () { failWallet(w); });
       placeWallet(w, w.host);
+      w.marks.mount = sinceStart();
     }).catch(function () { failWallet(w); });
     return w;
   }
@@ -680,11 +712,43 @@
     // «Уже куплено»: платить не за что, кнопка ведёт в кабинет
     btn.textContent = owned ? T.account : c.busy ? T.sending : secondary ? T.payCard : T.pay;
 
+    if (DEBUG) renderDebug(c);
+
     var note = q('.buy-note');
     // С полем email подпись не нужна: про доступ сказано под самим полем
     note.hidden = !canPay || emailOn;
     // Гостья с кнопкой кошелька: доступ придёт на почту из кошелька
     note.textContent = ready && !c.loggedIn ? walletNote(w) : T.note;
+  }
+
+  // Режим отладки (?walletdebug=1 в адресе, до конца вкладки): под окном строка с временем подготовки кошелька.
+  // Нужна, чтобы увидеть цифры с настоящего телефона: где именно уходит время до появления кнопки.
+  var DEBUG = (function () {
+    var store = tabStorage();
+    try {
+      if (/[?&]walletdebug=1\b/.test(location.search) && store) store.setItem('lily_wallet_debug', '1');
+      return !!(store && store.getItem('lily_wallet_debug'));
+    } catch (e) { return false; }
+  })();
+
+  function renderDebug(c) {
+    var el = q('.buy-debug');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'buy-debug';
+      q('.buy-inner').appendChild(el);
+    }
+    var w = c.wallet;
+    var m = (w && w.marks) || {};
+    function s(v) { return v == null ? '?' : v + ' с'; }
+    el.textContent = [
+      'отладка',
+      'нажатие ' + s(c.atClick && c.atClick.t) + ', кошелёк тогда: ' + ((c.atClick && c.atClick.wallet) || '?'),
+      w ? 'подготовка: старт ' + s(m.start) + (m.early ? ' (заранее)' : ' (по нажатию)') : 'кошелька нет',
+      w ? 'stripe.js ' + s(m.js) + ' · сессия ' + s(m.session) + (m.kept ? ' (из вкладки)' : '') : '',
+      w ? 'кнопка поставлена ' + s(m.mount) + ' · Stripe ответил ' + s(m.available) + ' · действия ' + s(m.actions) : '',
+      w ? 'итог ' + w.status + ' в ' + s(m.settled) + ' · сейчас ' + sinceStart() + ' с' : ''
+    ].filter(Boolean).join(' | ');
   }
 
   /**
@@ -799,8 +863,18 @@
       state.error = 'coming_soon';
       return;
     }
+    // Сервер уже отказал в оплате этой программы (узнали, пока готовили кошелёк заранее): показываем его ответ
+    if (refused[state.scope]) {
+      state.error = refused[state.scope];
+      return;
+    }
     var key = walletKey(cat);
+    var had = wallets[state.scope];
+    // Что было с кошельком в момент нажатия: готов, готовился или его ещё не начинали
+    state.atClick = { t: sinceStart(), wallet: key ? (had ? had.status : 'not started') : 'off' };
     state.wallet = key ? prepareWallet(state.scope, key) : null;
+    // Окно открыто: дольше обычных 8 секунд место под кнопку не держим
+    if (state.wallet) setDeadline(state.wallet, WALLET_DEADLINE_MS);
   }
 
   /** Гостья без кошелька: сразу в поле email. */
@@ -854,14 +928,16 @@
   }
 
   /* ---------- кошелёк заранее ---------- */
-  // Невидимое закрытое окно держит уже нарисованную кнопку. Нужны inert (чтобы до невидимой кнопки нельзя было
-  // дойти клавишей Tab) и IntersectionObserver (чтобы знать, что «Купить» на экране); без них кошелёк готовится по нажатию.
-  var CAN_WARM = 'inert' in document.createElement('div') && typeof window.IntersectionObserver === 'function';
+  // Кнопку кошелька готовим сразу после загрузки страницы, на которой есть «Купить»: на телефоне Stripe нужно
+  // несколько секунд (скрипт 330 КБ, сессия оплаты, отрисовка), и к нажатию кнопка должна уже стоять в окне.
+  // Невидимое закрытое окно держит уже нарисованную кнопку; inert нужен, чтобы до неё нельзя было дойти клавишей Tab.
+  // В режиме экономии трафика (Save-Data) заранее ничего не грузим: кошелёк готовится по нажатию.
+  var CAN_WARM = 'inert' in document.createElement('div') && !(navigator.connection && navigator.connection.saveData);
   var warmed = false;
 
   /**
-   * «Купить» программы scope появилась на экране: готовим её кошелёк (Stripe.js, сессия оплаты, кнопка в закрытом окне).
-   * Один раз на страницу и для одной программы: у остальных кошелёк готовится по нажатию, как раньше.
+   * Готовит кошелёк программы scope: Stripe.js, сессия оплаты, кнопка в закрытом окне.
+   * Один раз на страницу и для одной программы: у остальных кошелёк готовится по нажатию.
    */
   function warm(scope) {
     if (warmed || !CAN_WARM) return;
@@ -876,34 +952,34 @@
       if (!dialog) build();
       dialog.setAttribute('data-warm', '');
       dialog.inert = true;
-      placeWallet(prepareWallet(scope, key), q('[data-buy-wallet-slot]'));
+      placeWallet(prepareWallet(scope, key, true), q('[data-buy-wallet-slot]'));
     });
   }
 
-  (function watchButtons() {
-    if (!CAN_WARM || typeof WeakSet !== 'function') return;
-    var seen = new WeakSet();
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var scope = entry.isIntersecting && entry.target.getAttribute('data-buy');
-        if (!scope) return;
-        io.disconnect();
-        warm(scope);
-      });
-    }, { threshold: 0.5 });
+  (function warmFirstButton() {
+    if (!CAN_WARM) return;
+    /** Первая на странице «Купить» программы, которой у покупательницы ещё нет. */
     function scan() {
       if (warmed) return;
-      document.querySelectorAll('[data-buy]').forEach(function (el) {
-        if (seen.has(el)) return;
-        seen.add(el);
-        io.observe(el);
+      var buttons = document.querySelectorAll('[data-buy]');
+      for (var i = 0; i < buttons.length; i++) {
+        var scope = buttons[i].getAttribute('data-buy');
+        if (scope && !isOwned(meValue, scope)) { warm(scope); return; }
+      }
+    }
+    function begin() {
+      // Сначала /api/me: у купленных программ «Купить» станет «Открыть», их готовить не нужно
+      getMe().then(function () {
+        scan();
+        // Карточки программ и кабинет рисуются после загрузки страницы
+        if (!warmed && window.MutationObserver && document.body) {
+          new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+        }
       });
     }
-    scan();
-    // Карточки программ и кабинет рисуются после загрузки страницы
-    if (window.MutationObserver && document.body) {
-      new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-    }
+    // После полной загрузки страницы: подготовка не спорит с её собственными картинками и видео
+    if (document.readyState === 'complete') begin();
+    else window.addEventListener('load', begin);
   })();
 
   // Палец или курсор уже на «Купить»: каталог (обложка, состав, ключ кошельков) просим заранее, до самого нажатия
