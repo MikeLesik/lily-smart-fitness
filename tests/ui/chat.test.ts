@@ -150,7 +150,8 @@ describe('окно открывается', () => {
     expect(text($('.chat-sub'))).toBe('Отвечает AI-помощник Лили');
     expect(text($('.chat-intro .chat-text'))).toContain('про программу «Круглые ягодицы»');
     expect($$('.chat-suggest-item').map((b) => text(b))).toEqual(['Что нужно для тренировок?', 'Подойдёт ли новичку?']);
-    expect(text($('.chat-foot'))).toContain('Переписка на сайте не хранится');
+    // Строки «AI может ошибаться. Переписка на сайте не хранится.» в окне нет (Михаил, 04.12.2026: «это убери»)
+    expect(text($('.chat-foot'))).toBe('Лиле лично: Telegram');
     expect($('.chat-foot a')?.getAttribute('href')).toMatch(/^https:\/\/t\.me\/LilyLesik\?text=/);
     // Настройки спросили с адресом страницы
     expect(api.calls.find((c) => c.method === 'GET')?.path).toBe('/api/chat?page=program&slug=glutes&lang=ru');

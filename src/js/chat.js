@@ -33,7 +33,6 @@
       send: 'Отправить',
       typing: 'Помощник печатает',
       said: 'Помощник: ',
-      foot: 'AI может ошибаться. Переписка на сайте не хранится.',
       lily: 'Лиле лично: Telegram',
       clear: 'Очистить переписку',
       retry: 'Повторить',
@@ -85,7 +84,6 @@
       send: 'Send',
       typing: 'The assistant is typing',
       said: 'Assistant: ',
-      foot: 'AI can make mistakes. The chat is not stored on the site.',
       lily: 'Lily in person: Telegram',
       clear: 'Clear the chat',
       retry: 'Try again',
@@ -485,7 +483,6 @@
 
   function renderFoot() {
     footEl.textContent = '';
-    footEl.appendChild(el('p', 'chat-foot-note', T.foot));
     var links = el('p', 'chat-foot-links');
     var tg = el('a', '', T.lily);
     tg.href = telegramUrl();
