@@ -498,7 +498,6 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
       .join('')}</ul>` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${askLink(lang, title, 'cab-secondary')}</div>` +
     russia +
-    `<p class="prg-note">${esc(t.promoNote)}</p>` +
     (deal && deal.sum && !deal.soon
       ? `<p class="prg-bundle-offer">${buyButton(deal.bundle.slug, bundleTitle, deal.price, fmt(t.bundleOffer, { price: deal.price, sum: deal.sum }), 'cab-link')}</p>`
       : '') +
