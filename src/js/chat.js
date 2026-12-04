@@ -34,6 +34,7 @@
       typing: 'Помощник печатает',
       said: 'Помощник: ',
       lily: 'Лиле лично: Telegram',
+      launcher: 'Задать вопрос',
       clear: 'Очистить переписку',
       retry: 'Повторить',
       errNetwork: 'Нет связи. Проверь интернет и попробуй ещё раз.',
@@ -85,6 +86,7 @@
       typing: 'The assistant is typing',
       said: 'Assistant: ',
       lily: 'Lily in person: Telegram',
+      launcher: 'Ask a question',
       clear: 'Clear the chat',
       retry: 'Try again',
       errNetwork: 'No connection. Check your internet and try again.',
@@ -895,9 +897,35 @@
     });
   }
 
+  /* ---------- кнопка в углу экрана ---------- */
+
+  /**
+   * Круглая кнопка с логотипом в правом нижнем углу, всегда на виду (Михаил, 04.12.2026: «не вижу на сайте помощника…
+   * выделить кнопкой, которая всегда на экране, и поставить значок лого»). Это ещё один [data-ask]: окно открывает общий
+   * обработчик ниже. На странице программы берёт её название у кнопки из блока покупки. Пока окно открыто, прячется (chat.css).
+   */
+  function buildLauncher() {
+    if (!document.body || document.querySelector('.chat-launcher')) return;
+    var b = el('button', 'chat-launcher');
+    b.type = 'button';
+    b.setAttribute('data-ask', '');
+    b.setAttribute('aria-label', T.launcher);
+    b.title = T.launcher;
+    var named = document.querySelector('[data-ask-title]');
+    if (named) b.setAttribute('data-ask-title', named.getAttribute('data-ask-title'));
+    var img = document.createElement('img');
+    img.src = '/assets/images/favicon.png';
+    img.alt = '';
+    img.width = 28;
+    img.height = 30;
+    b.appendChild(img);
+    document.body.appendChild(b);
+  }
+
   /* ---------- запуск ---------- */
 
   load();
+  buildLauncher();
 
   document.addEventListener('click', function (e) {
     var from = e.target.closest && e.target.closest('[data-ask]');

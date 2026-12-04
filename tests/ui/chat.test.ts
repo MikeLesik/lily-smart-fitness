@@ -135,6 +135,43 @@ async function ask(question: string): Promise<void> {
   await flush();
 }
 
+describe('кнопка в углу экрана', () => {
+  const launcher = () => $('.chat-launcher');
+
+  it('стоит на странице одна, с логотипом и подписью для скринридера, название программы берёт у кнопки страницы', async () => {
+    fakeApi();
+    await boot();
+
+    expect($$('.chat-launcher')).toHaveLength(1);
+    expect(launcher()?.tagName).toBe('BUTTON');
+    expect(launcher()?.getAttribute('aria-label')).toBe('Задать вопрос');
+    expect(launcher()?.getAttribute('data-ask-title')).toBe('Круглые ягодицы');
+    expect(launcher()?.querySelector('img')?.getAttribute('src')).toBe('/assets/images/favicon.png');
+    expect(launcher()?.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+
+  it('открывает то же окно, что и кнопка на странице', async () => {
+    fakeApi();
+    await boot();
+    await click(launcher());
+
+    expect(dialog()?.open).toBe(true);
+    expect(text($('.chat-intro .chat-text'))).toContain('про программу «Круглые ягодицы»');
+    expect(doc.documentElement.classList.contains('chat-open')).toBe(true);
+    expect(track).toHaveBeenCalledWith('chat_open', { slug: 'glutes' });
+  });
+
+  it('на странице без названия программы открывает общее окно, в английской версии подпись английская', async () => {
+    fakeApi();
+    await boot({ path: '/en/programs/', lang: 'en', title: '' });
+
+    expect(launcher()?.getAttribute('aria-label')).toBe('Ask a question');
+    expect(launcher()?.hasAttribute('data-ask-title')).toBe(false);
+    await click(launcher());
+    expect(dialog()?.open).toBe(true);
+  });
+});
+
 describe('окно открывается', () => {
   it('по нажатию на [data-ask]: ссылка в Telegram не срабатывает, в окне приветствие с названием программы и готовые вопросы', async () => {
     const api = fakeApi();

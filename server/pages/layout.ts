@@ -13,8 +13,8 @@ export const ASSET_VERSIONS = {
   buyJs: 11,
   programJs: 4,
   analyticsJs: 3,
-  chatCss: 2,
-  chatJs: 2,
+  chatCss: 3,
+  chatJs: 3,
 };
 
 export interface DocumentOptions {

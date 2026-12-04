@@ -538,3 +538,74 @@ textarea.chat-field {
 .ask-more a:hover {
   text-decoration-color: var(--warm-black);
 }
+
+/* ---------- Кнопка в углу экрана ----------
+   Круглая, с логотипом, всегда на виду (Михаил, 04.12.2026). Рисует chat.js. Кольцо как у значка в видео:
+   тонкая золотая линия. На телефоне поднимается над липкими панелями (главная: .sticky-cta, программа: .prg-sticky). */
+
+.chat-launcher {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  background: var(--white);
+  box-shadow: 0 6px 20px rgba(26, 23, 20, 0.16);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: bottom var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.chat-launcher img {
+  display: block;
+  width: 1.75rem;
+  height: auto;
+}
+
+.chat-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(26, 23, 20, 0.2);
+}
+
+.chat-launcher:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 3px;
+}
+
+/* Окно открыто: кнопка не нужна */
+html.chat-open .chat-launcher {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  body:has(.sticky-cta.visible) .chat-launcher {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.prg-sticky.is-shown) .chat-launcher {
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-launcher {
+    transition: none;
+  }
+
+  .chat-launcher:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  .chat-launcher {
+    display: none;
+  }
+}
