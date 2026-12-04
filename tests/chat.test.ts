@@ -142,7 +142,7 @@ describe('помощник выключен без ключа', () => {
 describe('обычный ответ', () => {
   it('текст идёт кусками, служебная строка <next> вырезана, под ответом проверенные кнопки', async () => {
     const calls = mockNet({
-      'api.anthropic.com': () => claudeStream(['Нужны ', 'гантели и ступенька.\n\nМожно ', 'начать сегодня.\n', '<ne', 'xt>buy:yagodicy, ask_lily</n', 'ext>']),
+      'api.anthropic.com': () => claudeStream(['Нужны ', 'гантели и ступенька. \n\nМожно ', 'начать сегодня.\n', '<ne', 'xt>buy:yagodicy, ask_lily</n', 'ext>']),
     });
     const res = await ask({ message: 'Что нужно для тренировок?', page: 'program', slug: 'yagodicy' });
     expect(res.status).toBe(200);
@@ -151,7 +151,8 @@ describe('обычный ответ', () => {
 
     const got = await events(res);
     const deltas = got.filter((e) => e.type === 'delta').map((e) => e.text).join('');
-    expect(deltas).toBe('Нужны гантели и ступенька.\n\nМожно начать сегодня.');
+    // Пробел перед переносом, как его иногда пишет модель: в потоке он есть, в готовом тексте убран
+    expect(deltas).toBe('Нужны гантели и ступенька. \n\nМожно начать сегодня.');
     expect(JSON.stringify(got)).not.toContain('next>');
     const done = got.at(-1);
     expect(done.type).toBe('done');
