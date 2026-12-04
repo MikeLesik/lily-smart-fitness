@@ -133,6 +133,14 @@ describe('GET /programs/<slug>/', () => {
     }
   });
 
+  it('о промокодах на странице ни слова: на странице оплаты их нет', async () => {
+    // Промокоды выключены в server/stripe.ts (аккаунт Stripe общий), поэтому обещать поле для кода нельзя
+    const ru = await text(page(programRu, first.slug, `/programs/${first.slug}/`));
+    expect(ru).not.toMatch(/ромокод/);
+    const en = await text(page(programEn, first.slug, `/en/programs/${first.slug}/`));
+    expect(en).not.toMatch(/promo/i);
+  });
+
   it('блок «О Лиле» с фото и ссылкой на главную, между «Что внутри» и покупкой', async () => {
     const ru = await text(page(programRu, first.slug, `/programs/${first.slug}/`));
     expect(ru).toContain('>О Лиле</h2>');
