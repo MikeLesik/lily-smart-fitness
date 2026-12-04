@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 15,
   fonts: 1,
   buyCss: 8,
-  programsCss: 12,
+  programsCss: 13,
   moreJs: 1,
   buyJs: 11,
   programJs: 4,
@@ -24,13 +24,13 @@ export interface DocumentOptions {
   description: string;
   /** Путь без языкового префикса: /programs/ или /programs/<slug>/. */
   path: string;
-  ogType: 'website' | 'product';
+  ogType: 'website' | 'product' | 'article';
   /** Абсолютный адрес картинки для соцсетей. */
   image: { url: string; width: number; height: number; alt: string };
   /** Дополнительные теги в <head> (preload, product:price). */
   head?: string;
   structuredData: unknown;
-  current: 'programs' | 'program';
+  current: 'programs' | 'program' | 'recipes';
   body: string;
   /** Подключать program.js (превью-плеер и липкая полоса покупки). */
   withPlayer?: boolean;

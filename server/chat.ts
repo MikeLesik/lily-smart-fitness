@@ -10,7 +10,7 @@ import {
   publishedCategories,
   type CatalogCategory,
 } from './catalog';
-import { catalogFacts, fullDate, SITE_FACTS } from './chat-facts';
+import { catalogFacts, fullDate, recipesFacts, SITE_FACTS } from './chat-facts';
 import { fetchT } from './http';
 import { formatPrice, loc } from './pages/i18n';
 
@@ -237,7 +237,7 @@ ${NEXT_OPEN}код, код${NEXT_CLOSE}
 
 /** Правила и факты: одна и та же строка для всех посетительниц, поэтому Claude читает её из кеша. */
 export function systemPrompt(): string {
-  return `${SYSTEM_RULES}\n\n<facts>\n${catalogFacts()}\n\n${SITE_FACTS}\n</facts>`;
+  return `${SYSTEM_RULES}\n\n<facts>\n${catalogFacts()}\n\n${SITE_FACTS}\n\n${recipesFacts()}\n</facts>`;
 }
 
 const MONTHS_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];

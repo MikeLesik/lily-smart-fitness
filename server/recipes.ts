@@ -1,0 +1,69 @@
+import raw from '../content/recipes.json';
+import type { Localized } from './catalog';
+
+/**
+ * Бесплатные рецепты Лили (/recipes/): данные из content/recipes.json.
+ * Тексты из её Telegram-канала, собранные в состав и шаги; черновик до согласования с Лилей.
+ */
+
+export type RecipeGroupId = 'breakfast' | 'mains' | 'snacks' | 'desserts';
+
+export interface RecipeGroup {
+  id: RecipeGroupId;
+  title: Localized;
+}
+
+export interface IngredientBlock {
+  /** Подзаголовок блока («Для крема»); у единственного блока его нет. */
+  title?: Localized;
+  items: { ru: string[]; en: string[] };
+}
+
+export interface Recipe {
+  slug: string;
+  group: RecipeGroupId;
+  /** Номер записи в канале t.me/Lily_Smart_Fitness. */
+  post: number;
+  /** Дата записи в канале, ГГГГ-ММ-ДД. */
+  date: string;
+  /** В записи есть видео приготовления. */
+  video: boolean;
+  /** Размер большого фото /assets/images/recipes/<slug>.jpg (4:5); маленькое <slug>-400.jpg всегда 400×500. */
+  photo: { width: number; height: number };
+  title: Localized;
+  intro: Localized;
+  yield?: Localized;
+  ingredients: IngredientBlock[];
+  /** Шаги приготовления; пусто, если в записи только состав, а процесс на видео. */
+  steps: { ru: string[]; en: string[] };
+  /** Совет Лили. */
+  tip?: Localized;
+}
+
+interface RecipesFile {
+  groups: RecipeGroup[];
+  recipes: Recipe[];
+}
+
+const data = raw as unknown as RecipesFile;
+
+export const CHANNEL = 'https://t.me/Lily_Smart_Fitness';
+
+export const recipeGroups: RecipeGroup[] = data.groups;
+export const recipes: Recipe[] = data.recipes;
+
+export function findRecipe(slug: string): Recipe | undefined {
+  return recipes.find((r) => r.slug === slug);
+}
+
+export function recipesInGroup(group: RecipeGroupId): Recipe[] {
+  return recipes.filter((r) => r.group === group);
+}
+
+export function recipePhoto(r: Recipe, small = false): string {
+  return `/assets/images/recipes/${r.slug}${small ? '-400' : ''}.jpg?v=1`;
+}
+
+export function recipePostUrl(r: Recipe): string {
+  return `${CHANNEL}/${r.post}`;
+}

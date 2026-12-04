@@ -1,8 +1,9 @@
 import { publishedCategories } from '../server/catalog';
+import { recipes } from '../server/recipes';
 
 const SITE = 'https://lily.coach';
 
-/** sitemap.xml из каталога: главная, программы и бесплатный урок, RU и EN с hreflang. */
+/** sitemap.xml из каталога: главная, программы, бесплатный урок и рецепты, RU и EN с hreflang. */
 export const onRequestGet: PagesFunction = async () => {
   const pairs: Array<[string, string]> = [
     ['/', '/en/'],
@@ -11,6 +12,8 @@ export const onRequestGet: PagesFunction = async () => {
       .filter((c) => !c.free)
       .map((c): [string, string] => [`/programs/${c.slug}/`, `/en/programs/${c.slug}/`]),
     ['/free/', '/en/free/'],
+    ['/recipes/', '/en/recipes/'],
+    ...recipes.map((r): [string, string] => [`/recipes/${r.slug}/`, `/en/recipes/${r.slug}/`]),
   ];
   const urls = pairs
     .flatMap(([ru, en]) =>

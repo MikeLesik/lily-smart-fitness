@@ -162,6 +162,30 @@ const ru = {
   programDocTitle: '{title} · видеопрограмма Лили Лесик',
   imageAlt: 'Лиля Лесик в программе «{title}»',
 
+  // Рецепты (/recipes/, server/pages/recipes.ts)
+  recipesTitle: 'Рецепты',
+  recipesDocTitle: 'Рецепты Лили Лесик, нутрициолога · Lily',
+  recipesDescription: 'Бесплатные рецепты Лили Лесик, нутрициолога: завтраки, обеды и ужины, закуски и десерты из простых продуктов.',
+  recipesLead: 'Простые блюда, которые Лиля Лесик, нутрициолог, готовит дома для себя и семьи. Все рецепты из её Telegram-канала, раздел бесплатный.',
+  recipeDocTitle: '{title} · рецепт Лили Лесик',
+  recipeAll: 'Все рецепты',
+  recipeIngredients: 'Понадобится',
+  recipeSteps: 'Как готовить',
+  recipeStepsVideo: 'Как готовить, Лиля показывает в видео.',
+  recipeTip: 'Совет Лили.',
+  recipeSourceVideo: 'Видео приготовления в Telegram-канале Лили',
+  recipeSource: 'Запись в Telegram-канале Лили',
+  recipeMore: 'Ещё рецепты',
+  recipeChannelTitle: 'Новые рецепты в Telegram',
+  recipeChannelText: 'Лиля делится рецептами в своём Telegram-канале. Подпишись, чтобы не пропустить новые.',
+  recipeChannelButton: 'Подписаться на канал',
+  recipeCtaTitle: 'Тренировки с Лилей',
+  recipeCtaText: 'Видеопрограммы для дома: около 25 минут на тренировку, каждое движение Лиля объясняет.',
+  recipeCtaButton: 'Смотреть программы',
+  recipeChannel: 'Telegram-канал Лили',
+  recipeAuthor: 'Лиля Лесик',
+  recipeTelegramText: 'Привет, Лиля! У меня вопрос.',
+
   // Подвал
   footerLegal: 'Документы',
   terms: 'Оферта',
@@ -313,6 +337,29 @@ const en: Strings = {
   programDocTitle: '{title} · video program by Lily Lesik',
   imageAlt: 'Lily Lesik in the “{title}” program',
 
+  recipesTitle: 'Recipes',
+  recipesDocTitle: 'Recipes by nutritionist Lily Lesik · Lily',
+  recipesDescription: 'Free recipes by nutritionist Lily Lesik: breakfasts, lunch and dinner, snacks and desserts made from simple ingredients.',
+  recipesLead: 'Simple dishes that nutritionist Lily Lesik cooks at home for herself and her family. All recipes come from her Telegram channel, and this section is free.',
+  recipeDocTitle: '{title} · a recipe by Lily Lesik',
+  recipeAll: 'All recipes',
+  recipeIngredients: 'Ingredients',
+  recipeSteps: 'Method',
+  recipeStepsVideo: 'Lily shows how to make it in the video.',
+  recipeTip: 'Lily’s tip.',
+  recipeSourceVideo: 'Cooking video in Lily’s Telegram channel (in Russian)',
+  recipeSource: 'Post in Lily’s Telegram channel (in Russian)',
+  recipeMore: 'More recipes',
+  recipeChannelTitle: 'New recipes on Telegram',
+  recipeChannelText: 'Lily shares recipes in her Telegram channel (in Russian). Subscribe so you don’t miss new ones.',
+  recipeChannelButton: 'Subscribe to the channel',
+  recipeCtaTitle: 'Work out with Lily',
+  recipeCtaText: 'Home video programs: about 25 minutes per workout, and Lily explains every move.',
+  recipeCtaButton: 'See the programs',
+  recipeChannel: 'Lily’s Telegram channel',
+  recipeAuthor: 'Lily Lesik',
+  recipeTelegramText: 'Hi Lily! I have a question.',
+
   footerLegal: 'Legal',
   terms: 'Terms',
   privacy: 'Privacy',
@@ -394,6 +441,11 @@ export function telegramLink(text: string): string {
 export function dayMonth(date: string, lang: Lang): string {
   const [, m, d] = date.split('-').map(Number);
   return `${d} ${STRINGS[lang].monthsGen[m - 1]}`;
+}
+
+/** «31 октября 2024» (EN «31 October 2024») из даты «2024-10-31». */
+export function dayMonthYear(date: string, lang: Lang): string {
+  return `${dayMonth(date, lang)} ${date.slice(0, 4)}`;
 }
 
 /**

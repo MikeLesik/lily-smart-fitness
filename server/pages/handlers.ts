@@ -4,6 +4,8 @@ import { paidCategories, publishedCategories } from '../catalog';
 import { STRINGS, type Lang } from './i18n';
 import { renderProgramPage } from './program';
 import { renderProgramsIndex } from './programs-index';
+import { findRecipe } from '../recipes';
+import { renderRecipePage, renderRecipesIndex } from './recipes';
 
 /** Pages даёт функциям привязку ASSETS: статика из src/ (нужна для страницы 404). */
 export type PagesEnv = Env & { ASSETS?: Fetcher };
@@ -96,5 +98,30 @@ export function programPage(lang: Lang): PagesFunction<PagesEnv> {
     const path = `${prefix}/programs/${cat.slug}/`;
     if (new URL(request.url).pathname !== path) return redirect(request, path, 301);
     return htmlResponse(request, renderProgramPage(cat, lang), lang);
+  };
+}
+
+/** /recipes/ и /en/recipes/: бесплатные рецепты (content/recipes.json). Без косой черты в конце: 301 на адрес с ней. */
+export function recipesIndex(lang: Lang): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    const base = `${STRINGS[lang].prefix}/recipes/`;
+    if (new URL(request.url).pathname !== base) return redirect(request, base, 301);
+    return htmlResponse(request, renderRecipesIndex(lang), lang);
+  };
+}
+
+/** /recipes/<slug>/ и /en/recipes/<slug>/: рецепт. Неизвестный рецепт → 404 сайта. */
+export function recipePage(lang: Lang): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request, env, params } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    const slug = typeof params.slug === 'string' ? params.slug : '';
+    const recipe = findRecipe(slug);
+    if (!recipe) return notFoundPage(request, env, lang);
+    const path = `${STRINGS[lang].prefix}/recipes/${recipe.slug}/`;
+    if (new URL(request.url).pathname !== path) return redirect(request, path, 301);
+    return htmlResponse(request, renderRecipePage(recipe, lang), lang);
   };
 }

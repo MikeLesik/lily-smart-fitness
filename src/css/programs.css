@@ -1246,3 +1246,216 @@ a.prg-item:hover .prg-item-title {
     margin-bottom: 1.25rem;
   }
 }
+
+/* ============================================
+   Рецепты: /recipes/ и /recipes/<slug>/ (server/pages/recipes.ts, с 05.12.2026)
+   Список: карточки с фото 4:5 по группам, на телефоне в две колонки.
+   Рецепт: фото и название, состав, шаги, совет Лили, ссылка на запись в канале.
+   ============================================ */
+
+.rcp-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 0.75rem;
+  margin-top: 1rem;
+}
+
+.rcp-card-link {
+  display: block;
+  color: var(--warm-black);
+  text-decoration: none;
+}
+
+.rcp-card-photo {
+  display: block;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--blush);
+}
+
+.rcp-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rcp-card-title {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-wrap: balance;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--transition-fast);
+}
+
+.rcp-card-link:hover .rcp-card-title,
+.rcp-card-link:focus-visible .rcp-card-title {
+  text-decoration-color: var(--gold);
+}
+
+/* «Ещё рецепты» под рецептом: три карточки в ряд, подписи мельче */
+.rcp-list--more {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rcp-list--more .rcp-card-title {
+  font-size: var(--text-xs);
+}
+
+.rcp-crumbs {
+  padding-top: 0.25rem;
+}
+
+/* Телефон: фото квадратом над названием, чтобы фото, название и вступление помещались в один экран */
+.rcp-photo {
+  display: block;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--blush);
+}
+
+.rcp-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rcp-head {
+  padding-top: 1rem;
+}
+
+.rcp-meta {
+  margin-bottom: 0.375rem;
+}
+
+.rcp-title {
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+}
+
+.rcp-intro {
+  margin-top: 0.75rem;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+.rcp-section > * {
+  max-width: 40rem;
+}
+
+.rcp-h3 {
+  margin-top: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.rcp-h3 + .rcp-ingredients {
+  margin-top: 0.5rem;
+}
+
+.rcp-ingredients {
+  gap: 0.5rem;
+}
+
+/* Шаги по порядку: номер золотом */
+.rcp-steps {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+  counter-reset: rcp-step;
+}
+
+.rcp-steps li {
+  position: relative;
+  padding-left: 2.25rem;
+  font-size: var(--text-base);
+  line-height: 1.4;
+  text-wrap: pretty;
+  counter-increment: rcp-step;
+}
+
+.rcp-steps li::before {
+  content: counter(rcp-step);
+  position: absolute;
+  left: 0;
+  top: -0.05em;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--gold);
+  font-variant-numeric: lining-nums;
+}
+
+.rcp-steps-video {
+  margin-top: 0.5rem;
+}
+
+.rcp-tip {
+  margin-top: 1.25rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--gold);
+  font-size: var(--text-base);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.rcp-tip-label {
+  font-weight: 600;
+}
+
+.rcp-more .prg-note {
+  margin-top: 0.5rem;
+}
+
+.rcp-actions {
+  margin-top: 1rem;
+}
+
+.rcp-cta,
+.rcp-channel {
+  padding-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+  .rcp-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem 1.25rem;
+  }
+
+  .rcp-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-xl);
+    align-items: center;
+    padding-top: 0.5rem;
+  }
+
+  .rcp-photo {
+    aspect-ratio: 4 / 5;
+  }
+
+  .rcp-head {
+    padding-top: 0;
+  }
+
+  .rcp-intro {
+    font-size: var(--text-base);
+  }
+}
+
+@media (min-width: 1024px) {
+  .rcp-list:not(.rcp-list--more) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
