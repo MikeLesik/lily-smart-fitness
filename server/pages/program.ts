@@ -289,10 +289,26 @@ function forWhomSection(cat: CatalogCategory, lang: Lang): string {
   const items = locList(cat.forWhom, lang);
   if (!items.length) return '';
   const t = STRINGS[lang];
+  // Фото программы (поле photo в каталоге): на телефоне над списком, кадр 14:9 (photo.phone), чтобы блок
+  // помещался в один экран; с 768 px справа от списка, кадр 5:4 (photo.src, 1000×800)
+  const photo = cat.photo
+    ? picture({
+        src: cat.photo.src,
+        phoneSrc: cat.photo.phone,
+        alt: loc(cat.photo.alt, lang),
+        width: 1000,
+        height: 800,
+        className: 'prg-for-img',
+        pictureClass: 'prg-for-photo',
+      })
+    : '';
   return (
-    `<section class="prg-section prg-for" aria-labelledby="prg-for-title">` +
+    `<section class="prg-section prg-for${photo ? ' prg-for--photo' : ''}" aria-labelledby="prg-for-title">` +
+    photo +
+    `<div class="prg-for-body">` +
     `<h2 class="prg-h2" id="prg-for-title">${esc(t.forWhomTitle)}</h2>` +
     `<ul class="prg-list">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` +
+    `</div>` +
     `</section>`
   );
 }

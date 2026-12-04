@@ -37,6 +37,9 @@ describe('отзывы на странице программы', () => {
     expect(block.match(/<button type="button" class="testimonial-more"[^>]* hidden>Читать полностью<\/button>/g)).toHaveLength(3);
     expect(block).toContain('href="/#results"');
     expect(html).toContain(`<script src="/js/more.js?v=${ASSET_VERSIONS.moreJs}" defer></script>`);
+    // у программы без поля photo в каталоге (как в тестовом каталоге) фото в блоке «Для кого» нет
+    expect(html).toContain('class="prg-section prg-for"');
+    expect(html).not.toContain('prg-for-photo');
   });
 
   it('EN: те же три отзыва по-английски, ссылка на английскую главную', async () => {

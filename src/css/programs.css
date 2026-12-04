@@ -1197,3 +1197,52 @@ a.prg-item:hover .prg-item-title {
     --clamp-lines: 10;
   }
 }
+
+/* ============================================
+   Фото программы в блоке «Для кого»
+   ============================================
+   Поле photo в каталоге. На телефоне фото над списком, кадр 14:9 (photo.phone): с кадром 5:4 блок
+   не помещался в один экран (684 px на 390 при пределе 660). С 768 px фото справа от списка, кадр 5:4.
+   Внутри пары «Для кого + Что внутри» (.prg-pair) блок узкий, там фото всегда сверху. */
+
+.prg-for-photo {
+  display: block;
+  aspect-ratio: 14 / 9;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--blush);
+}
+
+.prg-for-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .prg-for-photo {
+    aspect-ratio: 5 / 4;
+  }
+
+  .prg-for--photo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .prg-for--photo .prg-for-photo {
+    order: 2;
+    margin-bottom: 0;
+  }
+
+  .prg-pair .prg-for--photo {
+    display: block;
+  }
+
+  .prg-pair .prg-for--photo .prg-for-photo {
+    margin-bottom: 1.25rem;
+  }
+}

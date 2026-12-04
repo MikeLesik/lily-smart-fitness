@@ -280,6 +280,21 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(ru).toContain('>Круглые ягодицы</h1>');
     expect(ru).toContain('доступ 60 дней');
     expect(ru).not.toContain('31 января');
+    // фото Лили в блоке «Для кого» (поле photo в каталоге, с 04.12.2026)
+    expect(c.photo).toMatchObject({
+      src: '/assets/images/programs/glutes/lily-stairs.jpg?v=1',
+      phone: '/assets/images/programs/glutes/lily-stairs-phone.jpg?v=1',
+    });
+    expect(ru).toContain('class="prg-section prg-for prg-for--photo"');
+    // на телефоне свой кадр 14:9: его источники стоят первыми, иначе браузер возьмёт общий webp
+    expect(ru).toContain(
+      '<picture class="prg-for-photo">' +
+        '<source media="(max-width: 767px)" type="image/webp" srcset="/assets/images/programs/glutes/lily-stairs-phone.webp?v=1">' +
+        '<source media="(max-width: 767px)" srcset="/assets/images/programs/glutes/lily-stairs-phone.jpg?v=1">' +
+        '<source type="image/webp" srcset="/assets/images/programs/glutes/lily-stairs.webp?v=1">',
+    );
+    expect(ru).toContain('<source type="image/webp" srcset="/assets/images/programs/glutes/lily-stairs.webp?v=1">');
+    expect(ru).toMatch(/<img class="prg-for-img" src="\/assets\/images\/programs\/glutes\/lily-stairs\.jpg\?v=1" alt="[^"]+" width="1000" height="800"/);
     expect(ru).toContain('prg-eps--wide');
     expect(ru).toContain('€69');
     expect(ru).toContain('8 тренировок · открыты 3');

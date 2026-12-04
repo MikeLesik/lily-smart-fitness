@@ -12,6 +12,14 @@
         "en": "A challenge with a band and a dumbbell"
       },
       "cover": "/assets/images/programs/glutes.jpg",
+      "photo": {
+        "src": "/assets/images/programs/glutes/lily-stairs.jpg?v=1",
+        "phone": "/assets/images/programs/glutes/lily-stairs-phone.jpg?v=1",
+        "alt": {
+          "ru": "Лиля Лесик поднимается по лестнице, вид со спины",
+          "en": "Lily Lesik walking up the stairs, seen from behind"
+        }
+      },
       "free": false,
       "published": true,
       "price": {

@@ -38,15 +38,25 @@ export interface PictureOptions {
   pictureClass?: string;
   eager?: boolean;
   sizes?: string;
+  /** Другой кадр для телефона (до 768 px), не уменьшенная копия: jpg, рядом .webp. */
+  phoneSrc?: string;
 }
+
+const PHONE_MEDIA = '(max-width: 767px)';
 
 /** <picture> с webp и jpg; размеры заданы, чтобы не прыгала вёрстка. */
 export function picture(o: PictureOptions): string {
   const webp = webpOf(o.src);
   const loading = o.eager ? 'eager' : 'lazy';
   const priority = o.eager ? ' fetchpriority="high"' : '';
+  const phoneWebp = o.phoneSrc ? webpOf(o.phoneSrc) : null;
+  const phone = o.phoneSrc
+    ? (phoneWebp ? `<source media="${PHONE_MEDIA}" type="image/webp" srcset="${esc(phoneWebp)}">` : '') +
+      `<source media="${PHONE_MEDIA}" srcset="${esc(o.phoneSrc)}">`
+    : '';
   return (
     `<picture${o.pictureClass ? ` class="${esc(o.pictureClass)}"` : ''}>` +
+    phone +
     (webp ? `<source type="image/webp" srcset="${esc(webp)}">` : '') +
     `<img class="${esc(o.className)}" src="${esc(o.src)}" alt="${esc(o.alt)}" width="${o.width}" height="${o.height}" loading="${loading}" decoding="async"${priority}>` +
     `</picture>`
