@@ -36,3 +36,26 @@ describe('английская главная', () => {
     expect(plain(read('src/en/index.html'))).toContain('The workout videos are in Russian.');
   });
 });
+
+// «Обо мне» на главной (05.12.2026, просьба Михаила): портрет в шляпе и рядом вторым фото корт.
+// Телефон берёт кадры 480, с 768 px кадры 720; у каждого фото есть webp.
+describe('главная: два фото в «Обо мне»', () => {
+  for (const [file, prefix] of [
+    ['src/index.html', ''],
+    ['src/en/index.html', '../'],
+  ] as const) {
+    it(file, () => {
+      const html = read(file);
+      const start = html.indexOf('<div class="about-photos reveal">');
+      expect(start).toBeGreaterThan(-1);
+      const block = html.slice(start, html.indexOf('</div>', start));
+      expect(block.match(/<picture class="about-photo/g)).toHaveLength(2);
+      for (const name of ['lily-about', 'lily-about-480', 'lily-court', 'lily-court-480']) {
+        const v = name.startsWith('lily-about') ? 4 : 1;
+        expect(block).toContain(`${prefix}assets/images/${name}.jpg?v=${v}`);
+        expect(block).toContain(`${prefix}assets/images/${name}.webp?v=${v}`);
+      }
+      expect(block.indexOf('lily-about')).toBeLessThan(block.indexOf('lily-court'));
+    });
+  }
+});

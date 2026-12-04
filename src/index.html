@@ -41,9 +41,9 @@
   <link rel="stylesheet" href="css/reset.css?v=3">
   <link rel="stylesheet" href="css/layout.css?v=6">
   <link rel="stylesheet" href="css/hero.css?v=5">
-  <link rel="stylesheet" href="css/components.css?v=12">
+  <link rel="stylesheet" href="css/components.css?v=13">
   <link rel="stylesheet" href="css/animations.css?v=5">
-  <link rel="stylesheet" href="css/responsive.css?v=10">
+  <link rel="stylesheet" href="css/responsive.css?v=11">
   <link rel="stylesheet" href="css/workouts.css?v=12">
   <link rel="stylesheet" href="css/buy.css?v=8">
   <link rel="stylesheet" href="css/chat.css?v=4">
@@ -187,13 +187,21 @@
     <span id="philosophy" class="anchor-alias" aria-hidden="true"></span>
     <div class="container">
       <div class="about-grid">
-        <picture class="about-photo reveal">
-          <!-- телефон: крупный план; с 768 px кадр шире, с мячом -->
-          <source media="(min-width: 768px)" type="image/webp" srcset="assets/images/lily-about.webp?v=4">
-          <source media="(min-width: 768px)" srcset="assets/images/lily-about.jpg?v=4">
-          <source type="image/webp" srcset="assets/images/lily-about-480.webp?v=4">
-          <img src="assets/images/lily-about-480.jpg?v=4" alt="Лиля Лесик, портрет в соломенной шляпе" width="480" height="600" loading="lazy" decoding="async">
-        </picture>
+        <!-- два фото: портрет и корт. Телефон: столбиком рядом с заголовком, кадр 480; с 768 px рядом, кадр шире -->
+        <div class="about-photos reveal">
+          <picture class="about-photo">
+            <source media="(min-width: 768px)" type="image/webp" srcset="assets/images/lily-about.webp?v=4">
+            <source media="(min-width: 768px)" srcset="assets/images/lily-about.jpg?v=4">
+            <source type="image/webp" srcset="assets/images/lily-about-480.webp?v=4">
+            <img src="assets/images/lily-about-480.jpg?v=4" alt="Лиля Лесик, портрет в соломенной шляпе" width="480" height="600" loading="lazy" decoding="async">
+          </picture>
+          <picture class="about-photo about-photo--court">
+            <source media="(min-width: 768px)" type="image/webp" srcset="assets/images/lily-court.webp?v=1">
+            <source media="(min-width: 768px)" srcset="assets/images/lily-court.jpg?v=1">
+            <source type="image/webp" srcset="assets/images/lily-court-480.webp?v=1">
+            <img src="assets/images/lily-court-480.jpg?v=1" alt="Лиля Лесик на корте для падела" width="480" height="600" loading="lazy" decoding="async">
+          </picture>
+        </div>
 
         <div class="about-head reveal">
           <p class="section-eyebrow">Обо мне</p>

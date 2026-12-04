@@ -30,9 +30,10 @@
     letter-spacing: 0.3em;
   }
 
-  /* Обо мне: фото слева крупно, текст справа */
+  /* Обо мне: два фото слева, текст справа. Планшет: фото столбиком на всю высоту текста,
+     с 1024 px рядом (ниже, в DESKTOP) */
   .about-grid {
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: 1fr 1fr;
     grid-template-areas:
       "photo head"
       "photo body";
@@ -41,9 +42,26 @@
     align-items: start;
   }
 
+  .about-photos {
+    grid-template-rows: 1fr 1fr;
+    gap: 0.75rem;
+    align-self: stretch;
+  }
+
   .about-photo {
-    width: 100%;
-    align-self: start;
+    position: relative;
+    aspect-ratio: auto;
+  }
+
+  /* картинка не задаёт высоту: высоту колонки фото задаёт текст */
+  .about-photo img {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* на корте кадр сдвинут влево: в него входят ракетка и мяч */
+  .about-photo--court img {
+    object-position: 20% 30%;
   }
 
   .about-head {
@@ -149,6 +167,17 @@
 
   .nav-cta {
     display: inline-flex;
+  }
+
+  /* Обо мне: два фото рядом, кадр 3:5, по центру высоты текста */
+  .about-photos {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    align-self: center;
+  }
+
+  .about-photo {
+    aspect-ratio: 3 / 5;
   }
 
   /* Тарифы: три колонки без ленты */

@@ -5,7 +5,7 @@ import { SITE, STRINGS, telegramLink, type Lang } from './i18n';
 export const ASSET_VERSIONS = {
   variables: 4,
   reset: 3,
-  components: 12,
+  components: 13,
   cabinet: 15,
   fonts: 1,
   buyCss: 8,
