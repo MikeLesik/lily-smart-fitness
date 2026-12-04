@@ -1146,3 +1146,54 @@ a.prg-item:hover .prg-item-title {
     transition: none;
   }
 }
+
+/* ============================================
+   Отзывы на странице программы
+   ============================================
+   Три карточки с главной (вид карточки в components.css: .testimonial-card). На телефоне лента с прокруткой вбок,
+   как «Что внутри»; с 768 px три колонки. Длинный текст сворачивает js/more.js. */
+
+.prg-reviews-list {
+  display: flex;
+  gap: 1rem;
+  margin: 1rem calc(-1 * var(--container-padding)) 0;
+  padding: 0 var(--container-padding) 0.5rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--container-padding);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.prg-reviews-list::-webkit-scrollbar {
+  display: none;
+}
+
+.prg-reviews-list > li {
+  flex: 0 0 min(78%, 20rem);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.prg-reviews-all {
+  display: inline-block;
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .prg-reviews-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 1.5rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  /* в сетке высота не ограничена одним экраном: сворачиваем только очень длинный отзыв */
+  .prg-reviews .testimonial-text {
+    --clamp-lines: 10;
+  }
+}

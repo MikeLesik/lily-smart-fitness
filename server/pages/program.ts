@@ -31,6 +31,7 @@ import {
   type Lang,
 } from './i18n';
 import { pageUrl, renderDocument } from './layout';
+import { PROGRAM_REVIEWS } from './reviews';
 
 const SEP = ' · ';
 
@@ -452,6 +453,42 @@ function aboutSection(lang: Lang): string {
   );
 }
 
+/**
+ * Отзывы перед блоком покупки: три карточки с главной про домашние тренировки (server/pages/reviews.ts).
+ * Добавлены 04.12.2026 после синтетического теста (на странице программы не было ни одного отзыва) и слова Михаила
+ * «добавь отзывы на страницу программы». Это отзывы о занятиях с Лилей, а не об этой программе: так и сказано строкой
+ * под заголовком. Вид карточки тот же, что на главной (components.css); длинный текст сворачивает js/more.js.
+ */
+function reviewsSection(lang: Lang): string {
+  const t = STRINGS[lang];
+  const cards = PROGRAM_REVIEWS.map((r, i) => {
+    const id = `prg-review-${i + 1}`;
+    return (
+      `<li class="testimonial-card">` +
+      picture({
+        src: `/assets/images/reviews/${r.photo}.jpg?v=${r.photoVersion}`,
+        alt: loc(r.alt, lang),
+        width: 720,
+        height: 576,
+        className: 'prg-review-img',
+        pictureClass: 'testimonial-photo',
+      }) +
+      `<p class="testimonial-text" id="${id}">${esc(loc(r.text, lang))}</p>` +
+      `<button type="button" class="testimonial-more" aria-controls="${id}" aria-expanded="false" data-more="${esc(t.reviewsMore)}" data-less="${esc(t.reviewsLess)}" hidden>${esc(t.reviewsMore)}</button>` +
+      `<p class="testimonial-author">${esc(loc(r.author, lang))}</p>` +
+      `</li>`
+    );
+  }).join('');
+  return (
+    `<section class="prg-section prg-reviews" aria-labelledby="prg-reviews-title">` +
+    `<h2 class="prg-h2" id="prg-reviews-title">${esc(t.reviewsTitle)}</h2>` +
+    `<p class="prg-meta">${esc(t.reviewsMeta)}</p>` +
+    `<ul class="prg-reviews-list">${cards}</ul>` +
+    `<a class="cab-link prg-reviews-all" href="${t.prefix}/#results">${esc(t.reviewsAll)}</a>` +
+    `</section>`
+  );
+}
+
 /** «Скоро» вместо блока покупки: цена, «Программа скоро появится» и вопрос Лиле в Telegram. */
 function soonSection(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
@@ -572,6 +609,7 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
       ? forWhomSection(cat, lang) + insideSection(cat, lang, preview)
       : `<div class="prg-pair">` + forWhomSection(cat, lang) + insideSection(cat, lang, preview) + `</div>`) +
     aboutSection(lang) +
+    reviewsSection(lang) +
     (soon ? soonSection(cat, lang) : buySection(cat, lang)) +
     faqSection(cat, lang) +
     (soon || cat.free || !cat.price ? '' : stickyBuy(cat, lang));

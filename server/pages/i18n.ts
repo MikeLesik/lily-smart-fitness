@@ -109,6 +109,12 @@ const ru = {
   aboutText: 'Лиля Лесик, персональный тренер (Gray Institute USA, FPA) и сертифицированный нутрициолог. 5+ лет практики, 360+ клиенток.',
   aboutLink: 'Подробнее о Лиле',
   aboutAlt: 'Лиля Лесик',
+  /** Отзывы на странице программы (server/pages/reviews.ts): карточки с главной, строка под заголовком честно говорит, о чём они. */
+  reviewsTitle: 'Что говорят клиентки',
+  reviewsMeta: 'Отзывы о домашних тренировках с Лилей',
+  reviewsAll: 'Все отзывы',
+  reviewsMore: 'Читать полностью',
+  reviewsLess: 'Свернуть',
 
   // FAQ
   faqTitle: 'Частые вопросы',
@@ -258,6 +264,11 @@ const en: Strings = {
   aboutText: 'Lily Lesik is a personal trainer (Gray Institute USA, FPA) and a certified nutritionist. 5+ years of practice, 360+ clients.',
   aboutLink: 'More about Lily',
   aboutAlt: 'Lily Lesik',
+  reviewsTitle: 'What clients say',
+  reviewsMeta: 'Reviews of home workouts with Lily',
+  reviewsAll: 'All reviews',
+  reviewsMore: 'Read more',
+  reviewsLess: 'Show less',
 
   faqTitle: 'Questions',
   faq: [

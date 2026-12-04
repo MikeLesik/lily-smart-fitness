@@ -9,7 +9,8 @@ export const ASSET_VERSIONS = {
   cabinet: 15,
   fonts: 1,
   buyCss: 8,
-  programsCss: 10,
+  programsCss: 11,
+  moreJs: 1,
   buyJs: 11,
   programJs: 4,
   analyticsJs: 3,
@@ -129,6 +130,7 @@ ${o.body}
 ${footer(o.lang, o.path, o.telegramText)}
 <script src="/js/buy.js?v=${v.buyJs}" defer></script>
 <script src="/js/chat.js?v=${v.chatJs}" defer></script>
+<script src="/js/more.js?v=${v.moreJs}" defer></script>
 ${o.withPlayer ? `<script src="/js/program.js?v=${v.programJs}" defer></script>` : ''}
 </body>
 </html>
