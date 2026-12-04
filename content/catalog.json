@@ -149,15 +149,37 @@
           "providerVideoId": "a5612441407621e394a12ee34a46fe77"
         },
         {
+          "id": "glutes-03-preview",
+          "title": {
+            "ru": "Тренировка 3: превью",
+            "en": "Workout 3: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-03",
+          "cover": "/assets/images/programs/glutes/03.jpg",
+          "provider": "stream",
+          "providerVideoId": "b64d3ae53e9f10e757042dfe605d6a9a"
+        },
+        {
           "id": "glutes-03",
           "title": {
             "ru": "Тренировка 3",
             "en": "Workout 3"
           },
-          "durationSec": null,
+          "description": {
+            "ru": "Стоя, со слайдером под стопой: подъёмы на носки и три упражнения в два круга. Присед на опорной ноге, вторая уезжает в сторону, наклон на опорной ноге и круг стопой по полу. Первый круг с гантелью, второй с резинкой.",
+            "en": "Standing, with a slider under one foot: calf raises and three exercises in two rounds. A single-leg squat while the other leg slides out to the side, a single-leg hinge and a circle drawn on the floor with the foot. The first round with a dumbbell, the second with a band."
+          },
+          "equipment": {
+            "ru": "гантель или бутылка воды, резинка, слайдер (подойдут носки на гладком полу)",
+            "en": "a dumbbell or a water bottle, a resistance band and a slider (socks on a smooth floor work too)"
+          },
+          "durationSec": 1508,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/03.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "c7f93b97ead9dabcba00c4796b61b52d"
         },
         {
           "id": "glutes-04",

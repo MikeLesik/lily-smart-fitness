@@ -166,7 +166,7 @@ describe('программа выходит частями (rolling)', () => {
 describe('настоящий каталог: «Круглые ягодицы»', () => {
   const real = realCatalog as unknown as Catalog;
 
-  it('8 тренировок, две готовы, продаётся, доступ до 31 января, видео горизонтальные', async () => {
+  it('8 тренировок, три готовы, продаётся, доступ до 31 января, видео горизонтальные', async () => {
     setCatalogForTests(real);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
@@ -191,7 +191,11 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(isVideoReady(mains[1])).toBe(true);
     expect(mains[1].cover).toBe('/assets/images/programs/glutes/02.jpg');
     expect(c.videos.find((v) => v.previewOf === 'glutes-02')).toMatchObject({ id: 'glutes-02-preview', preview: true });
-    expect(mains.slice(2).some((v) => isVideoReady(v))).toBe(false);
+    // третья тренировка вышла 04.12.2026
+    expect(isVideoReady(mains[2])).toBe(true);
+    expect(mains[2].cover).toBe('/assets/images/programs/glutes/03.jpg');
+    expect(c.videos.find((v) => v.previewOf === 'glutes-03')).toMatchObject({ id: 'glutes-03-preview', preview: true });
+    expect(mains.slice(3).some((v) => isVideoReady(v))).toBe(false);
     expect(isComingSoon(c)).toBe(false);
     expect(findSellable('glutes')).toMatchObject({ comingSoon: false, price: { amount: 6900 } });
     const ru = await page(programRu, '/programs/glutes/', 'glutes');
@@ -199,12 +203,12 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(ru).toContain('доступ до 31 января');
     expect(ru).toContain('prg-eps--wide');
     expect(ru).toContain('€69');
-    expect(ru).toContain('8 тренировок · открыты 2');
-    expect(ru).toContain('Сейчас открыты 2 тренировки из 8.');
+    expect(ru).toContain('8 тренировок · открыты 3');
+    expect(ru).toContain('Сейчас открыты 3 тренировки из 8.');
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
     expect(en).toContain('access until 31 January');
-    expect(en).toContain('2 workouts of 8 are open now.');
+    expect(en).toContain('3 workouts of 8 are open now.');
   });
 });
 
