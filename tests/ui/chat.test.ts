@@ -539,6 +539,20 @@ describe('подключение на страницах', () => {
     }
   });
 
+  it('кабинет и бесплатный урок, RU и EN: подключены chat.css и chat.js тех же версий (кнопка в углу экрана)', () => {
+    for (const page of ['src/account/index.html', 'src/en/account/index.html', 'src/free/index.html', 'src/en/free/index.html']) {
+      const html = read(page);
+      expect(html, page).toMatch(/<link rel="stylesheet" href="\/css\/chat\.css\?v=\d+">/);
+      expect(html, page).toMatch(/<script src="\/js\/chat\.js\?v=\d+"><\/script>/);
+      expect(version(html, 'chat\\.css'), page).toBe(ASSET_VERSIONS.chatCss);
+      expect(version(html, 'chat\\.js'), page).toBe(ASSET_VERSIONS.chatJs);
+    }
+  });
+
+  it('в кабинете на экране с видео кнопки в углу нет: правило в chat.css', () => {
+    expect(read('src/css/chat.css')).toMatch(/body:has\(\.cab-player\) \.chat-launcher\s*\{\s*display: none;/);
+  });
+
   it('тексты окна есть на обоих языках, без длинных тире', () => {
     const dict = SCRIPT.slice(SCRIPT.indexOf('var I18N = {'), SCRIPT.indexOf('var T = I18N[LANG];'));
     const keys = (lang: string) => [...dict.slice(dict.indexOf(`${lang}: {`)).matchAll(/^\s{6}(\w+):/gm)].map((m) => m[1]);

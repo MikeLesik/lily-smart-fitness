@@ -579,8 +579,9 @@ textarea.chat-field {
   outline-offset: 3px;
 }
 
-/* Окно открыто: кнопка не нужна */
-html.chat-open .chat-launcher {
+/* Окно открыто: кнопка не нужна. В кабинете на экране с видео её тоже нет: угол занят управлением плеера */
+html.chat-open .chat-launcher,
+body:has(.cab-player) .chat-launcher {
   display: none;
 }
 
