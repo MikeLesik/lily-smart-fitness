@@ -12,14 +12,19 @@
    с этого устройства больше не уходят.
    window.track(event, props) отправляет только события из плана:
    page_view, lead_submit, login_code_sent, login_success,
-   preview_play, checkout_start, video_start, video_complete.
+   preview_play, checkout_start, video_start, video_complete,
+   и события окна «Задать вопрос» (js/chat.js): chat_open,
+   chat_message, chat_lead, chat_buy_click (без текста вопросов).
    purchase отправляет сервер из вебхука Stripe.
    ============================================ */
 
 (function () {
   'use strict';
 
-  var ALLOWED = ['page_view', 'lead_submit', 'login_code_sent', 'login_success', 'preview_play', 'checkout_start', 'video_start', 'video_complete'];
+  var ALLOWED = [
+    'page_view', 'lead_submit', 'login_code_sent', 'login_success', 'preview_play', 'checkout_start', 'video_start', 'video_complete',
+    'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click'
+  ];
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
   var STORE_KEY = 'lily_utm';
   var VID_KEY = 'lily_vid';

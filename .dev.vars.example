@@ -13,3 +13,8 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # STRIPE_PUBLISHABLE_KEY=pk_test_...
 # Telegram (необязательно): ключ бота для уведомлений о покупках и сбоях. Без него уведомления не уходят.
 # TELEGRAM_BOT_TOKEN=<ключ от @BotFather>
+# Чат-помощник (необязательно): ключ Claude API. Без него окно «Задать вопрос» предлагает написать Лиле.
+# ANTHROPIC_API_KEY=<ключ Claude API>
+# Проверка окна без ключа: node scripts/mock-claude.mjs и две строки ниже (адрес действует только при APP_ENV=local).
+# ANTHROPIC_API_KEY=mock
+# ANTHROPIC_API_URL=http://127.0.0.1:8799/v1/messages

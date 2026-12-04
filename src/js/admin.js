@@ -3,7 +3,9 @@
    Пользователи и их права, ручная выдача и отзыв доступа,
    выгрузка лидов и покупателей в CSV.
    API: /api/admin/users, /api/admin/grant, /api/admin/revoke,
-        /api/admin/export, /api/catalog.
+        /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/catalog.
+   «Вопросы с сайта»: то, что посетительницы передали Лиле из окна
+   «Задать вопрос» (js/chat.js), с отметкой «Отвечено».
    ============================================ */
 
 (function () {
@@ -71,6 +73,11 @@
         '<p class="adm-msg" id="grant-msg" role="status" hidden></p>' +
       '</section>' +
 
+      '<section class="adm-block" aria-labelledby="q-title">' +
+        '<h2 class="cab-section-title" id="q-title">Вопросы с сайта</h2>' +
+        '<div id="questions" aria-live="polite"><p class="cab-text">Загружаем…</p></div>' +
+      '</section>' +
+
       '<section class="adm-block" aria-labelledby="export-title">' +
         '<h2 class="cab-section-title" id="export-title">Выгрузка</h2>' +
         '<div class="adm-links">' +
@@ -99,10 +106,59 @@
     document.getElementById('users').addEventListener('click', onRevoke);
     document.getElementById('tg').addEventListener('click', onTelegramClick);
     document.getElementById('tg').addEventListener('change', onTelegramChange);
+    document.getElementById('questions').addEventListener('click', onQuestionClick);
     loadTelegram();
+    loadQuestions();
   }
 
-  /* ---------- Уведомления в Telegram: кто получает сообщения о покупках и о сбоях ---------- */
+  /* ---------- Вопросы с сайта: что передали Лиле из окна «Задать вопрос» ---------- */
+
+  var PAGE = { home: 'главная', program: 'страница программы', programs: 'список программ', account: 'кабинет', free: 'бесплатный урок', other: 'сайт' };
+
+  function renderQuestion(q) {
+    var contact = q.kind === 'telegram'
+      ? '<a class="cab-inline-link" href="https://t.me/' + encodeURIComponent(q.contact) + '" target="_blank" rel="noopener">@' + esc(q.contact) + '</a>'
+      : '<a class="cab-inline-link" href="mailto:' + esc(q.contact) + '">' + esc(q.contact) + '</a>';
+    var where = q.slug ? 'программа «' + scopeTitle(q.slug) + '»' : (PAGE[q.page] || q.page);
+    var meta = [date(q.createdAt), where];
+    if (q.locale === 'en') meta.push('английская версия');
+    if (q.userEmail && q.userEmail !== q.contact) meta.push('кабинет ' + q.userEmail);
+    if (!q.notified) meta.push('в Telegram не ушло');
+    var done = q.status === 'done';
+    return '<article class="adm-user adm-q' + (done ? ' adm-q--done' : '') + '">' +
+      '<div><div class="adm-user-email">' + contact + '</div>' +
+        '<div class="adm-user-meta">' + esc(meta.join(' · ')) + '</div></div>' +
+      '<p class="adm-q-text">' + esc(q.message) + '</p>' +
+      '<div class="adm-chips"><div class="adm-chip"><span>' + (done ? 'Отвечено' : 'Ждёт ответа') + '</span>' +
+        '<button type="button" class="adm-revoke" data-q="' + esc(q.id) + '" data-q-status="' + (done ? 'new' : 'done') + '">' +
+        (done ? 'Вернуть' : 'Отвечено') + '</button></div></div>' +
+    '</article>';
+  }
+
+  function loadQuestions() {
+    api('/api/admin/questions').then(function (res) {
+      var box = document.getElementById('questions');
+      if (!res.ok) {
+        box.innerHTML = '<p class="cab-text">Не получилось загрузить вопросы. Обнови страницу.</p>';
+        return;
+      }
+      var list = res.data.questions || [];
+      var waiting = list.filter(function (q) { return q.status !== 'done'; }).length;
+      box.innerHTML = list.length
+        ? '<p class="cab-text">' + (waiting ? 'Ждут ответа: ' + waiting + '.' : 'Все вопросы отвечены.') + ' Ответь в Telegram или письмом и отметь «Отвечено».</p>' +
+          '<div class="adm-users">' + list.map(renderQuestion).join('') + '</div>'
+        : '<p class="cab-text">Пока никто не передавал вопросов. Они появляются здесь, когда посетительница в окне «Задать вопрос» нажимает «Передать Лиле».</p>';
+    });
+  }
+
+  function onQuestionClick(e) {
+    var btn = e.target.closest('[data-q]');
+    if (!btn) return;
+    btn.disabled = true;
+    api('/api/admin/questions', { id: btn.getAttribute('data-q'), status: btn.getAttribute('data-q-status') }).then(loadQuestions);
+  }
+
+  /* ---------- Уведомления в Telegram: кто получает сообщения о покупках, вопросах с сайта и сбоях ---------- */
 
   function tgMessage(text) {
     var msg = document.getElementById('tg-msg');
@@ -124,6 +180,7 @@
         '<div class="adm-user-email">' + esc(c.title) + '</div>' +
         '<div class="adm-tg-row">' +
           '<label class="adm-check"><input type="checkbox" data-tg-flag="purchases" data-chat="' + esc(c.chatId) + '"' + (c.purchases ? ' checked' : '') + '> Покупки</label>' +
+          '<label class="adm-check"><input type="checkbox" data-tg-flag="questions" data-chat="' + esc(c.chatId) + '"' + (c.questions ? ' checked' : '') + '> Вопросы</label>' +
           '<label class="adm-check"><input type="checkbox" data-tg-flag="alerts" data-chat="' + esc(c.chatId) + '"' + (c.alerts ? ' checked' : '') + '> Сбои</label>' +
           '<button type="button" class="adm-revoke" data-tg="test" data-chat="' + esc(c.chatId) + '">Проверить</button>' +
           '<button type="button" class="adm-revoke" data-tg="remove" data-chat="' + esc(c.chatId) + '">Отключить</button>' +
@@ -136,7 +193,7 @@
         '<button type="button" class="adm-revoke" data-tg="add" data-chat="' + esc(c.chatId) + '">Подключить</button>' +
       '</div>';
     }).join('');
-    return '<p class="cab-text">Бот <a class="cab-inline-link" href="' + link + '" target="_blank" rel="noopener">@' + esc(d.bot.username) + '</a> пишет о новых покупках и возвратах («Покупки») и о неполадках на сайте («Сбои»). ' +
+    return '<p class="cab-text">Бот <a class="cab-inline-link" href="' + link + '" target="_blank" rel="noopener">@' + esc(d.bot.username) + '</a> пишет о новых покупках и возвратах («Покупки»), о вопросах, которые посетительницы передали Лиле из окна «Задать вопрос» («Вопросы»), и о неполадках на сайте («Сбои»). ' +
       'Чтобы получать сообщения, открой бота, нажми «Старт» и вернись сюда.</p>' +
       (chats ? '<div class="adm-users">' + chats + '</div>' : '<p class="cab-text">Пока никто не подключён.</p>') +
       (candidates ? '<p class="cab-label adm-tg-sub">Написали боту</p><div class="adm-chips">' + candidates + '</div>' : '') +
@@ -194,7 +251,7 @@
     document.querySelectorAll('[data-tg-flag][data-chat="' + chatId + '"]').forEach(function (el) {
       flags[el.getAttribute('data-tg-flag')] = el.checked;
     });
-    telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true }, 'Сохранено.');
+    telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true, questions: flags.questions === true }, 'Сохранено.');
   }
 
   function renderUser(u) {

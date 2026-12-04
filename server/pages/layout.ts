@@ -9,10 +9,12 @@ export const ASSET_VERSIONS = {
   cabinet: 15,
   fonts: 1,
   buyCss: 8,
-  programsCss: 9,
+  programsCss: 10,
   buyJs: 11,
   programJs: 4,
-  analyticsJs: 2,
+  analyticsJs: 3,
+  chatCss: 1,
+  chatJs: 1,
 };
 
 export interface DocumentOptions {
@@ -115,6 +117,7 @@ ${o.lang === 'en' ? '' : '<link rel="preload" href="/assets/fonts/cormorant-gara
 <link rel="stylesheet" href="/css/cabinet.css?v=${v.cabinet}">
 <link rel="stylesheet" href="/css/buy.css?v=${v.buyCss}">
 <link rel="stylesheet" href="/css/programs.css?v=${v.programsCss}">
+<link rel="stylesheet" href="/css/chat.css?v=${v.chatCss}">
 <script type="application/ld+json">${jsonLd(o.structuredData)}</script>
 <script src="/js/analytics.js?v=${v.analyticsJs}" defer></script>
 </head>
@@ -125,6 +128,7 @@ ${o.body}
 </main>
 ${footer(o.lang, o.path, o.telegramText)}
 <script src="/js/buy.js?v=${v.buyJs}" defer></script>
+<script src="/js/chat.js?v=${v.chatJs}" defer></script>
 ${o.withPlayer ? `<script src="/js/program.js?v=${v.programJs}" defer></script>` : ''}
 </body>
 </html>

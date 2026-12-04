@@ -4,7 +4,7 @@ import { fetchT } from './http';
 import { hit } from './ratelimit';
 
 /**
- * Уведомления в Telegram: о покупках (Лиле) и о сбоях (тому, кто следит за сайтом).
+ * Уведомления в Telegram: о покупках и о вопросах с сайта (Лиле) и о сбоях (тому, кто следит за сайтом).
  * Бот один, ключ в секрете TELEGRAM_BOT_TOKEN. Получатели лежат в таблице notify_chats и выбираются в админке:
  * человек пишет боту любое сообщение, админ видит его в списке и подключает.
  * Без ключа или без получателей уведомления молча не уходят. Ошибки Telegram никогда не ломают оплату и вход.
@@ -14,13 +14,15 @@ const API = 'https://api.telegram.org';
 
 export class TelegramError extends Error {}
 
-export type NotifyKind = 'purchases' | 'alerts';
+export type NotifyKind = 'purchases' | 'alerts' | 'questions';
 
 export interface NotifyChat {
   chat_id: string;
   title: string;
   purchases: number;
   alerts: number;
+  /** Вопросы из чата-помощника, которые посетительница передала Лиле. */
+  questions: number;
   created_at: number;
 }
 
@@ -51,16 +53,24 @@ export function sendMessage(env: Env, chatId: string, text: string): Promise<unk
 }
 
 export async function listChats(env: Env): Promise<NotifyChat[]> {
-  const { results } = await env.DB.prepare('SELECT chat_id, title, purchases, alerts, created_at FROM notify_chats ORDER BY created_at').all<NotifyChat>();
+  const { results } = await env.DB.prepare('SELECT chat_id, title, purchases, alerts, questions, created_at FROM notify_chats ORDER BY created_at').all<NotifyChat>();
   return results;
 }
 
-export async function saveChat(env: Env, chatId: string, title: string, purchases: boolean, alerts: boolean): Promise<void> {
+/** questions не задан: вопросы с сайта получает тот, кто получает покупки. */
+export async function saveChat(
+  env: Env,
+  chatId: string,
+  title: string,
+  purchases: boolean,
+  alerts: boolean,
+  questions: boolean = purchases,
+): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO notify_chats (chat_id, title, purchases, alerts, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
-     ON CONFLICT(chat_id) DO UPDATE SET title = ?2, purchases = ?3, alerts = ?4`,
+    `INSERT INTO notify_chats (chat_id, title, purchases, alerts, questions, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT(chat_id) DO UPDATE SET title = ?2, purchases = ?3, alerts = ?4, questions = ?5`,
   )
-    .bind(chatId, title.slice(0, 120), purchases ? 1 : 0, alerts ? 1 : 0, nowSec())
+    .bind(chatId, title.slice(0, 120), purchases ? 1 : 0, alerts ? 1 : 0, questions ? 1 : 0, nowSec())
     .run();
 }
 
@@ -78,7 +88,7 @@ export async function notify(env: Env, kind: NotifyKind, text: string): Promise<
   if (!telegramConfigured(env)) return 0;
   let sent = 0;
   try {
-    const chats = (await listChats(env)).filter((c) => (kind === 'purchases' ? c.purchases : c.alerts) === 1);
+    const chats = (await listChats(env)).filter((c) => c[kind] === 1);
     for (const chat of chats) {
       try {
         await sendMessage(env, chat.chat_id, envMark(env) + text);

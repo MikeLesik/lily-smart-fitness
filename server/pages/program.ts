@@ -174,6 +174,18 @@ export function buyButton(
   );
 }
 
+/**
+ * Вход в чат-помощник: js/chat.js открывает окно «Задать вопрос» по любому [data-ask].
+ * Без скрипта это обычная ссылка на Telegram Лили с вопросом про программу.
+ */
+export function askLink(lang: Lang, title: string, className: string): string {
+  const t = STRINGS[lang];
+  return (
+    `<a class="${className}" href="${esc(telegramLink(fmt(t.telegramQuestion, { title })))}" target="_blank" rel="noopener"` +
+    ` data-ask data-ask-title="${esc(title)}">${esc(t.askQuestion)}</a>`
+  );
+}
+
 /** Набор «все программы», если в нём больше одной платной программы и он дешевле суммы. soon: видео нет ни в одной. */
 export function bundleDeal(
   lang: Lang,
@@ -452,6 +464,7 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
     `<div class="prg-actions">` +
     `<a class="cab-secondary" href="${esc(telegramLink(fmt(t.telegramQuestion, { title })))}" target="_blank" rel="noopener" data-soon-write>${esc(t.soonWrite)}</a>` +
+    askLink(lang, title, 'cab-secondary') +
     `</div>` +
     `</div>` +
     `</section>`
@@ -463,9 +476,11 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
   const title = loc(cat.title, lang);
   const price = formatPrice(cat.price, lang);
   const deal = bundleDeal(lang);
+  // Оплата из России: ссылка в строке под кнопками. Вторая кнопка под «Купить» теперь «Задать вопрос»,
+  // третья кнопка в один экран телефона не помещается.
   const russia =
-    `<a class="cab-secondary" href="${esc(telegramLink(fmt(t.telegramRussia, { title })))}" target="_blank" rel="noopener" data-russia-pay>` +
-    `${esc(t.russiaPay)}</a>`;
+    `<p class="prg-pay-note"><a href="${esc(telegramLink(fmt(t.telegramRussia, { title })))}" target="_blank" rel="noopener" data-russia-pay>` +
+    `${esc(t.russiaPay)}</a>${esc(t.russiaPayTail)}</p>`;
   const bundleTitle = deal ? loc(deal.bundle.title, lang) || t.bundleTitle : '';
   return (
     `<section class="prg-section prg-buy" id="buy" aria-labelledby="prg-buy-title">` +
@@ -481,8 +496,8 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
     `<ul class="prg-list prg-list--compact">${[...t.buyPoints, ...(upcomingCount(cat) ? [buyPointRolling(cat, lang)] : [])]
       .map((p) => `<li>${esc(p)}</li>`)
       .join('')}</ul>` +
-    `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${russia}</div>` +
-    `<p class="prg-pay-note">${esc(t.russiaPayNote)}</p>` +
+    `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${askLink(lang, title, 'cab-secondary')}</div>` +
+    russia +
     `<p class="prg-note">${esc(t.promoNote)}</p>` +
     (deal && deal.sum && !deal.soon
       ? `<p class="prg-bundle-offer">${buyButton(deal.bundle.slug, bundleTitle, deal.price, fmt(t.bundleOffer, { price: deal.price, sum: deal.sum }), 'cab-link')}</p>`
@@ -529,6 +544,7 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
     `<section class="prg-section prg-faq" aria-labelledby="prg-faq-title">` +
     `<h2 class="prg-h2" id="prg-faq-title">${esc(t.faqTitle)}</h2>` +
     `<div class="prg-faq-list">${items}</div>` +
+    `<p class="ask-more">${esc(t.askMore)} ${askLink(lang, title, '')}</p>` +
     `</section>`
   );
 }

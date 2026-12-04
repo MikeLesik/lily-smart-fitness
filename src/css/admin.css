@@ -147,3 +147,20 @@
 #tg .adm-links {
   margin-top: var(--space-md);
 }
+
+/* --- Вопросы с сайта: текст вопроса читается целиком, отвеченные приглушены --- */
+.adm-q-text {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-q--done .adm-q-text,
+.adm-q--done .adm-user-email {
+  color: var(--text-muted);
+}
+
+#questions .adm-users {
+  margin-top: var(--space-sm);
+}

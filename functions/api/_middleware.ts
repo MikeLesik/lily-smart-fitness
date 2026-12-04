@@ -29,7 +29,8 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     res = json({ error: 'server_error' }, 500);
   }
   res = new Response(res.body, res);
-  res.headers.set('cache-control', 'no-store');
+  // Ответ со своим no-store (поток чата добавляет к нему no-transform) оставляем как есть
+  if (!res.headers.get('cache-control')?.includes('no-store')) res.headers.set('cache-control', 'no-store');
   for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) res.headers.set(name, value);
   return res;
 };

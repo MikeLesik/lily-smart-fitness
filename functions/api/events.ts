@@ -6,7 +6,7 @@ import { hmacHex } from '../../server/crypto';
 import { capture } from '../../server/analytics';
 import { adminEmails } from '../../server/admin';
 
-/** События из плана (5.5), которые шлёт браузер. purchase отправляет только сервер. */
+/** События, которые шлёт браузер: из плана (5.5) и события чата-помощника. purchase отправляет только сервер. */
 const EVENTS: Record<string, string> = {
   page_view: '$pageview',
   lead_submit: 'lead_submit',
@@ -16,6 +16,11 @@ const EVENTS: Record<string, string> = {
   checkout_start: 'checkout_start',
   video_start: 'video_start',
   video_complete: 'video_complete',
+  // Окно «Задать вопрос» (js/chat.js): открыли, спросили, передали вопрос Лиле, нажали «Купить» под ответом. Текст вопросов сюда не идёт.
+  chat_open: 'chat_open',
+  chat_message: 'chat_message',
+  chat_lead: 'chat_lead',
+  chat_buy_click: 'chat_buy_click',
 };
 
 const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign'] as const;

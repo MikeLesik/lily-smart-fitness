@@ -1,0 +1,540 @@
+/* ============================================
+   CHAT — окно «Задать вопрос» (js/chat.js).
+   Сверху кто отвечает, в середине переписка, внизу поле ввода.
+   На телефоне окно выезжает снизу и держится над клавиатурой:
+   высоту и отступ снизу ставит chat.js по видимой части экрана
+   (--chat-vh, --chat-bottom). Тот же вид, что у окна покупки (buy.css):
+   белая карточка, тонкая рамка, скругление 2 px.
+   Подключается на главной, на страницах программ и в кабинете.
+   ============================================ */
+
+.chat-dialog {
+  width: min(100% - 2rem, 460px);
+  height: min(40rem, calc(100svh - 2rem));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--white);
+  color: var(--warm-black);
+  box-shadow: var(--shadow-card-hover);
+  overflow: hidden;
+}
+
+.chat-dialog::backdrop {
+  background: rgba(26, 23, 20, 0.55);
+}
+
+/* Браузер без <dialog>.showModal(): окно поверх страницы обычным слоем */
+.chat-dialog--plain[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  box-shadow: 0 0 0 100vmax rgba(26, 23, 20, 0.55);
+}
+
+.chat-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-dialog [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-dialog[open] {
+    animation: chat-in 0.2s ease-out;
+  }
+
+  @keyframes chat-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+/* Пока окно открыто, страница под ним не прокручивается */
+html.chat-open,
+html.chat-open body {
+  overflow: hidden;
+}
+
+/* ---------- Телефон: окно снизу, над клавиатурой ---------- */
+
+@media (max-width: 599px) {
+  .chat-dialog {
+    position: fixed;
+    inset: auto 0 var(--chat-bottom, 0px) 0;
+    width: 100%;
+    max-width: none;
+    height: min(calc(var(--chat-vh, 100svh) - 0.75rem), 40rem);
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 2px 2px 0 0;
+  }
+
+  /* Клавиатура открыта: окно занимает всё, что осталось на экране */
+  .chat-dialog.is-keyboard {
+    height: var(--chat-vh, 100svh);
+  }
+
+  .chat-dialog--plain[open] {
+    inset: auto 0 var(--chat-bottom, 0px) 0;
+  }
+}
+
+/* ---------- Шапка ---------- */
+
+.chat-head {
+  position: relative;
+  flex: none;
+  padding: 1rem 3.25rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.chat-title:focus,
+.chat-title:focus-visible {
+  outline: none;
+}
+
+.chat-sub {
+  margin-top: 0.125rem;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+/* Крестик нарисован двумя линиями, как в окне покупки */
+.chat-close {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+  line-height: 1;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.chat-close::before,
+.chat-close::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.chat-close::before {
+  transform: rotate(45deg);
+}
+
+.chat-close::after {
+  transform: rotate(-45deg);
+}
+
+.chat-close:hover {
+  color: var(--warm-black);
+}
+
+/* ---------- Переписка ---------- */
+
+.chat-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 1.25rem 1rem;
+}
+
+.chat-msg {
+  margin-top: 0.875rem;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.chat-text {
+  white-space: pre-wrap;
+}
+
+/* Сообщение посетительницы: справа, на кремовой подложке */
+.chat-msg--user {
+  width: fit-content;
+  max-width: 86%;
+  margin-left: auto;
+  padding: 0.5rem 0.75rem;
+  background: var(--cream);
+  border-radius: 2px;
+}
+
+/* Служебная строка (нет связи, лимит, вопрос передан): золотая черта слева, как у сообщений на сайте */
+.chat-msg--note {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--gold);
+}
+
+/* Ответ печатается: тонкая золотая черта на месте следующего слова */
+.chat-msg.is-streaming .chat-text::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.14em;
+  background: var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-msg.is-streaming .chat-text::after {
+    animation: chat-caret 1s steps(2, jump-none) infinite;
+  }
+
+  @keyframes chat-caret {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* Кнопки под ответом */
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+.chat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  color: var(--warm-black);
+  background: transparent;
+  border: 1px solid var(--taupe);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.chat-btn:hover {
+  border-color: var(--warm-black);
+}
+
+.chat-btn--primary {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.chat-btn--primary:hover {
+  background: var(--gold-light);
+  border-color: var(--gold-light);
+}
+
+.chat-btn[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Готовые вопросы под приветствием: строки с тонкими линиями, как список на странице программы */
+.chat-suggest {
+  margin-top: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+
+.chat-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  font: 500 var(--text-sm) / 1.3 var(--font-body);
+  text-align: left;
+  color: var(--warm-black);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.chat-suggest-item::after {
+  content: '→';
+  content: '→' / '';
+  flex: none;
+  color: var(--gold);
+  transition: transform var(--transition-fast);
+}
+
+.chat-suggest-item:hover::after {
+  transform: translateX(3px);
+}
+
+/* ---------- Поле ввода ---------- */
+
+.chat-form {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  max-height: 7.5rem;
+  /* не меньше 16 px: иначе iPhone приближает страницу при вводе */
+  font: 500 1.25rem/1.3 var(--font-body);
+  font-variant-numeric: lining-nums;
+  color: var(--warm-black);
+  background: var(--white);
+  border: 1px solid var(--text-muted);
+  border-radius: 2px;
+  padding: 0.5rem 0.75rem;
+  resize: none;
+}
+
+.chat-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.chat-send {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--warm-black);
+  background: var(--gold);
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.chat-send:hover {
+  background: var(--gold-light);
+}
+
+.chat-send[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chat-send svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ---------- Низ окна: строка о данных и ссылка на Лилю ---------- */
+
+.chat-foot {
+  flex: none;
+  padding: 0 1.25rem calc(0.625rem + env(safe-area-inset-bottom));
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.chat-foot a,
+.chat-foot button {
+  font: inherit;
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0.375rem 0;
+  cursor: pointer;
+}
+
+.chat-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+/* Клавиатура открыта: место нужно переписке, строка о данных прячется */
+.chat-dialog.is-keyboard .chat-foot {
+  display: none;
+}
+
+/* ---------- Форма «Вопрос Лиле» ---------- */
+
+.chat-lead {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.chat-lead-text {
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.chat-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: var(--text-caps);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.chat-field {
+  width: 100%;
+  font: 500 1.25rem/1.3 var(--font-body);
+  font-variant-numeric: lining-nums;
+  color: var(--warm-black);
+  background: var(--white);
+  border: 1px solid var(--text-muted);
+  border-radius: 2px;
+  padding: 0.625rem 0.75rem;
+}
+
+textarea.chat-field {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.chat-hint {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.chat-error {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--gold);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.chat-lead-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.chat-lead-actions .chat-btn--primary {
+  width: 100%;
+  min-height: 3rem;
+  letter-spacing: 0.12em;
+}
+
+.chat-back {
+  align-self: center;
+  min-height: 2.75rem;
+  font: 500 var(--text-sm) / 1.3 var(--font-body);
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* ---------- Фокус ---------- */
+
+.chat-dialog :focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 3px;
+}
+
+.chat-dialog .chat-input:focus,
+.chat-dialog .chat-field:focus {
+  outline: none;
+  border-color: var(--warm-black);
+  box-shadow: 0 0 0 1px var(--warm-black);
+}
+
+.chat-dialog .chat-close:focus-visible {
+  outline: 1px solid var(--olive);
+  outline-offset: -8px;
+}
+
+.chat-log:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Текст только для экранного диктора */
+.chat-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Вход в чат на страницах ---------- */
+
+/* Строка под FAQ: «Не нашла ответ? Задать вопрос» */
+.ask-more {
+  margin-top: 1rem;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.ask-more a {
+  display: inline-block;
+  padding: 0.6rem 0;
+  margin: -0.6rem 0;
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--transition-fast);
+}
+
+.ask-more a:hover {
+  text-decoration-color: var(--warm-black);
+}

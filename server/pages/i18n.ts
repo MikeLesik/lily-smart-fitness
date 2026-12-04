@@ -94,7 +94,8 @@ const ru = {
   ],
   promoNote: 'Промокод можно ввести на странице оплаты Stripe.',
   russiaPay: 'Оплатить из России переводом',
-  russiaPayNote: 'Перевод в рублях. Доступ Лиля откроет вручную.',
+  /** Продолжение строки после ссылки «Оплатить из России переводом». */
+  russiaPayTail: ' в рублях. Доступ Лиля откроет вручную.',
   stickyLabel: 'Покупка программы',
   bundleOffer: 'Или все программы за {price} вместо {sum}',
 
@@ -134,6 +135,9 @@ const ru = {
     },
   ] as FaqText[],
   faqTelegramLink: 'Написать Лиле в Telegram',
+  /** Вход в чат-помощник (js/chat.js): кнопка в блоке покупки и строка под FAQ. */
+  askQuestion: 'Задать вопрос',
+  askMore: 'Не нашла ответ?',
 
   telegramQuestion: 'Привет, Лиля! У меня вопрос про программу «{title}».',
   telegramRussia: 'Привет, Лиля! Я из России и хочу купить программу «{title}».',
@@ -197,12 +201,12 @@ const en: Strings = {
   ],
   rollingMore: 'New ones appear in your account as they come out.',
   buyPointRolling: 'New workouts appear in your account as they come out',
-  monthsGen: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  oneTime: 'one-time payment',
-
   rollingDays: 'New ones come out {days}.',
   rollingDaysNext: 'New ones come out {days}, the next one on {date}.',
   buyPointDays: 'New workouts come out {days}',
+  monthsGen: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  oneTime: 'one-time payment',
+
   buy: 'Buy · {price}',
   buyShort: 'Buy',
   more: 'Details',
@@ -246,7 +250,7 @@ const en: Strings = {
   ],
   promoNote: 'You can enter a promo code on the Stripe payment page.',
   russiaPay: 'Pay by transfer from Russia',
-  russiaPayNote: 'Bank transfer in rubles. Lily will open your access manually.',
+  russiaPayTail: ' in rubles. Lily will open your access manually.',
   stickyLabel: 'Buy the program',
   bundleOffer: 'Or get all programs for {price} instead of {sum}',
 
@@ -283,6 +287,8 @@ const en: Strings = {
     },
   ],
   faqTelegramLink: 'Message Lily on Telegram',
+  askQuestion: 'Ask a question',
+  askMore: 'Didn’t find your answer?',
 
   telegramQuestion: 'Hi Lily! I have a question about the “{title}” program.',
   telegramRussia: 'Hi Lily! I am in Russia and want to buy the “{title}” program.',

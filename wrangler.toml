@@ -1,7 +1,7 @@
 # Cloudflare Pages: lily-smart-fitness.
 # Этот файл источник правды для привязок и переменных: настройки в дашборде для них не действуют.
 # Секреты (AUTH_SECRET, RESEND_API_KEY, TURNSTILE_SECRET_KEY, STREAM_SIGNING_JWK, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
-# ADMIN_EMAILS, TELEGRAM_BOT_TOKEN) задаются через
+# ADMIN_EMAILS, TELEGRAM_BOT_TOKEN, ANTHROPIC_API_KEY) задаются через
 #   npx wrangler pages secret put <KEY> --project-name lily-smart-fitness --env preview|production
 # Локально они берутся из .dev.vars (см. .dev.vars.example).
 

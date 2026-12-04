@@ -116,20 +116,37 @@ describe('GET /programs/<slug>/', () => {
     expect(html).not.toMatch(/Купить|Для кого|Частые вопросы/);
   });
 
-  it('оплата из России: отдельная кнопка в Telegram Лили на RU и EN, старой строки нет', async () => {
-    for (const [handler, path, label, note] of [
-      [programRu, `/programs/${first.slug}/`, 'Оплатить из России переводом', 'Перевод в рублях. Доступ Лиля откроет вручную.'],
-      [programEn, `/en/programs/${first.slug}/`, 'Pay by transfer from Russia', 'Bank transfer in rubles. Lily will open your access manually.'],
+  it('оплата из России: ссылка в Telegram Лили под кнопками на RU и EN', async () => {
+    for (const [handler, path, label, tail] of [
+      [programRu, `/programs/${first.slug}/`, 'Оплатить из России переводом', ' в рублях. Доступ Лиля откроет вручную.'],
+      [programEn, `/en/programs/${first.slug}/`, 'Pay by transfer from Russia', ' in rubles. Lily will open your access manually.'],
     ] as const) {
       const html = await text(page(handler, first.slug, path));
-      const button = html.match(/<a class="cab-secondary" href="([^"]+)" target="_blank" rel="noopener" data-russia-pay>([^<]+)<\/a>/);
-      expect(button, path).not.toBeNull();
-      expect(button![1], path).toMatch(/^https:\/\/t\.me\/LilyLesik\?text=/);
-      expect(button![2], path).toBe(label);
-      expect(html, path).toContain(note);
-      // Кнопка стоит в блоке покупки сразу после «Купить»
-      expect(html, path).toMatch(/<div class="prg-actions" data-buy-main><a class="btn-primary"[^>]*>[^<]+<\/a><a class="cab-secondary"[^>]*data-russia-pay>/);
-      expect(html, path).not.toMatch(/Карта из России|Paying with a Russian card/);
+      const link = html.match(/<p class="prg-pay-note"><a href="([^"]+)" target="_blank" rel="noopener" data-russia-pay>([^<]+)<\/a>([^<]+)<\/p>/);
+      expect(link, path).not.toBeNull();
+      expect(link![1], path).toMatch(/^https:\/\/t\.me\/LilyLesik\?text=/);
+      expect(link![2], path).toBe(label);
+      expect(link![3], path).toBe(tail);
+      // Строка стоит сразу под кнопками блока покупки
+      expect(html, path).toMatch(/data-buy-main>.*?<\/div><p class="prg-pay-note"><a [^>]*data-russia-pay>/);
+    }
+  });
+
+  it('вход в чат-помощник: «Задать вопрос» вторая кнопка под «Купить» и строка под FAQ', async () => {
+    for (const [handler, path, label, more] of [
+      [programRu, `/programs/${first.slug}/`, 'Задать вопрос', 'Не нашла ответ?'],
+      [programEn, `/en/programs/${first.slug}/`, 'Ask a question', 'Didn’t find your answer?'],
+    ] as const) {
+      const html = await text(page(handler, first.slug, path));
+      // В блоке покупки ровно две кнопки: золотая «Купить» и контуром «Задать вопрос»
+      const actions = html.match(/id="buy".*?<div class="prg-actions" data-buy-main>(.*?)<\/div>/)![1];
+      expect(actions, path).toMatch(new RegExp(`^<a class="btn-primary"[^>]*data-buy="${first.slug}"[^>]*>[^<]+</a><a class="cab-secondary"[^>]*data-ask[^>]*>${label}</a>$`));
+      // Без скрипта кнопка остаётся ссылкой на Telegram Лили
+      const ask = [...html.matchAll(/<a class="[^"]*" href="(https:\/\/t\.me\/LilyLesik\?text=[^"]+)" target="_blank" rel="noopener" data-ask data-ask-title="([^"]+)">/g)];
+      expect(ask.length, path).toBe(2);
+      expect(html, path).toContain(`<p class="ask-more">${more} <a class=""`);
+      expect(html, path).toMatch(/<link rel="stylesheet" href="\/css\/chat\.css\?v=\d+">/);
+      expect(html, path).toMatch(/<script src="\/js\/chat\.js\?v=\d+" defer><\/script>/);
     }
   });
 
