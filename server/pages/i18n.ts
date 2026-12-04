@@ -242,6 +242,7 @@ const en: Strings = {
     'Watch on your phone, tablet or computer',
     'Sign in with your email and a code, no password',
     'The program opens right after payment',
+    'The workout videos are in Russian, without English subtitles',
   ],
   russiaPay: 'Pay by transfer from Russia',
   russiaPayTail: ' in rubles. Lily will open your access manually.',

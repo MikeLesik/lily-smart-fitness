@@ -1,0 +1,38 @@
+// Тексты главной после синтетического теста 04.12.2026: цифры и инвентарь не спорят со страницей программы,
+// английская версия говорит по-английски и называет язык видео.
+import { describe, expect, it } from 'vitest';
+import { read } from './harness';
+
+const plain = (html: string) => html.replace(/&nbsp;/g, ' ');
+
+describe('главная: цифры не спорят со страницей программы', () => {
+  it('RU: в заголовке 25 минут, в FAQ время с разминкой и тот же инвентарь, что у программы', () => {
+    const ru = plain(read('src/index.html'));
+    expect(ru).toContain('<title>Lily · 25 минут дома: сильное тело без зала и диет</title>');
+    expect(ru).not.toContain('20 минут в день');
+    expect(ru).toContain('Около 25 минут на тренировку плюс короткая разминка. Достаточно трёх раз в неделю.');
+    expect(ru).toContain('Коврик, резинка и гантель: вместо гантели подойдёт бутылка воды.');
+    expect(ru).not.toContain('пара гантелей');
+  });
+
+  it('EN: то же по-английски', () => {
+    const en = plain(read('src/en/index.html'));
+    expect(en).toContain('25 minutes at home: a strong body without a gym or diets');
+    expect(en).not.toContain('20 minutes a day');
+    expect(en).toContain('About 25 minutes per workout plus a short warm-up.');
+    expect(en).toContain('A mat, a resistance band and a dumbbell');
+  });
+});
+
+describe('английская главная', () => {
+  it('кнопки Telegram открывают чат с английским текстом', () => {
+    const en = read('src/en/index.html');
+    const texts = [...en.matchAll(/https:\/\/t\.me\/LilyLesik\?text=([^"]+)/g)].map((m) => decodeURIComponent(m[1]));
+    expect(texts.length).toBeGreaterThanOrEqual(9);
+    for (const t of texts) expect(t, t).not.toMatch(/[а-яё]/i);
+  });
+
+  it('под программами сказано, что видео на русском', () => {
+    expect(plain(read('src/en/index.html'))).toContain('The workout videos are in Russian.');
+  });
+});

@@ -539,8 +539,8 @@ describe('подключение на страницах', () => {
     }
   });
 
-  it('кабинет и бесплатный урок, RU и EN: подключены chat.css и chat.js тех же версий (кнопка в углу экрана)', () => {
-    for (const page of ['src/account/index.html', 'src/en/account/index.html', 'src/free/index.html', 'src/en/free/index.html']) {
+  it('кабинет, бесплатный урок и рецепты, RU и EN: подключены chat.css и chat.js тех же версий (кнопка в углу экрана)', () => {
+    for (const page of ['src/account/index.html', 'src/en/account/index.html', 'src/free/index.html', 'src/en/free/index.html', 'src/recipes/index.html', 'src/en/recipes/index.html']) {
       const html = read(page);
       expect(html, page).toMatch(/<link rel="stylesheet" href="\/css\/chat\.css\?v=\d+">/);
       expect(html, page).toMatch(/<script src="\/js\/chat\.js\?v=\d+"><\/script>/);
