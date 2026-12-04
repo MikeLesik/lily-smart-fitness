@@ -116,13 +116,18 @@
 .mobile-overlay.open .mobile-nav-link:nth-child(8) { transition-delay: 0.34s; }
 
 /* --- Mobile Sticky CTA --- */
+/* Спрятанная панель ещё и невидима: Safari на iPhone рисует страницу под своей плавающей строкой адреса,
+   и панель, просто сдвинутая вниз, просвечивала под ней на первом экране (Михаил, 04.12.2026). */
 .sticky-cta {
   transform: translateY(100%);
-  transition: transform 0.4s var(--ease-out);
+  visibility: hidden;
+  transition: transform 0.4s var(--ease-out), visibility 0s linear 0.4s;
 }
 
 .sticky-cta.visible {
   transform: translateY(0);
+  visibility: visible;
+  transition: transform 0.4s var(--ease-out), visibility 0s;
 }
 
 /* --- Меньше движения по настройке системы --- */
