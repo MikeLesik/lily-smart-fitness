@@ -161,9 +161,9 @@ describe('GET /programs/<slug>/', () => {
   it('блок «О Лиле» с фото и ссылкой на главную, между «Что внутри» и покупкой', async () => {
     const ru = await text(page(programRu, first.slug, `/programs/${first.slug}/`));
     expect(ru).toContain('>О Лиле</h2>');
-    // Версия в адресе: фото заменили под тем же именем, браузер держит старое 4 часа
-    expect(ru).toContain('/assets/images/lily-about-480.jpg?v=4');
-    expect(ru).toContain('/assets/images/lily-about-480.webp?v=4');
+    // В блоке «О Лиле» фото с корта под своим именем: в «Обо мне» на главной с 04.12.2026 стоит портрет (lily-about)
+    expect(ru).toContain('/assets/images/lily-court-480.jpg?v=1');
+    expect(ru).toContain('/assets/images/lily-court-480.webp?v=1');
     expect(ru).toContain('href="/#about"');
     expect(ru.indexOf('prg-inside')).toBeLessThan(ru.indexOf('prg-about'));
     expect(ru.indexOf('prg-about')).toBeLessThan(ru.indexOf('id="buy"'));

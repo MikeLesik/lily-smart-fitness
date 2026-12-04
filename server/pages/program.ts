@@ -436,7 +436,7 @@ function aboutSection(lang: Lang): string {
     `<section class="prg-section prg-about" aria-labelledby="prg-about-title">` +
     `<div class="prg-about-box">` +
     picture({
-      src: '/assets/images/lily-about-480.jpg?v=4',
+      src: '/assets/images/lily-court-480.jpg?v=1',
       alt: t.aboutAlt,
       width: 480,
       height: 600,
