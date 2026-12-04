@@ -18,12 +18,16 @@
         "amount": 6900,
         "currency": "eur"
       },
-      "accessUntil": "2027-01-31",
+      "accessDays": 60,
       "landscape": true,
       "rolling": true,
+      "releaseDays": {
+        "ru": "по понедельникам и четвергам",
+        "en": "every Monday and Thursday"
+      },
       "description": {
-        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Тренировки выходят по мере готовности, доступ до 31 января.",
-        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. Workouts come out as they are ready, with access until 31 January."
+        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Новые тренировки выходят по понедельникам и четвергам, доступ 60 дней после оплаты.",
+        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. New workouts come out every Monday and Thursday, with 60 days of access after payment."
       },
       "equipment": {
         "ru": "коврик, резинка и гантель (вместо гантели подойдёт бутылка воды)",
@@ -187,6 +191,7 @@
             "ru": "Тренировка 4",
             "en": "Workout 4"
           },
+          "releaseDate": "2026-12-07",
           "durationSec": null,
           "preview": false,
           "provider": "stream",
@@ -198,6 +203,7 @@
             "ru": "Тренировка 5",
             "en": "Workout 5"
           },
+          "releaseDate": "2026-12-10",
           "durationSec": null,
           "preview": false,
           "provider": "stream",
@@ -209,6 +215,7 @@
             "ru": "Тренировка 6",
             "en": "Workout 6"
           },
+          "releaseDate": "2026-12-14",
           "durationSec": null,
           "preview": false,
           "provider": "stream",
@@ -220,6 +227,7 @@
             "ru": "Тренировка 7",
             "en": "Workout 7"
           },
+          "releaseDate": "2026-12-17",
           "durationSec": null,
           "preview": false,
           "provider": "stream",
@@ -231,6 +239,7 @@
             "ru": "Тренировка 8",
             "en": "Workout 8"
           },
+          "releaseDate": "2026-12-21",
           "durationSec": null,
           "preview": false,
           "provider": "stream",

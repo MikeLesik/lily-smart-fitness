@@ -14,7 +14,9 @@ import {
   findVideo,
   isComingSoon,
   isVideoReady,
+  nextRelease,
   setCatalogForTests,
+  upcomingRelease,
   type Catalog,
 } from '../server/catalog';
 import type { Env } from '../server/env';
@@ -161,12 +163,82 @@ describe('программа выходит частями (rolling)', () => {
     const api = (await (await call(getCatalog)).json()) as { categories: Array<{ slug: string; rolling: boolean; comingSoon: boolean }> };
     expect(api.categories.find((c) => c.slug === 'postpartum')).toMatchObject({ rolling: true, comingSoon: false });
   });
+
+  describe('дни выхода (releaseDays, releaseDate)', () => {
+    /** У второй тренировки день выхода 7 декабря, у третьей 10 декабря, дни: понедельник и четверг. */
+    function scheduled(): Catalog {
+      const next = partly(true);
+      const c = next.categories.find((x) => x.slug === 'postpartum')!;
+      c.releaseDays = { ru: 'по понедельникам и четвергам', en: 'every Monday and Thursday' };
+      const mains = c.videos.filter((v) => !v.preview);
+      mains[1].releaseDate = '2026-12-07';
+      mains[2].releaseDate = '2026-12-10';
+      // у готовой тренировки дата ничего не значит
+      mains[0].releaseDate = '2026-12-01';
+      return next;
+    }
+    const at = (iso: string) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(iso));
+    };
+
+    it('день выхода виден до конца этого дня по Мадриду, потом снова «Скоро»', () => {
+      setCatalogForTests(scheduled());
+      const c = catalog.categories.find((x) => x.slug === 'postpartum')!;
+      const mains = c.videos.filter((v) => !v.preview);
+      const sec = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
+      expect(upcomingRelease(mains[0], sec('2026-12-05T10:00:00Z'))).toBeNull();
+      expect(upcomingRelease(mains[1], sec('2026-12-05T10:00:00Z'))).toBe('2026-12-07');
+      // 7 декабря 23:30 в Мадриде (22:30 UTC) день ещё идёт, в 23:30 UTC уже 8 декабря
+      expect(upcomingRelease(mains[1], sec('2026-12-07T22:30:00Z'))).toBe('2026-12-07');
+      expect(upcomingRelease(mains[1], sec('2026-12-07T23:30:00Z'))).toBeNull();
+      expect(upcomingRelease(mains[3], sec('2026-12-05T10:00:00Z'))).toBeNull();
+      expect(nextRelease(c, sec('2026-12-05T10:00:00Z'))).toBe('2026-12-07');
+      expect(nextRelease(c, sec('2026-12-08T10:00:00Z'))).toBe('2026-12-10');
+      expect(nextRelease(c, sec('2026-12-11T10:00:00Z'))).toBeNull();
+    });
+
+    it('страница: «Новые выходят по понедельникам и четвергам, следующая 7 декабря»', async () => {
+      setCatalogForTests(scheduled());
+      at('2026-12-05T10:00:00Z');
+      const ru = await page(programRu, '/programs/postpartum/');
+      expect(ru).toContain('Сейчас открыта 1 тренировка из 7. Новые выходят по понедельникам и четвергам, следующая 7 декабря.');
+      expect(ru).toContain('Новые тренировки выходят по понедельникам и четвергам</li>');
+      expect(ru).not.toContain('по мере выхода');
+      const en = await page(programEn, '/en/programs/postpartum/');
+      expect(en).toContain('New ones come out every Monday and Thursday, the next one on 7 December.');
+      expect(en).toContain('New workouts come out every Monday and Thursday</li>');
+    });
+
+    it('страница: назначенные дни прошли, а тренировки ещё нет: дни остаются, даты нет', async () => {
+      setCatalogForTests(scheduled());
+      at('2026-12-11T10:00:00Z');
+      const ru = await page(programRu, '/programs/postpartum/');
+      expect(ru).toContain('Сейчас открыта 1 тренировка из 7. Новые выходят по понедельникам и четвергам.');
+      expect(ru).not.toContain('следующая');
+    });
+
+    it('/api/catalog: день выхода только у будущей тренировки и только пока он не прошёл', async () => {
+      setCatalogForTests(scheduled());
+      at('2026-12-08T10:00:00Z');
+      const api = (await (await call(getCatalog)).json()) as {
+        categories: Array<{ slug: string; releaseDays: { ru: string } | null; videos: Array<{ id: string; preview: boolean; releaseDate: string | null }> }>;
+      };
+      const c = api.categories.find((x) => x.slug === 'postpartum')!;
+      expect(c.releaseDays).toEqual({ ru: 'по понедельникам и четвергам', en: 'every Monday and Thursday' });
+      expect(c.videos.filter((v) => !v.preview).map((v) => v.releaseDate).slice(0, 4)).toEqual([null, null, '2026-12-10', null]);
+      // у программы без дней выхода поле пустое
+      setCatalogForTests(partly(true));
+      const plain = (await (await call(getCatalog)).json()) as { categories: Array<{ slug: string; releaseDays: unknown }> };
+      expect(plain.categories.find((x) => x.slug === 'postpartum')!.releaseDays).toBeNull();
+    });
+  });
 });
 
 describe('настоящий каталог: «Круглые ягодицы»', () => {
   const real = realCatalog as unknown as Catalog;
 
-  it('8 тренировок, три готовы, продаётся, доступ до 31 января, видео горизонтальные', async () => {
+  it('8 тренировок, три готовы, продаётся, доступ 60 дней, новые по понедельникам и четвергам, видео горизонтальные', async () => {
     setCatalogForTests(real);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
@@ -176,9 +248,12 @@ describe('настоящий каталог: «Круглые ягодицы»',
       free: false,
       rolling: true,
       landscape: true,
-      accessUntil: '2027-01-31',
+      // доступ 60 дней после оплаты (решение Михаила 04.12.2026; до этого у всех до 31 января)
+      accessDays: 60,
+      releaseDays: { ru: 'по понедельникам и четвергам', en: 'every Monday and Thursday' },
       price: { amount: 6900, currency: 'eur' },
     });
+    expect(c.accessUntil).toBeUndefined();
     const mains = c.videos.filter((v) => !v.preview && !v.warmup && !v.intro);
     expect(mains).toHaveLength(8);
     // вступительное видео «Как дышать» в программе есть, тренировкой не считается
@@ -196,19 +271,24 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(mains[2].cover).toBe('/assets/images/programs/glutes/03.jpg');
     expect(c.videos.find((v) => v.previewOf === 'glutes-03')).toMatchObject({ id: 'glutes-03-preview', preview: true });
     expect(mains.slice(3).some((v) => isVideoReady(v))).toBe(false);
+    // дни выхода оставшихся: понедельники и четверги с 7 по 21 декабря
+    expect(mains.slice(3).map((v) => v.releaseDate)).toEqual(['2026-12-07', '2026-12-10', '2026-12-14', '2026-12-17', '2026-12-21']);
+    for (const v of mains.slice(3)) expect([1, 4]).toContain(new Date(`${v.releaseDate}T12:00:00Z`).getUTCDay());
     expect(isComingSoon(c)).toBe(false);
-    expect(findSellable('glutes')).toMatchObject({ comingSoon: false, price: { amount: 6900 } });
+    expect(findSellable('glutes')).toMatchObject({ comingSoon: false, accessDays: 60, accessEndsAt: null, price: { amount: 6900 } });
     const ru = await page(programRu, '/programs/glutes/', 'glutes');
     expect(ru).toContain('>Круглые ягодицы</h1>');
-    expect(ru).toContain('доступ до 31 января');
+    expect(ru).toContain('доступ 60 дней');
+    expect(ru).not.toContain('31 января');
     expect(ru).toContain('prg-eps--wide');
     expect(ru).toContain('€69');
     expect(ru).toContain('8 тренировок · открыты 3');
-    expect(ru).toContain('Сейчас открыты 3 тренировки из 8.');
+    // часы теста стоят на 10 декабря: день четвёртой тренировки (7 декабря) прошёл, ближайший 10 декабря
+    expect(ru).toContain('Сейчас открыты 3 тренировки из 8. Новые выходят по понедельникам и четвергам, следующая 10 декабря.');
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
-    expect(en).toContain('access until 31 January');
-    expect(en).toContain('3 workouts of 8 are open now.');
+    expect(en).toContain('60 days of access');
+    expect(en).toContain('3 workouts of 8 are open now. New ones come out every Monday and Thursday, the next one on 10 December.');
   });
 });
 

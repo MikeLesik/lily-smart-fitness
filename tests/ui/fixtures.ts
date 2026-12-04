@@ -12,6 +12,8 @@ export interface FxVideo {
   description: Localized | null;
   equipment: Localized | null;
   durationSec: number | null;
+  /** День выхода будущей тренировки «ГГГГ-ММ-ДД»; в ответе сервера до 04.12.2026 поля нет. */
+  releaseDate?: string | null;
   /** В ответе сервера до 01.12.2026 поля нет: см. withoutKind. */
   kind?: string;
   preview: boolean;
@@ -33,6 +35,8 @@ export interface FxCategory {
   accessUntil: string | null;
   landscape: boolean;
   rolling: boolean;
+  /** Дни выхода новых тренировок; в ответе сервера до 04.12.2026 поля нет. */
+  releaseDays?: Localized | null;
   comingSoon: boolean;
   videos: FxVideo[];
 }

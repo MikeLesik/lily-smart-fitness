@@ -43,6 +43,43 @@ describe('гость', () => {
   });
 });
 
+describe('дни выхода новых тренировок (releaseDays, releaseDate)', () => {
+  /** «Круглые ягодицы», где у второй и третьей тренировки назначен день, у четвёртой нет. */
+  function scheduled(): FxCatalog {
+    const cat = glutes();
+    cat.releaseDays = { ru: 'по понедельникам и четвергам', en: 'every Monday and Thursday' };
+    cat.videos.find((v) => v.id === 'glutes-02')!.releaseDate = '2026-12-07';
+    cat.videos.find((v) => v.id === 'glutes-03')!.releaseDate = '2026-12-10';
+    cat.videos.find((v) => v.id === 'glutes-04')!.releaseDate = null;
+    return catalog({ categories: [cat] });
+  }
+
+  it('открытая программа: у будущих тренировок день выхода, без дня «Скоро», под списком дни недели', async () => {
+    await boot(FakeServer.with(OWNER, scheduled()), { hash: '#/c/glutes' });
+
+    expect(rows().slice(2)).toEqual([
+      { title: 'Тренировка 2', href: null, meta: 'Выйдет 7 декабря' },
+      { title: 'Тренировка 3', href: null, meta: 'Выйдет 10 декабря' },
+      { title: 'Тренировка 4', href: null, meta: 'Скоро' },
+    ]);
+    expect(text($('.cab-upcoming-note'))).toBe('Новые тренировки выходят по понедельникам и четвергам.');
+  });
+
+  it('закрытая программа: в тексте про покупку те же дни недели', async () => {
+    await boot(FakeServer.with(me(), scheduled()), { hash: '#/c/glutes' });
+
+    expect(text(app())).toContain('После покупки откроются готовые тренировки, новые выходят по понедельникам и четвергам.');
+    expect(rows().some((r) => r.meta === 'Выйдет 7 декабря')).toBe(true);
+  });
+
+  it('английский кабинет: Out on 7 December', async () => {
+    await boot(FakeServer.with(OWNER, scheduled()), { hash: '#/c/glutes', lang: 'en' });
+
+    expect(rows()[2]).toEqual({ title: 'Workout 2', href: null, meta: 'Out on 7 December' });
+    expect(text($('.cab-upcoming-note'))).toBe('New workouts come out every Monday and Thursday.');
+  });
+});
+
 describe('открытая программа, которая выходит частями (rolling, landscape)', () => {
   it('вступительное видео стоит над кнопкой «Начать», в списке разминка, готовая тренировка и «Скоро»', async () => {
     await boot(FakeServer.with(OWNER, catalog()), { hash: '#/c/glutes' });

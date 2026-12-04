@@ -16,6 +16,11 @@ export interface CatalogVideo {
   description?: Localized;
   /** null, пока видео не загружено: такое видео не готово. */
   durationSec: number | null;
+  /**
+   * День выхода «ГГГГ-ММ-ДД» у места под будущую тренировку программы, которая выходит частями. Только для показа
+   * («Выйдет 7 декабря»): само видео открывается, когда в каталог вписан его UID. Прошедшая дата не показывается.
+   */
+  releaseDate?: string;
   preview: boolean;
   provider: string;
   /** UID в Cloudflare Stream; null = видео ещё не загружено (не готово, проиграть нельзя). */
@@ -90,6 +95,11 @@ export interface CatalogCategory {
    * Нет поля = обычное правило: продажа открывается, когда готовы все тренировки.
    */
   rolling?: boolean;
+  /**
+   * По каким дням выходят новые тренировки программы, которая выходит частями: «по понедельникам и четвергам»
+   * (EN «every Monday and Thursday»). Подставляется в «Новые выходят …». Нет поля = «по мере выхода».
+   */
+  releaseDays?: Localized;
   videos: CatalogVideo[];
 }
 
@@ -167,7 +177,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 20;
+export const CABINET_CLIENT_VERSION = 21;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -229,6 +239,25 @@ export function isBundleComingSoon(bundle: CatalogBundle): boolean {
   return bundleCategories(bundle).every(isComingSoon);
 }
 
+/**
+ * День выхода будущей тренировки («2026-12-07») или null: видео уже готово, даты нет либо этот день прошёл
+ * (тогда на сайте снова «Скоро», а не обещание задним числом). День считается по времени Мадрида.
+ */
+export function upcomingRelease(video: CatalogVideo, nowSec: number = Math.floor(Date.now() / 1000)): string | null {
+  if (isVideoReady(video) || !video.releaseDate) return null;
+  return nowSec <= endOfDay(video.releaseDate) ? video.releaseDate : null;
+}
+
+/** Ближайший день выхода среди будущих тренировок программы или null. */
+export function nextRelease(category: CatalogCategory, nowSec?: number): string | null {
+  const dates = category.videos
+    .filter(isMainVideo)
+    .map((v) => upcomingRelease(v, nowSec))
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  return dates[0] ?? null;
+}
+
 /** Готовое видео опубликованной категории. Неготовое (без UID в Stream) как будто не существует: playback и прогресс 404. */
 export function findVideo(id: string): { video: CatalogVideo & { providerVideoId: string; durationSec: number }; category: CatalogCategory } | null {
   for (const category of publishedCategories()) {
@@ -265,6 +294,7 @@ export function publicCatalog() {
       accessUntil: c.accessUntil ?? null,
       landscape: Boolean(c.landscape),
       rolling: Boolean(c.rolling),
+      releaseDays: c.releaseDays ?? null,
       comingSoon: isComingSoon(c),
       videos: c.videos.map((v) => ({
         id: v.id,
@@ -272,6 +302,7 @@ export function publicCatalog() {
         description: v.description ?? null,
         equipment: v.equipment ?? null,
         durationSec: v.durationSec ?? null,
+        releaseDate: upcomingRelease(v),
         kind: videoKind(v),
         preview: v.preview,
         previewOf: v.previewOf ?? null,

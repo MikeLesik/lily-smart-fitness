@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=20 на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 20;
+  var VERSION = 21;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -109,11 +109,14 @@
       soon: 'Скоро',
       soonVideos: 'Видео появятся скоро.',
       upcomingNote: 'Новые тренировки появляются здесь по мере выхода.',
+      upcomingNoteDays: 'Новые тренировки выходят {days}.',
+      releaseOn: 'Выйдет {date}',
       warmupBefore: 'перед каждой тренировкой',
       introBefore: 'посмотри перед началом',
       warmupFirst: 'Сначала сделай разминку:',
       toWorkout: 'Дальше: {title}',
       lockedProgramRolling: 'После покупки откроются готовые тренировки, новые появляются по мере выхода.',
+      lockedProgramDays: 'После покупки откроются готовые тренировки, новые выходят {days}.',
       accessUntil: 'Доступ до\u00a0{date}',
       accessUntilShort: 'доступ до\u00a0{date}',
       accessEnded: 'Доступ закончился {date}',
@@ -212,11 +215,14 @@
       soon: 'Coming soon',
       soonVideos: 'The videos are coming soon.',
       upcomingNote: 'New workouts appear here as they come out.',
+      upcomingNoteDays: 'New workouts come out {days}.',
+      releaseOn: 'Out on {date}',
       warmupBefore: 'before every workout',
       introBefore: 'watch before you start',
       warmupFirst: 'Warm up first:',
       toWorkout: 'Next: {title}',
       lockedProgramRolling: 'After purchase the released workouts open at once, and new ones appear as they come out.',
+      lockedProgramDays: 'After purchase the released workouts open at once, and new ones come out {days}.',
       accessUntil: 'Access until {date}',
       accessUntilShort: 'access until {date}',
       accessEnded: 'Access ended on {date}',
@@ -519,7 +525,22 @@
     return cat.videos.filter(function (v) { return !v.preview && !v.warmup && !v.intro && v.ready !== false; });
   }
 
-  /** Тренировки, которые ещё не вышли: в списке программы стоят последними с пометкой «Скоро». */
+  /** По каким дням выходят новые тренировки («по понедельникам и четвергам», releaseDays в каталоге) или пусто. */
+  function releaseDays(cat) {
+    return cat.releaseDays ? L(cat.releaseDays) : '';
+  }
+
+  /**
+   * День выхода будущей тренировки: «7 декабря» (EN «7 December») из «2026-12-07» в каталоге, иначе пусто.
+   * Прошедший день сервер не присылает: у такой тренировки остаётся «Скоро».
+   */
+  function releaseDay(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.releaseDate || '');
+    if (!m) return '';
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'long' });
+  }
+
+  /** Тренировки, которые ещё не вышли: в списке программы стоят последними с днём выхода или с пометкой «Скоро». */
   function upcomingVideos(cat) {
     return cat.rolling ? cat.videos.filter(function (v) { return !v.preview && !v.warmup && !v.intro && v.ready === false; }) : [];
   }
@@ -628,7 +649,8 @@
 
   /** Что откроется после покупки: вся программа или, если она выходит частями, готовые тренировки. */
   function lockedText(cat) {
-    return upcomingVideos(cat).length ? t.lockedProgramRolling : t.lockedProgram;
+    if (!upcomingVideos(cat).length) return t.lockedProgram;
+    return releaseDays(cat) ? fmt(t.lockedProgramDays, { days: releaseDays(cat) }) : t.lockedProgramRolling;
   }
 
   /** «7 тренировок · 137 мин» (только основные видео). Бесплатный урок: только время, без счёта. Видео нет: «Скоро». */
@@ -897,9 +919,10 @@
       upcoming.map(function (v) {
         return '<li><div class="cab-video cab-video--locked"><span class="cab-video-body">' +
           '<span class="cab-video-title">' + esc(L(v.title)) + '</span>' +
-          '<span class="cab-video-meta">' + esc(t.soon) + '</span></span></div></li>';
+          '<span class="cab-video-meta">' + esc(releaseDay(v) ? fmt(t.releaseOn, { date: releaseDay(v) }) : t.soon) + '</span></span></div></li>';
       }).join('') + '</ol>' +
-      (upcoming.length ? '<p class="cab-text cab-upcoming-note">' + esc(t.upcomingNote) + '</p>' : '');
+      (upcoming.length ? '<p class="cab-text cab-upcoming-note">' +
+        esc(releaseDays(cat) ? fmt(t.upcomingNoteDays, { days: releaseDays(cat) }) : t.upcomingNote) + '</p>' : '');
     app.innerHTML = html;
   }
 

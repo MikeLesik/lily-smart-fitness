@@ -6,6 +6,7 @@ import {
   isComingSoon,
   isMainVideo,
   isVideoReady,
+  nextRelease,
   previewOfVideo,
   type CatalogBundle,
   type CatalogCategory,
@@ -56,13 +57,32 @@ export function upcomingCount(cat: CatalogCategory): number {
   return cat.rolling ? cat.videos.filter((v) => isMainVideo(v) && !isVideoReady(v)).length : 0;
 }
 
-/** «Сейчас открыта 1 тренировка из 8. Новые появляются в кабинете по мере выхода.» или пусто. */
+/**
+ * Когда ждать новые тренировки. У программы с днями выхода (releaseDays): «Новые выходят по понедельникам и четвергам,
+ * следующая 7 декабря.» (без даты, если ближайший день не назначен или прошёл). Иначе «Новые появляются в кабинете по мере выхода.»
+ */
+function rollingMore(cat: CatalogCategory, lang: Lang): string {
+  const t = STRINGS[lang];
+  const days = cat.releaseDays ? loc(cat.releaseDays, lang) : '';
+  if (!days) return t.rollingMore;
+  const next = nextRelease(cat);
+  return next ? fmt(t.rollingDaysNext, { days, date: dayMonth(next, lang) }) : fmt(t.rollingDays, { days });
+}
+
+/** «Сейчас открыта 1 тренировка из 8. Новые выходят по понедельникам и четвергам, следующая 7 декабря.» или пусто. */
 function rollingNote(cat: CatalogCategory, lang: Lang): string {
   const up = upcomingCount(cat);
   if (!up || isComingSoon(cat)) return '';
   const t = STRINGS[lang];
   const n = mainVideos(cat).length;
-  return `<p class="prg-note">${esc(fmt(plural(n, t.rollingNoteForms, lang), { n, total: n + up }) + ' ' + t.rollingMore)}</p>`;
+  return `<p class="prg-note">${esc(fmt(plural(n, t.rollingNoteForms, lang), { n, total: n + up }) + ' ' + rollingMore(cat, lang))}</p>`;
+}
+
+/** Пункт блока покупки про новые тренировки: с днями выхода, если они заданы. */
+function buyPointRolling(cat: CatalogCategory, lang: Lang): string {
+  const t = STRINGS[lang];
+  const days = cat.releaseDays ? loc(cat.releaseDays, lang) : '';
+  return days ? fmt(t.buyPointDays, { days }) : t.buyPointRolling;
 }
 
 type ReadyVideo = CatalogVideo & { durationSec: number };
@@ -458,7 +478,7 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
           : t.buyTitle,
     )}</h2>` +
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
-    `<ul class="prg-list prg-list--compact">${[...t.buyPoints, ...(upcomingCount(cat) ? [t.buyPointRolling] : [])]
+    `<ul class="prg-list prg-list--compact">${[...t.buyPoints, ...(upcomingCount(cat) ? [buyPointRolling(cat, lang)] : [])]
       .map((p) => `<li>${esc(p)}</li>`)
       .join('')}</ul>` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${russia}</div>` +

@@ -40,6 +40,10 @@ const ru = {
   ],
   rollingMore: 'Новые появляются в кабинете по мере выхода.',
   buyPointRolling: 'Новые тренировки появляются в кабинете по мере выхода',
+  /** У программы с днями выхода (releaseDays): «Новые выходят по понедельникам и четвергам, следующая 7 декабря.» */
+  rollingDays: 'Новые выходят {days}.',
+  rollingDaysNext: 'Новые выходят {days}, следующая {date}.',
+  buyPointDays: 'Новые тренировки выходят {days}',
   monthsGen: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
   oneTime: 'разовая оплата',
 
@@ -196,6 +200,9 @@ const en: Strings = {
   monthsGen: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   oneTime: 'one-time payment',
 
+  rollingDays: 'New ones come out {days}.',
+  rollingDaysNext: 'New ones come out {days}, the next one on {date}.',
+  buyPointDays: 'New workouts come out {days}',
   buy: 'Buy · {price}',
   buyShort: 'Buy',
   more: 'Details',
