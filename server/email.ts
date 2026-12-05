@@ -146,3 +146,42 @@ ${lines.until ? `<tr><td style="padding-top:8px;font-size:15px;line-height:1.6;c
 </body></html>`;
   await send(env, { to: email, subject, text, html });
 }
+
+// Письмо листа ожидания «программа открылась» (с 05.12.2026): одно на человека, рассылает админ кнопкой в админке.
+// Черновик до согласования с Лилей.
+export async function sendWaitlistEmail(env: Env, email: string, programTitle: string, url: string, locale: 'ru' | 'en' = 'ru'): Promise<void> {
+  const lines =
+    locale === 'en'
+      ? {
+          subject: `“${programTitle}” is open`,
+          title: 'The program is open',
+          text: `You asked us to let you know when “${programTitle}” opens. It is open now: you can watch the preview and buy it on the program page.`,
+          button: 'See the program',
+          why: 'This is the only email about it: you left this address on lily.coach to hear about the start.',
+          help: 'Questions? Message Lily on Telegram:',
+        }
+      : {
+          subject: `Программа «${programTitle}» открылась`,
+          title: 'Программа открылась',
+          text: `Ты просила сообщить, когда откроется программа «${programTitle}». Она открыта: на странице программы можно посмотреть превью и купить её.`,
+          button: 'Смотреть программу',
+          why: 'Это единственное письмо об этом: ты оставила этот адрес на lily.coach, чтобы узнать о старте.',
+          help: 'Вопросы можно задать Лиле в Telegram:',
+        };
+  const text = `${lines.title}\n\n${lines.text}\n\n${lines.button}: ${url}\n\n${lines.why}\n\n${lines.help} ${TELEGRAM_URL}\n`;
+  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
+<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
+<tr><td style="padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;">${lines.title}</td></tr>
+<tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#746A61;">${lines.text}</td></tr>
+<tr><td style="padding:24px 0;"><a href="${url}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${lines.button}</a></td></tr>
+<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${lines.why}</td></tr>
+<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${lines.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+  await send(env, { to: email, subject: lines.subject, text, html });
+}

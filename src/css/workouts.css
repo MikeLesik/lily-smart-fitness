@@ -156,6 +156,24 @@
   line-height: 1.3;
 }
 
+/* «Скоро» у программы ведёт к листу ожидания: «сообщить о старте» подчёркнуто золотом */
+.program-card-wait {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.program-card-wait .program-card-term {
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 3px;
+}
+
+.program-card-wait:hover .program-card-term,
+.program-card-wait:focus-visible .program-card-term {
+  color: var(--olive);
+}
+
 
 /* Под карточками: «Все программы» и вход в одну строку, ниже строка про оплату */
 .programs-links {

@@ -119,7 +119,8 @@ function server(questions: unknown[] = QUESTIONS, users: unknown[] = []): FakeSe
     .on('GET /api/admin/telegram', { body: TELEGRAM })
     .on('POST /api/admin/telegram', { body: { ok: true } })
     .on('GET /api/admin/questions', { body: { questions } })
-    .on('POST /api/admin/questions', { body: { ok: true } });
+    .on('POST /api/admin/questions', { body: { ok: true } })
+    .on('GET /api/admin/waitlist', { body: { programs: [] } });
 }
 
 /** Тело страницы админки без её тегов script и запуск admin.js. */
@@ -137,7 +138,7 @@ async function boot(s: FakeServer): Promise<void> {
 describe('админка: сводка и разделы', () => {
   it('разделы по порядку и навигация к ним', async () => {
     await boot(server());
-    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'export']);
+    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'waitlist', 'export']);
     expect($$('.adm-nav a').map((a) => a.getAttribute('href'))).toEqual([
       '#summary',
       '#analytics',
@@ -320,5 +321,46 @@ describe('админка: вопросы с сайта', () => {
       questions: false,
       chat: true,
     });
+  });
+});
+
+describe('админка: лист ожидания', () => {
+  const WAIT = [
+    { scope: 'postpartum', title: 'Послеродовое восстановление', waiting: 3, notified: 0, onSale: false },
+    { scope: 'glutes', title: 'Круглые ягодицы', waiting: 2, notified: 1, onSale: true },
+  ];
+
+  it('счёт по программам; кнопка письма только у открытой программы, где ждут', async () => {
+    await boot(server().on('GET /api/admin/waitlist', { body: { programs: WAIT } }));
+    const rows = $$('#waitlist .adm-row');
+    expect(rows).toHaveLength(2);
+    expect(text(rows[0].querySelector('.adm-row-side'))).toBe('3ждут');
+    expect(text(rows[0].querySelector('.adm-row-sub'))).toContain('программа «Скоро»');
+    expect(rows[0].querySelector('[data-waitlist-send]')).toBeNull();
+    expect(text(rows[1].querySelector('.adm-row-sub'))).toBe('программа открыта: можно отправить письмо · письмо уже ушло 1');
+    expect(text(rows[1].querySelector('[data-waitlist-send]'))).toBe('Разослать письмо о старте');
+  });
+
+  it('«Разослать» спрашивает подтверждение, шлёт и перечитывает список; отказ ничего не шлёт', async () => {
+    const s = server()
+      .on('GET /api/admin/waitlist', { body: { programs: WAIT } })
+      .on('POST /api/admin/waitlist', { body: { ok: true, sent: 2, failed: 0 } });
+    await boot(s);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await click($('#waitlist [data-waitlist-send]'));
+    expect(confirm).toHaveBeenCalledWith('Отправить письмо о старте: 2 адреса? Каждому уйдёт одно письмо.');
+    expect(s.count('POST /api/admin/waitlist')).toBe(0);
+
+    confirm.mockReturnValue(true);
+    await click($('#waitlist [data-waitlist-send]'));
+    expect(s.calls.find((c) => c.method === 'POST' && c.path === '/api/admin/waitlist')?.body).toEqual({ scope: 'glutes' });
+    expect(text($('#waitlist-msg'))).toBe('Отправлено: 2.');
+    expect(s.count('GET /api/admin/waitlist')).toBe(2);
+  });
+
+  it('никто не оставлял почту: объяснение, где форма', async () => {
+    await boot(server());
+    expect(text($('#waitlist'))).toContain('Пока никто не оставлял почту');
   });
 });

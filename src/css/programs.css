@@ -679,6 +679,54 @@ a.prg-item:hover .prg-item-title {
   gap: 0.5rem;
 }
 
+/* Лист ожидания у программы «Скоро»: строка, почта и золотая кнопка; ниже контуром «Написать Лиле» и «Задать вопрос» */
+.prg-wait {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.prg-wait-text {
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.prg-wait-btn {
+  width: 100%;
+}
+
+.prg-wait-msg {
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--gold);
+}
+
+.prg-wait-msg.is-ok {
+  border-left-color: var(--olive);
+}
+
+.prg-wait [hidden] {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .prg-wait {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .prg-wait-text,
+  .prg-wait-msg {
+    grid-column: 1 / -1;
+  }
+
+  .prg-wait-btn {
+    width: auto;
+  }
+}
+
 /* ============================================
    О Лиле: фото слева, текст справа (как «Обо мне» на главной)
    ============================================ */

@@ -515,6 +515,14 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
     `<div class="prg-buy-box">` +
     `<h2 class="prg-h2" id="prg-buy-title">${esc(t.soonTitle)}</h2>` +
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
+    // Лист ожидания: почта для одного письма «программа открылась» (js/waitlist.js → /api/waitlist)
+    `<form class="prg-wait" id="wait" data-waitlist="${esc(cat.slug)}" novalidate>` +
+    `<p class="prg-wait-text" id="wait-text">${esc(t.waitText)}</p>` +
+    `<label class="visually-hidden" for="wait-email">${esc(t.waitEmail)}</label>` +
+    `<input class="cab-input prg-wait-input" type="email" id="wait-email" name="email" autocomplete="email" inputmode="email" required placeholder="${esc(t.waitEmail)}" aria-describedby="wait-text">` +
+    `<button type="submit" class="btn-primary prg-wait-btn">${esc(t.waitButton)}</button>` +
+    `<p class="prg-wait-msg" role="status" aria-live="polite" hidden></p>` +
+    `</form>` +
     `<div class="prg-actions">` +
     `<a class="cab-secondary" href="${esc(telegramLink(fmt(t.telegramQuestion, { title })))}" target="_blank" rel="noopener" data-soon-write>${esc(t.soonWrite)}</a>` +
     askLink(lang, title, 'cab-secondary') +
@@ -665,6 +673,7 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
     current: 'program',
     body,
     withPlayer: !soon,
+    withWaitlist: soon,
     telegramText: fmt(t.telegramQuestion, { title }),
   });
 }

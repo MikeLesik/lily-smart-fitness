@@ -104,6 +104,10 @@ const ru = {
   soonTitle: 'Программа скоро появится',
   soonInside: 'Видео появятся скоро.',
   soonWrite: 'Написать Лиле',
+  // Лист ожидания у программы «Скоро» (js/waitlist.js)
+  waitText: 'Оставь email: пришлём одно письмо, когда программа откроется.',
+  waitEmail: 'Твой email',
+  waitButton: 'Сообщить о старте',
 
   // О Лиле
   aboutTitle: 'О Лиле',
@@ -285,6 +289,9 @@ const en: Strings = {
   soonTitle: 'This program is coming soon',
   soonInside: 'The videos are coming soon.',
   soonWrite: 'Message Lily',
+  waitText: 'Leave your email: we will send one email when the program opens.',
+  waitEmail: 'Your email',
+  waitButton: 'Tell me when it opens',
 
   aboutTitle: 'About Lily',
   aboutText: 'Lily Lesik is a personal trainer (Gray Institute USA, FPA) and a certified nutritionist. 5+ years of practice, 360+ clients.',

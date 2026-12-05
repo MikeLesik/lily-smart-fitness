@@ -9,13 +9,14 @@ export const ASSET_VERSIONS = {
   cabinet: 16,
   fonts: 1,
   buyCss: 9,
-  programsCss: 16,
+  programsCss: 17,
   moreJs: 1,
   buyJs: 12,
   programJs: 4,
   analyticsJs: 4,
   chatCss: 5,
   chatJs: 3,
+  waitlistJs: 1,
 };
 
 export interface DocumentOptions {
@@ -34,6 +35,8 @@ export interface DocumentOptions {
   body: string;
   /** Подключать program.js (превью-плеер и липкая полоса покупки). */
   withPlayer?: boolean;
+  /** Подключать waitlist.js (форма листа ожидания у программы «Скоро»). */
+  withWaitlist?: boolean;
   /** Текст для ссылки Telegram в подвале. */
   telegramText: string;
 }
@@ -134,6 +137,7 @@ ${footer(o.lang, o.path, o.telegramText)}
 <script src="/js/chat.js?v=${v.chatJs}" defer></script>
 <script src="/js/more.js?v=${v.moreJs}" defer></script>
 ${o.withPlayer ? `<script src="/js/program.js?v=${v.programJs}" defer></script>` : ''}
+${o.withWaitlist ? `<script src="/js/waitlist.js?v=${v.waitlistJs}" defer></script>` : ''}
 </body>
 </html>
 `;

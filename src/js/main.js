@@ -335,6 +335,7 @@
     ru: {
       buy: 'Купить',
       soon: 'Скоро',
+      wait: 'сообщить о старте',
       freeSoon: 'Урок скоро появится.',
       freeChannel: 'Следить в Telegram-канале',
       seePrograms: 'Смотреть программы',
@@ -353,6 +354,7 @@
     en: {
       buy: 'Buy',
       soon: 'Coming soon',
+      wait: 'tell me when it opens',
       freeSoon: 'The lesson is coming soon.',
       freeChannel: 'Follow on Telegram',
       seePrograms: 'See the programs',
@@ -423,10 +425,17 @@
       // Срок: дата конца доступа (accessUntil) сильнее срока в днях
       term = item.accessUntil ? T.until(item.accessUntil) : item.accessDays ? T.access(item.accessDays) : '';
       if (term && meta) meta += ' · ' + term;
+      // «Скоро» у программы: срок доступа наверху, а внизу ссылка к листу ожидания (форма #wait на странице программы)
+      if (item.comingSoon) meta = term;
       subtitle = L(item.subtitle);
     }
 
-    var action = item.comingSoon
+    var action = item.comingSoon && !opts.bundle
+      ? '<a class="program-card-soon program-card-wait" href="' + escapeHtml(href) + '#wait"' +
+          ' aria-label="' + escapeHtml(T.soon + ': ' + title + ', ' + T.wait) + '">' + escapeHtml(T.soon) +
+          '<span class="program-card-term">' + escapeHtml(T.wait) + '</span>' +
+        '</a>'
+      : item.comingSoon
       ? '<span class="program-card-soon">' + escapeHtml(T.soon) +
           (term ? '<span class="program-card-term">' + escapeHtml(term) + '</span>' : '') +
         '</span>'

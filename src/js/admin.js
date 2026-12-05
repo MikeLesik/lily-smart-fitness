@@ -7,7 +7,7 @@
    Под сводкой «Аналитика»: посетители, путь к покупке, столбики по дням,
    откуда пришли, окно чата (/api/admin/analytics, данные из PostHog).
    API: /api/admin/summary, /api/admin/analytics, /api/admin/users, /api/admin/grant, /api/admin/revoke,
-        /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/catalog.
+        /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/admin/waitlist, /api/catalog.
    «Вопросы с сайта»: то, что посетительницы передали Лиле из окна
    «Задать вопрос» (js/chat.js), с отметкой «Отвечено».
    ============================================ */
@@ -142,6 +142,10 @@
         '<div id="tg" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>' +
         '<p class="adm-msg" id="tg-msg" role="status" hidden></p>') +
 
+      card('waitlist', 'Лист ожидания', 'Кто оставил почту у программы «Скоро». Когда программу можно купить, отправь им одно письмо о старте.',
+        '<div id="waitlist-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>' +
+        '<p class="adm-msg" id="waitlist-msg" role="status" hidden></p>') +
+
       card('export', 'Выгрузка', 'Таблицы для Excel и Google Sheets.',
         '<div class="adm-actions">' +
           '<a class="cab-secondary" href="/api/admin/export?type=buyers">Покупатели (CSV)</a>' +
@@ -155,6 +159,7 @@
     });
     document.getElementById('users').addEventListener('click', onRevoke);
     document.getElementById('tg').addEventListener('click', onTelegramClick);
+    document.getElementById('waitlist-body').addEventListener('click', onWaitlistClick);
     document.getElementById('tg').addEventListener('change', onTelegramChange);
     document.getElementById('questions-body').addEventListener('click', onQuestionClick);
     document.querySelector('#analytics .adm-seg').addEventListener('click', onPeriodClick);
@@ -162,6 +167,7 @@
     loadAnalytics();
     loadTelegram();
     loadQuestions();
+    loadWaitlist();
   }
 
   /* ---------- Сводка: продажи, вопросы, новые люди, последние покупки ---------- */
@@ -440,6 +446,54 @@
         '<button type="button" class="adm-link" data-q="' + esc(q.id) + '" data-q-status="' + (done ? 'new' : 'done') + '">' +
         (done ? 'Вернуть в «ждут ответа»' : 'Отвечено') + '</button></div>' +
     '</article>';
+  }
+
+  /* ---------- Лист ожидания: почты у программ «Скоро», письмо о старте ---------- */
+
+  function renderWaitlist(list) {
+    if (!list.length) {
+      return '<p class="adm-hint adm-empty">Пока никто не оставлял почту. Форма стоит на странице программы, которая «Скоро».</p>';
+    }
+    return '<ul class="adm-rows">' + list.map(function (p) {
+      var sub = p.onSale
+        ? (p.waiting ? 'программа открыта: можно отправить письмо' : 'программа открыта')
+        : 'программа «Скоро»: письмо уйдёт, когда её можно будет купить';
+      if (p.notified) sub += ' · письмо уже ушло ' + p.notified;
+      return '<li class="adm-row">' +
+        '<span class="adm-row-main"><span class="adm-row-title">' + esc(p.title) + '</span>' +
+          '<span class="adm-row-sub">' + esc(sub) + '</span></span>' +
+        '<span class="adm-row-side"><span class="adm-row-title">' + p.waiting + '</span>' +
+          '<span class="adm-row-sub">' + esc(plural(p.waiting, ['ждёт', 'ждут', 'ждут'])) + '</span>' +
+          (p.onSale && p.waiting
+            ? '<button type="button" class="adm-link" data-waitlist-send="' + esc(p.scope) + '" data-waitlist-n="' + p.waiting + '">Разослать письмо о старте</button>'
+            : '') +
+        '</span>' +
+      '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function loadWaitlist() {
+    api('/api/admin/waitlist').then(function (res) {
+      document.getElementById('waitlist-body').innerHTML = res.ok
+        ? renderWaitlist(res.data.programs || [])
+        : '<p class="adm-hint">Не получилось загрузить лист ожидания. Обнови страницу.</p>';
+    });
+  }
+
+  function onWaitlistClick(e) {
+    var btn = e.target.closest('[data-waitlist-send]');
+    if (!btn) return;
+    var n = +btn.getAttribute('data-waitlist-n');
+    if (!window.confirm('Отправить письмо о старте: ' + n + ' ' + plural(n, ['адрес', 'адреса', 'адресов']) + '? Каждому уйдёт одно письмо.')) return;
+    btn.disabled = true;
+    var msg = document.getElementById('waitlist-msg');
+    api('/api/admin/waitlist', { scope: btn.getAttribute('data-waitlist-send') }).then(function (res) {
+      msg.hidden = false;
+      msg.textContent = res.ok
+        ? 'Отправлено: ' + res.data.sent + (res.data.failed ? ', не ушло: ' + res.data.failed + ' (нажми ещё раз позже)' : '') + '.'
+        : 'Не получилось отправить. Попробуй ещё раз.';
+      loadWaitlist();
+    });
   }
 
   function loadQuestions() {
