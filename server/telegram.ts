@@ -278,6 +278,37 @@ export async function setupBot(env: Env, origin: string, avatar: Blob | null): P
   return result;
 }
 
+/** Фото бота из статики сайта (JPG); на Pages через привязку ASSETS, иначе по адресу сайта. */
+export async function loadAvatar(env: Env & { ASSETS?: Fetcher }, origin: string): Promise<Blob | null> {
+  const url = new URL(BOT_PROFILE.avatarPath, origin);
+  try {
+    const res = env.ASSETS ? await env.ASSETS.fetch(new Request(url)) : await fetch(url);
+    if (!res.ok) return null;
+    return new Blob([await res.arrayBuffer()], { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Бот настраивает себя сам на боевом сайте: проверка «сайт жив» (/api/health, раз в 15 минут) зовёт это не чаще раза
+ * в 10 минут; если вебхук бота не на этот сайт (новый ключ, новый бот, сбой), настройка проходит заново.
+ * Не бросает ошибок: о неудаче пишет в лог и в «Сбои» (если есть кому).
+ */
+export async function ensureBot(env: Env & { ASSETS?: Fetcher }, origin: string): Promise<SetupResult | null> {
+  if (env.APP_ENV !== 'production' || !telegramConfigured(env)) return null;
+  try {
+    if (!(await hit(env, 'telegram:ensure', 1, 600))) return null;
+    if (await webhookReady(env, origin)) return null;
+    const result = await setupBot(env, origin, await loadAvatar(env, origin));
+    console.log('[telegram] bot set up', JSON.stringify(result));
+    return result;
+  } catch (err) {
+    console.warn('[telegram] ensure failed', String(err));
+    return null;
+  }
+}
+
 /** Задан ли у бота вебхук на этот сайт. */
 export async function webhookReady(env: Env, origin: string): Promise<boolean> {
   const info = await telegramCall<{ url?: string }>(env, 'getWebhookInfo');

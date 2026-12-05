@@ -1,11 +1,15 @@
 import type { Env } from '../../server/env';
 import { json } from '../../server/http';
+import { ensureBot } from '../../server/telegram';
 
 /**
  * GET → 200 { ok: true } или 503 { ok: false, failed: [...] }. Для внешней проверки «сайт жив» (.github/workflows/monitor.yml).
  * Проверяет базу и то, что заданы ключи, без которых не работают вход, видео и оплата. Значений не отдаёт.
+ * Заодно на боевом сайте проверяет бота уведомлений (не чаще раза в 10 минут, после ответа): если вебхук не на этот
+ * сайт, бот настраивается заново (server/telegram.ts, ensureBot). Так бот готов без захода в админку.
  */
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+export const onRequestGet: PagesFunction<Env & { ASSETS?: Fetcher }> = async ({ env, request, waitUntil }) => {
+  waitUntil(ensureBot(env, new URL(request.url).origin));
   const failed: string[] = [];
   try {
     await env.DB.prepare('SELECT 1').first();

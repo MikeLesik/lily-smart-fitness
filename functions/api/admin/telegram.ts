@@ -2,9 +2,9 @@ import type { Env } from '../../../server/env';
 import { json, readJson } from '../../../server/http';
 import { requireAdmin } from '../../../server/admin';
 import {
-  BOT_PROFILE,
   botInfo,
   listChats,
+  loadAvatar,
   recentChats,
   removeChat,
   saveChat,
@@ -18,20 +18,8 @@ import {
 
 type AdminEnv = Env & { ASSETS?: Fetcher };
 
-/** Фото бота из статики сайта (JPG); на Pages через привязку ASSETS, иначе по адресу сайта. */
-async function avatarBlob(env: AdminEnv, origin: string): Promise<Blob | null> {
-  const url = new URL(BOT_PROFILE.avatarPath, origin);
-  try {
-    const res = env.ASSETS ? await env.ASSETS.fetch(new Request(url)) : await fetch(url);
-    if (!res.ok) return null;
-    return new Blob([await res.arrayBuffer()], { type: 'image/jpeg' });
-  } catch {
-    return null;
-  }
-}
-
 async function runSetup(env: AdminEnv, origin: string): Promise<SetupResult> {
-  return setupBot(env, origin, await avatarBlob(env, origin));
+  return setupBot(env, origin, await loadAvatar(env, origin));
 }
 
 /**

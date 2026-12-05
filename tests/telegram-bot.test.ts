@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestPost as tgWebhook } from '../functions/api/telegram/webhook';
 import { onRequestGet as telegramGet, onRequestPost as telegramPost } from '../functions/api/admin/telegram';
+import { onRequestGet as health } from '../functions/api/health';
 import { BOT_PROFILE, saveChat, webhookSecret } from '../server/telegram';
 import type { Env } from '../server/env';
 import { call, loginAs } from './helpers';
@@ -169,5 +170,28 @@ describe('админка и бот', () => {
     const boss = await loginAs('boss@example.com');
     await call(telegramGet, { cookie: boss.cookie, env: TG });
     expect(calls.some((c) => c.path.endsWith('/setWebhook'))).toBe(false);
+  });
+});
+
+describe('бот настраивается сам через проверку «сайт жив»', () => {
+  it('боевой сайт: /api/health настраивает бота, если вебхук не на этот сайт; не чаще раза в 10 минут', async () => {
+    await env.DB.prepare("DELETE FROM rate_limits").run();
+    let calls = mockTelegram('');
+    const prodEnv = { ...TG, APP_ENV: 'production', ASSETS } as Partial<Env>;
+    expect((await call(health, { path: '/api/health', env: prodEnv })).status).toBeLessThan(600);
+    expect(calls.some((c) => c.path.endsWith('/setWebhook'))).toBe(true);
+    expect(calls.some((c) => c.path.endsWith('/setMyProfilePhoto'))).toBe(true);
+    restore?.();
+    calls = mockTelegram('');
+    await call(health, { path: '/api/health', env: prodEnv });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('не боевая среда или без ключа: бота не трогает', async () => {
+    await env.DB.prepare("DELETE FROM rate_limits").run();
+    const calls = mockTelegram('');
+    await call(health, { path: '/api/health', env: TG });
+    await call(health, { path: '/api/health', env: { APP_ENV: 'production' } as Partial<Env> });
+    expect(calls).toHaveLength(0);
   });
 });
