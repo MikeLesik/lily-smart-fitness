@@ -30,6 +30,10 @@ const T = {
     emailHint: 'Сюда придёт сертификат с кодом. Получательнице ничего не уйдёт, пока ты сама не подаришь.',
     pay: 'Оплатить подарок · {price}',
     payNote: 'Оплата картой, Apple Pay или Google Pay на странице Stripe.',
+    // Есть Apple Pay или Google Pay (js/gift.js): кнопка кошелька главная, карта второй кнопкой
+    or: 'или',
+    payCard: 'Оплатить картой · {price}',
+    payNoteCard: 'Оплата картой на странице Stripe.',
     none: 'Сейчас подарить нечего: программы скоро появятся.',
     stepsTitle: 'Как это работает',
     steps: [
@@ -74,6 +78,9 @@ const T = {
     emailHint: 'The certificate with the code comes here. Nothing is sent to the recipient until you give it.',
     pay: 'Pay for the gift · {price}',
     payNote: 'Pay by card, Apple Pay or Google Pay on the Stripe page.',
+    or: 'or',
+    payCard: 'Pay by card · {price}',
+    payNoteCard: 'Card payment on the Stripe page.',
     none: 'There is nothing to gift right now: programs are coming soon.',
     stepsTitle: 'How it works',
     steps: [
@@ -150,12 +157,19 @@ export function renderGiftPage(lang: Lang, program?: string | null): string {
       `<legend class="prg-h2 gift-legend">${esc(list.length > 1 ? g.chooseMany : g.chooseOne)}</legend>` +
       `<ul class="gift-programs">${list.map((c, i) => programOption(c, lang, c === chosen, i)).join('')}</ul>` +
       `</fieldset>` +
+      // Кнопка Apple Pay или Google Pay без перехода на страницу Stripe (js/gift.js). Пока её нет, блок скрыт:
+      // он лежит на странице невидимым, чтобы Stripe нарисовал кнопку заранее (css/programs.css).
+      `<div class="gift-wallet" data-gift-wallet hidden>` +
+      `<div class="gift-wallet-button" data-gift-wallet-button></div>` +
+      `<p class="gift-hint gift-wallet-note" data-gift-wallet-note></p>` +
+      `<p class="gift-or" aria-hidden="true"><span>${esc(g.or)}</span></p>` +
+      `</div>` +
       `<label class="cab-label gift-label" for="gift-email">${esc(g.emailLabel)}</label>` +
       `<input class="cab-input" type="email" id="gift-email" name="email" autocomplete="email" inputmode="email" required aria-describedby="gift-email-hint">` +
       `<p class="gift-hint" id="gift-email-hint">${esc(g.emailHint)}</p>` +
-      `<button type="submit" class="btn-primary gift-submit" data-gift-pay data-label="${esc(g.pay)}">${esc(fmt(g.pay, { price: formatPrice(chosen.price, lang) }))}</button>` +
+      `<button type="submit" class="btn-primary gift-submit" data-gift-pay data-label="${esc(g.pay)}" data-card-label="${esc(g.payCard)}">${esc(fmt(g.pay, { price: formatPrice(chosen.price, lang) }))}</button>` +
       `<p class="cab-error" role="alert" data-gift-error hidden></p>` +
-      `<p class="gift-hint gift-pay-note">${esc(g.payNote)}</p>` +
+      `<p class="gift-hint gift-pay-note" data-gift-pay-note data-card-note="${esc(g.payNoteCard)}">${esc(g.payNote)}</p>` +
       `</form>`
     : `<p class="prg-lead">${esc(g.none)}</p>`;
 

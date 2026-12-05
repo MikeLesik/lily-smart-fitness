@@ -23,7 +23,8 @@ function cleanUtm(raw: unknown): Record<string, string> {
  * POST { scope, email?, utm?, locale?, ui?, gift? } → { url } Stripe Checkout.
  * gift: true — подарок (server/gifts.ts): после оплаты придёт сертификат с кодом, плательщице доступ не открывается.
  * Поэтому у подарка нет проверки «уже куплено», а почта нужна только для письма с сертификатом: вошедшая может указать
- * любую (без своей почты в теле берётся почта кабинета). Подарок только через страницу оплаты Stripe, без кошелька в окне.
+ * любую (без своей почты в теле берётся почта кабинета). С 05.12.2026 подарок платят и кошельком на странице подарка
+ * (ui: "wallet", js/gift.js): гостье сертификат придёт на почту из кошелька, вошедшей на почту кабинета.
  * Регистрация до оплаты не нужна: гостю достаточно email. Вошедшая платит со своим email.
  * ui: "wallet" → { clientSecret }: сессия для кнопок Apple Pay и Google Pay в окне покупки (без страницы Stripe).
  * Гостье почта здесь не нужна: её передаёт кошелёк, поле email в этом режиме не читается.
@@ -34,7 +35,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string; ui: string; gift: boolean }>(request);
   const gift = body.gift === true;
   const wallet = body.ui === 'wallet';
-  if (gift && wallet) return json({ error: 'invalid_ui' }, 400);
   // Сессия кошелька создаётся при каждом открытии окна покупки, поэтому у неё свой счётчик: он не съедает попытки оплаты.
   const allowed = wallet
     ? await hit(env, `checkout-wallet:ip:${clientIp(request)}`, 60, HOUR)
@@ -46,7 +46,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   if (item.comingSoon) return json({ error: 'coming_soon' }, 409);
 
   const user = await getSessionUser(env, request);
-  const email = gift
+  // Подарок кошельком: сессия готовится до того, как почту ввели, поэтому почта из тела не читается (как у покупки)
+  const email = gift && !wallet
     ? (body.email ? normalizeEmail(body.email) : user?.email ?? null)
     : user?.email ?? (wallet ? null : normalizeEmail(body.email));
   if (!email && !wallet) return json({ error: 'invalid_email' }, 400);
@@ -83,7 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     console.error('[checkout] stripe error', detail);
     // Кошелёк не открылся: оплата картой через страницу Stripe остаётся, но человек должен узнать.
     const what = wallet
-      ? 'Не создаётся оплата кошельком (кнопки Apple Pay и Google Pay не появятся, карта работает)'
+      ? `Не создаётся оплата ${gift ? 'подарка ' : ''}кошельком (кнопки Apple Pay и Google Pay не появятся, карта работает)`
       : gift
         ? 'Не открывается оплата подарка'
         : 'Не открывается оплата';

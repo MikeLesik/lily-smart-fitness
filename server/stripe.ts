@@ -188,7 +188,7 @@ export interface CheckoutInput {
   ui?: 'page' | 'wallet';
   /**
    * Подарок: оплата без права для плательщицы, после оплаты создаётся код (server/gifts.ts).
-   * Только страница оплаты Stripe (ui 'page'). Почта = куда придёт сертификат.
+   * Страница оплаты Stripe или кошелёк на странице подарка. Почта = куда придёт сертификат (у гостьи с кошельком её даст кошелёк).
    */
   gift?: boolean;
 }
@@ -216,7 +216,7 @@ export function walletConfig(env: Env): { key: string } | null {
 
 export async function createCheckoutSession(env: Env, input: CheckoutInput): Promise<CheckoutSession> {
   const gift = Boolean(input.gift);
-  const wallet = input.ui === 'wallet' && !gift;
+  const wallet = input.ui === 'wallet';
   const price = await ensurePrice(env, input.item, input.locale, gift);
   const kind = gift ? { kind: 'gift' } : {};
   const metadata = { brand: BRAND, scope: input.item.scope, locale: input.locale, ...input.utm, ...(wallet ? { ui: 'wallet' } : {}), ...kind };

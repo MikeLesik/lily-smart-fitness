@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 16,
   fonts: 1,
   buyCss: 9,
-  programsCss: 22,
+  programsCss: 23,
   moreJs: 1,
   buyJs: 13,
   programJs: 4,
@@ -18,7 +18,7 @@ export const ASSET_VERSIONS = {
   chatJs: 3,
   waitlistJs: 1,
   navJs: 1,
-  giftJs: 2,
+  giftJs: 3,
 };
 
 export interface DocumentOptions {
