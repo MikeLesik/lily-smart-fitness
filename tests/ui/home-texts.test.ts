@@ -71,6 +71,9 @@ describe('главная: заголовок «Обо мне» и «Рецепт
     // «Статьи» (05.12.2026, Михаил не нашёл раздел ни в меню, ни в шапке): только по-русски
     expect(ru).toContain('<a href="/articles/" class="nav-link">Статьи</a>');
     expect(ru).toContain('<a href="/articles/" class="mobile-nav-link">Статьи</a>');
+    // «Подарить программу» (05.12.2026, Михаил не нашёл подарок на сайте): меню телефона и строка под лентой программ
+    expect(ru).toContain('<a href="/gift/" class="mobile-nav-link">Подарить программу</a>');
+    expect(ru).toContain('<a href="/gift/" class="text-link programs-gift">Подарить программу</a>');
   });
 
   it('EN', () => {
@@ -80,5 +83,7 @@ describe('главная: заголовок «Обо мне» и «Рецепт
     expect(en).toContain('<a href="/en/recipes/" class="nav-link">Recipes</a>');
     expect(en).toContain('<a href="/en/recipes/" class="mobile-nav-link">Recipes</a>');
     expect(en).not.toContain('/articles/');
+    expect(en).toContain('<a href="/en/gift/" class="mobile-nav-link">Gift a program</a>');
+    expect(en).toContain('<a href="/en/gift/" class="text-link programs-gift">Gift a program</a>');
   });
 });

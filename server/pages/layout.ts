@@ -57,6 +57,7 @@ export function pageUrl(lang: Lang, path: string): string {
 /**
  * Светлая шапка. На широком экране разделы стоят ссылками; на телефоне (до 600 px) ссылки не помещаются
  * (с 05.12.2026 их четыре: Программы, Рецепты, Статьи, Войти), поэтому разделы уходят в меню под кнопкой
+ * (в меню ещё «Бесплатный урок» и «Подарить программу»; подарок только в меню, на широком экране он в подвале)
  * (details, без JS работает; js/nav.js закрывает его по Esc и по нажатию мимо), а «Войти» остаётся в шапке.
  */
 function header(lang: Lang, current: DocumentOptions['current']): string {
@@ -66,6 +67,7 @@ function header(lang: Lang, current: DocumentOptions['current']): string {
   const programs = { href: `${p}/programs/`, text: t.navPrograms, here: here('programs') };
   const free = { href: `${p}/free/`, text: t.navFree, here: '' };
   const recipes = { href: `${p}/recipes/`, text: t.navRecipes, here: here('recipes') };
+  const gift = { href: `${p}/gift/`, text: t.navGift, here: here('gift') };
   // Статьи есть только по-русски
   const articles = lang === 'ru' ? [{ href: '/articles/', text: 'Статьи', here: here('articles') }] : [];
   const link = (l: { href: string; text: string; here: string }, cls: string) =>
@@ -79,7 +81,7 @@ function header(lang: Lang, current: DocumentOptions['current']): string {
     `<details class="prg-menu">` +
     `<summary class="prg-menu-btn" aria-label="${esc(t.navMenu)}"><span></span><span></span><span></span></summary>` +
     `<div class="prg-menu-panel">` +
-    [programs, free, recipes, ...articles].map((l) => link(l, 'cab-nav-link prg-menu-link')).join('') +
+    [programs, free, gift, recipes, ...articles].map((l) => link(l, 'cab-nav-link prg-menu-link')).join('') +
     `</div>` +
     `</details>` +
     `</nav>` +
