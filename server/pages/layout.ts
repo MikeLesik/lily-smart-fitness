@@ -11,7 +11,7 @@ export const ASSET_VERSIONS = {
   buyCss: 9,
   programsCss: 21,
   moreJs: 1,
-  buyJs: 12,
+  buyJs: 13,
   programJs: 4,
   analyticsJs: 4,
   chatCss: 5,

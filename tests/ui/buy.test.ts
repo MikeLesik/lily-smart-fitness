@@ -5,6 +5,9 @@ import nodeConsole from 'node:console';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Element as HappyElement } from 'happy-dom';
 import { WALLET_API_VERSION } from '../../server/stripe';
+import { renderProgramPage } from '../../server/pages/program';
+import { setCatalogForTests, type Catalog } from '../../server/catalog';
+import fixture from '../fixtures/catalog.json';
 import { $, click, doc, FakeServer, flush, read, setup, text, win } from './harness';
 
 setup();
@@ -987,6 +990,58 @@ describe('уже куплено: купить заново не предлага
       await page(serverFor(me));
       expect(text($('#buy'))).toBe('Купить');
       expect($('#buy')?.getAttribute('data-buy')).toBe('glutes');
+    }
+  });
+});
+
+// 05.12.2026: Лиля (доступ к «Послеродовому» выдан вручную) видела на главной «Скоро · сообщить о старте» у своей же программы
+describe('программа «Скоро», а доступ к ней уже есть: «Открыть» вместо листа ожидания', () => {
+  const PAUSED_OWNER = { user: OWNER.user, entitlements: [{ scope: 'postpartum', source: 'manual', expiresAt: null }] };
+  // Разметка «Скоро» как у карточки главной (main.js) и списка программ (programs-index.ts)
+  const CARDS =
+    '<a id="home" class="program-card-soon program-card-wait" href="/programs/postpartum/#wait" data-wait="postpartum"' +
+    ' data-wait-title="Послеродовое восстановление" data-owned-class="btn-primary program-card-buy">Скоро<span>сообщить о старте</span></a>' +
+    '<p id="list" class="prg-soon" data-wait="postpartum" data-wait-title="Послеродовое восстановление" data-owned-class="btn-primary">Скоро</p>';
+
+  /** Страница программы «Скоро» с сервера (postpartum на паузе), без тегов script. */
+  function soonPage(): string {
+    const c = structuredClone(fixture) as unknown as Catalog;
+    c.categories.find((x) => x.slug === 'postpartum')!.salesPaused = true;
+    setCatalogForTests(c);
+    const html = renderProgramPage(c.categories.find((x) => x.slug === 'postpartum')!, 'ru');
+    setCatalogForTests(fixture as unknown as Catalog);
+    return html
+      .slice(html.indexOf('<body'), html.indexOf('</body>'))
+      .replace(/^<body[^>]*>/, '')
+      .replace(/<script\b[^>]*><\/script>/g, '');
+  }
+
+  it('карточки главной и списка программ: «Открыть» кнопкой в кабинет', async () => {
+    await pageWith(CARDS, serverFor(PAUSED_OWNER));
+    const home = doc.querySelector('.program-card-buy');
+    expect(text(home)).toBe('Открыть');
+    expect(home?.getAttribute('href')).toBe('/account/#/c/postpartum');
+    expect(home?.getAttribute('aria-label')).toBe('Открыть: Послеродовое восстановление');
+    expect(doc.querySelectorAll('[data-wait]').length).toBe(0);
+    expect(doc.querySelectorAll('a[data-owned="postpartum"]').length).toBe(2);
+    expect(doc.body.textContent).not.toContain('сообщить о старте');
+  });
+
+  it('страница программы: вместо листа ожидания «Программа уже в твоём кабинете» и «Открыть»', async () => {
+    await pageWith(soonPage(), serverFor(PAUSED_OWNER));
+    expect($('form[data-waitlist]')).toBeNull();
+    expect(text($('#prg-buy-title'))).toBe('Программа уже в твоём кабинете');
+    const open = $('#buy a[data-owned="postpartum"]');
+    expect(text(open)).toBe('Открыть');
+    expect(open?.getAttribute('href')).toBe('/account/#/c/postpartum');
+  });
+
+  it('без доступа к этой программе лист ожидания на месте (гостья и купившая другую)', async () => {
+    for (const me of [GUEST, OWNER]) {
+      await pageWith(CARDS + soonPage(), serverFor(me));
+      expect(doc.querySelectorAll('[data-wait]').length).toBe(2);
+      expect($('form[data-waitlist]')).not.toBeNull();
+      expect(text($('#prg-buy-title'))).toBe('Программа скоро появится');
     }
   });
 });
