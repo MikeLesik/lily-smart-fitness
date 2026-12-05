@@ -1940,6 +1940,61 @@ a.prg-item:hover .prg-item-title {
   margin-top: 0.5rem;
 }
 
+/* Кнопка Apple Pay или Google Pay (js/gift.js) над почтой; карта ниже второй кнопкой контуром */
+.gift-form {
+  position: relative;
+}
+
+.gift-wallet {
+  margin-top: 1.25rem;
+}
+
+/* Пока кнопки нет, блок не занимает места, но лежит на странице: Stripe рисует в нём кнопку заранее */
+.gift-wallet[hidden] {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.gift-wallet-button {
+  min-height: 48px;
+}
+
+/* Оплата картой рядом с кнопкой кошелька: вторая кнопка контуром, как в окне покупки (css/buy.css) */
+.gift-submit.is-secondary {
+  background: transparent;
+  color: var(--warm-black);
+  border: 1px solid rgba(26, 23, 20, 0.28);
+}
+
+.gift-submit.is-secondary:hover {
+  background: transparent;
+  border-color: var(--warm-black);
+}
+
+.gift-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.gift-or::before,
+.gift-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(196, 162, 101, 0.45);
+}
+
 /* Как это работает: настоящая последовательность, поэтому с номерами */
 .gift-steps-list {
   display: grid;

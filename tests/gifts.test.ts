@@ -99,7 +99,7 @@ describe('POST /api/checkout: подарок', () => {
     expect(s.get('custom_text[submit][message]')).toBe(
       'Это подарок. После оплаты на почту придёт сертификат с кодом. Доступ на 30 дней начнётся, когда код активируют.',
     );
-    // Подарок платят только на странице Stripe: сессии для кошелька в окне нет
+    // Без ui: wallet это страница Stripe, не сессия для кнопок кошелька
     expect(s.get('ui_mode')).toBeNull();
   });
 
@@ -111,13 +111,60 @@ describe('POST /api/checkout: подарок', () => {
     expect(res.status).toBe(200);
   });
 
-  it('подарок и кошелёк вместе: 400', async () => {
-    stripeWithPrice();
+  // С 05.12.2026 подарок платят и Apple Pay или Google Pay прямо на странице подарка (js/gift.js)
+  function stripeWithWallet() {
+    const m = mockStripe([
+      (c) => (c.method === 'GET' && c.path === '/v1/prices' ? { body: { data: [{ id: 'price_gift', active: true }] } } : undefined),
+      (c) =>
+        c.method === 'POST' && c.path === '/v1/checkout/sessions'
+          ? { body: { id: 'cs_test_gift_wallet', url: null, client_secret: 'cs_test_gift_wallet_secret' } }
+          : undefined,
+    ]);
+    restore = m.restore;
+    return m;
+  }
+  const walletEnv = () => ({ STRIPE_SECRET_KEY: `rk_test_${Math.random()}`, STRIPE_PUBLISHABLE_KEY: 'pk_test_51Wallet0000' });
+
+  it('подарок кошельком, гостья: сессия для кнопок с товаром «Подарок», почту даст кошелёк, возврат на complete', async () => {
+    const m = stripeWithWallet();
     const res = await call(checkout, {
-      body: { scope: 'postpartum', email: freshEmail(), gift: true, ui: 'wallet' },
-      env: { STRIPE_SECRET_KEY: `rk_test_${Math.random()}` },
+      // Почту из тела в этом режиме не читаем: сессия готовится раньше, чем её ввели
+      body: { scope: 'postpartum', email: 'typed@example.com', gift: true, ui: 'wallet', locale: 'en' },
+      env: walletEnv(),
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ clientSecret: 'cs_test_gift_wallet_secret' });
+    // Английская страница: английское название товара «Gift: …»
+    expect(m.calls.find((c) => c.path === '/v1/prices')!.query.get('lookup_keys[0]')).toBe('lily_postpartum_gift_en_5900_eur');
+    const s = m.calls.find((c) => c.path === '/v1/checkout/sessions')!.body;
+    expect(s.get('ui_mode')).toBe('elements');
+    expect(s.get('metadata[kind]')).toBe('gift');
+    expect(s.get('metadata[ui]')).toBe('wallet');
+    expect(s.get('metadata[locale]')).toBe('en');
+    expect(s.get('payment_intent_data[metadata][kind]')).toBe('gift');
+    expect(s.get('customer_email')).toBeNull();
+    expect(s.get('return_url')).toBe('https://cabinet.lily-smart-fitness.pages.dev/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}');
+    // У сессии для кнопок нет страницы Stripe: ни отмены, ни строки над кнопкой оплаты
+    expect(s.get('cancel_url')).toBeNull();
+    expect(s.get('custom_text[submit][message]')).toBeNull();
+  });
+
+  it('подарок кошельком, вошедшая: сертификат на почту кабинета; программа у неё уже есть, подарить всё равно можно', async () => {
+    const m = stripeWithWallet();
+    const buyer = await loginAs(freshEmail('wallet-giver'));
+    await grant(buyer.userId, 'postpartum');
+    const res = await call(checkout, { body: { scope: 'postpartum', gift: true, ui: 'wallet' }, cookie: buyer.cookie, env: walletEnv() });
+    expect(res.status).toBe(200);
+    const s = m.calls.find((c) => c.path === '/v1/checkout/sessions')!.body;
+    expect(s.get('customer_email')).toBe(buyer.email);
+    expect(s.get('client_reference_id')).toBe(buyer.userId);
+  });
+
+  it('подарок кошельком без публичного ключа: 503, страница оставляет оплату картой', async () => {
+    stripeWithWallet();
+    const res = await call(checkout, { body: { scope: 'postpartum', gift: true, ui: 'wallet' }, env: { STRIPE_SECRET_KEY: `rk_test_${Math.random()}` } });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'wallets_unavailable' });
   });
 });
 
@@ -173,6 +220,25 @@ describe('оплата подарка', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toMatch(/^\/en\/gift\/certificate\/\?t=[A-Za-z0-9_-]+&paid=1$/);
     expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('оплата кошельком у гостьи: код на почту из кошелька, возврат сразу на сертификат', async () => {
+    const email = freshEmail('wallet-guest');
+    const s = checkoutSession({
+      scope: 'postpartum',
+      amount_total: 5900,
+      customer_email: null,
+      customer_details: { email },
+      metadata: { brand: 'lily', scope: 'postpartum', kind: 'gift', locale: 'ru', ui: 'wallet' },
+    });
+    const m = mockStripe([(c) => (c.method === 'GET' && c.path === `/v1/checkout/sessions/${s.id}` ? { body: s } : undefined)]);
+    restore = m.restore;
+    const res = await call(complete, { path: `/api/checkout/complete?session_id=${s.id}` });
+    expect(res.headers.get('location')).toMatch(/^\/gift\/certificate\/\?t=[A-Za-z0-9_-]+&paid=1$/);
+    const gift = await env.DB.prepare('SELECT g.status, o.email FROM gifts g JOIN orders o ON o.id = g.order_id WHERE o.email = ?')
+      .bind(email)
+      .first<{ status: string; email: string }>();
+    expect(gift).toEqual({ status: 'active', email });
   });
 
   it('ссылка возврата после возврата денег ведёт на сертификат (он покажет «отменён»), а не в кабинет', async () => {
