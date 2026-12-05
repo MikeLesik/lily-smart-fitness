@@ -18,6 +18,7 @@ const ru = {
   navLabel: 'Разделы сайта',
   navPrograms: 'Программы',
   navFree: 'Бесплатный урок',
+  navRecipes: 'Рецепты',
   navLogin: 'Войти',
 
   workoutForms: ['тренировка', 'тренировки', 'тренировок'],
@@ -207,6 +208,7 @@ const en: Strings = {
   navLabel: 'Site sections',
   navPrograms: 'Programs',
   navFree: 'Free lesson',
+  navRecipes: 'Recipes',
   navLogin: 'Sign in',
 
   workoutForms: ['workout', 'workouts', 'workouts'],

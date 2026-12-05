@@ -30,6 +30,21 @@ html {
   white-space: nowrap;
 }
 
+/* Узкий телефон: в шапке три ссылки (Программы, Рецепты, Войти), слово LILY у логотипа прячем, знак остаётся */
+@media (max-width: 419px) {
+  .prg-header .cab-logo span {
+    display: none;
+  }
+
+  .prg-nav {
+    gap: 0.75rem;
+  }
+
+  .prg-nav .cab-nav-link {
+    letter-spacing: 0.08em;
+  }
+}
+
 .prg-main {
   flex: 1;
   padding: 0 var(--container-padding);

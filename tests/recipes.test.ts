@@ -83,6 +83,8 @@ describe('GET /recipes/', () => {
       expect(html).toContain(`/assets/images/recipes/${r.slug}-400.webp?v=1`);
     }
     expect(html).not.toContain('noindex');
+    // в шапке «Рецепты», на странице раздела отмечены текущими
+    expect(html).toContain('<a href="/recipes/" class="cab-nav-link" aria-current="page">Рецепты</a>');
     expect(html).toContain('<link rel="canonical" href="https://lily.coach/recipes/">');
     expect(html).toContain('href="https://t.me/Lily_Smart_Fitness"');
     expect(ld(html)).toMatchObject({ '@type': 'ItemList', name: 'Рецепты' });

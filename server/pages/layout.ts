@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 15,
   fonts: 1,
   buyCss: 8,
-  programsCss: 13,
+  programsCss: 14,
   moreJs: 1,
   buyJs: 11,
   programJs: 4,
@@ -46,11 +46,13 @@ function header(lang: Lang, current: DocumentOptions['current']): string {
   const t = STRINGS[lang];
   const p = t.prefix;
   const here = current === 'programs' ? ' aria-current="page"' : '';
+  const hereRecipes = current === 'recipes' ? ' aria-current="page"' : '';
   return (
     `<header class="cab-header prg-header">` +
     `<a href="${p}/" class="cab-logo" aria-label="${esc(t.logoLabel)}"><img src="/assets/images/favicon.png" alt="" width="28" height="28"><span>LILY</span></a>` +
     `<nav class="cab-nav prg-nav" aria-label="${esc(t.navLabel)}">` +
     `<a href="${p}/programs/" class="cab-nav-link"${here}>${esc(t.navPrograms)}</a>` +
+    `<a href="${p}/recipes/" class="cab-nav-link"${hereRecipes}>${esc(t.navRecipes)}</a>` +
     `<a href="${p}/login/" class="cab-nav-link" data-nav-login>${esc(t.navLogin)}</a>` +
     `</nav>` +
     `</header>`

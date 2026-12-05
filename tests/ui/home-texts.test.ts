@@ -59,3 +59,22 @@ describe('главная: два фото в «Обо мне»', () => {
     });
   }
 });
+
+// 05.12.2026, решение Михаила: в «Обо мне» приветствие ушло в надзаголовок, заголовок про её путь; «Рецепты» в меню
+describe('главная: заголовок «Обо мне» и «Рецепты» в меню', () => {
+  it('RU', () => {
+    const ru = read('src/index.html');
+    expect(ru).toContain('<p class="section-eyebrow">Привет, я&nbsp;Лиля</p>');
+    expect(ru).toContain('<h2 class="section-title">Я&nbsp;сама прошла путь от&nbsp;боли до&nbsp;сильного тела</h2>');
+    expect(ru).toContain('<a href="/recipes/" class="nav-link">Рецепты</a>');
+    expect(ru).toContain('<a href="/recipes/" class="mobile-nav-link">Рецепты</a>');
+  });
+
+  it('EN', () => {
+    const en = read('src/en/index.html');
+    expect(en).toContain("<p class=\"section-eyebrow\">Hi, I'm&nbsp;Lily</p>");
+    expect(en).toContain('<h2 class="section-title">I went from pain to&nbsp;a&nbsp;strong body myself</h2>');
+    expect(en).toContain('<a href="/en/recipes/" class="nav-link">Recipes</a>');
+    expect(en).toContain('<a href="/en/recipes/" class="mobile-nav-link">Recipes</a>');
+  });
+});
