@@ -34,11 +34,16 @@ const omelette = recipes.find((r) => r.slug === 'omlet-pulyar')!;
 
 describe('данные рецептов', () => {
   it('у каждого рецепта RU и EN совпадают по составу и шагам, группа известна, адреса и записи не повторяются', () => {
-    expect(recipes.length).toBeGreaterThanOrEqual(14);
+    expect(recipes.length).toBeGreaterThanOrEqual(25);
     const ids = new Set(recipeGroups.map((g) => g.id));
     expect(new Set(recipes.map((r) => r.slug)).size).toBe(recipes.length);
-    expect(new Set(recipes.map((r) => r.post)).size).toBe(recipes.length);
+    const posts = recipes.filter((r) => r.post).map((r) => r.post);
+    expect(new Set(posts).size).toBe(posts.length);
     for (const r of recipes) {
+      // Запись канала всегда со ссылкой на запись, рецепт по фото из закрытой группы без неё
+      if (r.origin === 'channel') expect(r.post, r.slug).toBeGreaterThan(0);
+      else expect(r.origin, r.slug).toBe('photo');
+      if (r.origin === 'photo') expect(r.post, r.slug).toBeUndefined();
       expect(ids.has(r.group), r.slug).toBe(true);
       expect(r.slug, r.slug).toMatch(/^[a-z0-9-]+$/);
       expect(r.date, r.slug).toMatch(/^20\d\d-\d\d-\d\d$/);
@@ -134,6 +139,14 @@ describe('GET /recipes/<slug>/', () => {
     expect(html).toContain('Как готовить, Лиля показывает в видео.');
     expect(html).toContain('Видео приготовления в Telegram-канале Лили</a>');
     expect(ld(html)).not.toHaveProperty('recipeInstructions');
+  });
+
+  it('рецепт по фото из закрытой группы: без ссылки на канал и без даты записи', async () => {
+    const r = recipes.find((x) => x.origin === 'photo')!;
+    const html = await text(await call(recipeRu, { path: `/recipes/${r.slug}/`, params: { slug: r.slug }, env }));
+    expect(html).toContain(`<h1 class="prg-title rcp-title">${r.title.ru}</h1>`);
+    expect(html).not.toContain('rcp-source');
+    expect(html).not.toMatch(/https:\/\/t\.me\/Lily_Smart_Fitness\/\d+/);
   });
 
   it('рецепт с несколькими блоками состава: подзаголовки блоков', async () => {

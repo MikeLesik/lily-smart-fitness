@@ -137,11 +137,14 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
       ? `<p class="prg-lead rcp-steps-video">${esc(t.recipeStepsVideo)}</p>`
       : '';
 
-  const source =
-    `<p class="prg-note rcp-source">` +
-    `<a href="${recipePostUrl(r)}" target="_blank" rel="noopener">${esc(r.video ? t.recipeSourceVideo : t.recipeSource)}</a>, ` +
-    `${esc(dayMonthYear(r.date, lang))}` +
-    `</p>`;
+  // Ссылка на запись в канале с датой; у рецептов по фото из закрытой группы строки нет
+  const postUrl = recipePostUrl(r);
+  const source = postUrl
+    ? `<p class="prg-note rcp-source">` +
+      `<a href="${postUrl}" target="_blank" rel="noopener">${esc(r.video ? t.recipeSourceVideo : t.recipeSource)}</a>, ` +
+      `${esc(dayMonthYear(r.date, lang))}` +
+      `</p>`
+    : '';
 
   const body =
     `<article class="rcp">` +

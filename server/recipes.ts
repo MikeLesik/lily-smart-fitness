@@ -22,9 +22,14 @@ export interface IngredientBlock {
 export interface Recipe {
   slug: string;
   group: RecipeGroupId;
-  /** Номер записи в канале t.me/Lily_Smart_Fitness. */
-  post: number;
-  /** Дата записи в канале, ГГГГ-ММ-ДД. */
+  /**
+   * channel: запись Лили в Telegram-канале (текст её, есть ссылка на запись);
+   * photo: её фото тарелки из закрытой группы, рецепт к нему написан сайтом (ссылки нет, группа закрытая).
+   */
+  origin: 'channel' | 'photo';
+  /** Номер записи в канале t.me/Lily_Smart_Fitness; только у origin: channel. */
+  post?: number;
+  /** Дата записи или фото, ГГГГ-ММ-ДД. */
   date: string;
   /** В записи есть видео приготовления. */
   video: boolean;
@@ -64,6 +69,7 @@ export function recipePhoto(r: Recipe, small = false): string {
   return `/assets/images/recipes/${r.slug}${small ? '-400' : ''}.jpg?v=1`;
 }
 
-export function recipePostUrl(r: Recipe): string {
-  return `${CHANNEL}/${r.post}`;
+/** Ссылка на запись в канале; у рецептов по фото из закрытой группы её нет. */
+export function recipePostUrl(r: Recipe): string | null {
+  return r.origin === 'channel' && r.post ? `${CHANNEL}/${r.post}` : null;
 }

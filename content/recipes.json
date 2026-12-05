@@ -1,27 +1,290 @@
 {
-  "_note": "Бесплатные рецепты Лили для /recipes/ (страницы рендерит server/pages/recipes.ts). Источник: её записи в Telegram-канале https://t.me/Lily_Smart_Fitness (post = номер записи). Тексты её, только собраны в состав и шаги и поправлены опечатки; английский перевод черновой. Всё черновик до согласования с Лилей. Фото: /assets/images/recipes/<slug>.jpg и <slug>-400.jpg (4:5, рядом .webp), кадры из её фото и видео; photo = размер большого кадра.",
+  "_note": "Бесплатные рецепты Лили для /recipes/ (страницы рендерит server/pages/recipes.ts). origin: channel = её запись в Telegram-канале https://t.me/Lily_Smart_Fitness (post = номер записи; текст её, собран в состав и шаги, поправлены опечатки); photo = её фото тарелки из закрытой группы train.eat.sleep♻️repeat, рецепт к нему написан сайтом по фото и её подписям (ссылки на группу нет, группа закрытая). Английский перевод черновой. Всё черновик до согласования с Лилей. Фото: /assets/images/recipes/<slug>.jpg и <slug>-400.jpg (4:5, рядом .webp); photo = размер большого кадра. В каждой группе первыми стоят рецепты с лучшими фото.",
   "groups": [
-    { "id": "breakfast", "title": { "ru": "Завтраки", "en": "Breakfasts" } },
-    { "id": "mains", "title": { "ru": "Обеды и ужины", "en": "Lunch and dinner" } },
-    { "id": "snacks", "title": { "ru": "Закуски и соусы", "en": "Snacks and sauces" } },
-    { "id": "desserts", "title": { "ru": "Десерты и выпечка", "en": "Desserts and baking" } }
+    {
+      "id": "breakfast",
+      "title": {
+        "ru": "Завтраки",
+        "en": "Breakfasts"
+      }
+    },
+    {
+      "id": "mains",
+      "title": {
+        "ru": "Обеды и ужины",
+        "en": "Lunch and dinner"
+      }
+    },
+    {
+      "id": "snacks",
+      "title": {
+        "ru": "Закуски и соусы",
+        "en": "Snacks and sauces"
+      }
+    },
+    {
+      "id": "desserts",
+      "title": {
+        "ru": "Десерты и выпечка",
+        "en": "Desserts and baking"
+      }
+    }
   ],
   "recipes": [
     {
+      "slug": "tost-s-syomgoy-i-yaytsom",
+      "group": "breakfast",
+      "origin": "photo",
+      "date": "2026-11-18",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Тост с сёмгой и яйцом всмятку",
+        "en": "Salmon toast with a soft-boiled egg"
+      },
+      "intro": {
+        "ru": "Съела таких два, и вся красота тут в желтке: жидкий, но не сырой. Для этого яйцо кладу в кипящую воду ровно на 6 минут.",
+        "en": "I had two of these, and the whole beauty is in the yolk: runny but not raw. For that, the egg goes into boiling water for exactly 6 minutes."
+      },
+      "yield": {
+        "ru": "1 порция",
+        "en": "1 serving"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "1 ломтик хлеба (у меня без глютена)",
+              "слабосолёная сёмга, 60–80 г",
+              "1 яйцо",
+              "соль, перец"
+            ],
+            "en": [
+              "1 slice of bread (mine is gluten-free)",
+              "lightly salted salmon, 60–80 g",
+              "1 egg",
+              "salt, pepper"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Опусти яйцо в кипящую воду и вари 6 минут, затем переложи в холодную воду и очисти.",
+          "Подсуши хлеб, выложи на него сёмгу, сверху яйцо.",
+          "Разрежь яйцо, чтобы показался желток, посоли и поперчи."
+        ],
+        "en": [
+          "Lower the egg into boiling water and cook for 6 minutes, then move it to cold water and peel.",
+          "Toast the bread and top it with the salmon and the egg.",
+          "Cut the egg open to show the yolk, then add salt and pepper."
+        ]
+      }
+    },
+    {
+      "slug": "kasha-so-vzbitym-belkom",
+      "group": "breakfast",
+      "origin": "photo",
+      "date": "2026-08-16",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Каша со взбитым белком",
+        "en": "Porridge with whipped egg white"
+      },
+      "intro": {
+        "ru": "Белок, вмешанный в горячую кашу, делает её пышной и добавляет к завтраку белка. Сверху кусочек тёмного шоколада.",
+        "en": "Egg white stirred into hot porridge makes it fluffy and adds protein to breakfast. A square of dark chocolate goes on top."
+      },
+      "yield": {
+        "ru": "1 порция",
+        "en": "1 serving"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "овсяные хлопья, 50 г",
+              "вода или растительное молоко, 200 мл",
+              "1–2 яичных белка",
+              "щепотка соли",
+              "кусочек тёмного шоколада"
+            ],
+            "en": [
+              "rolled oats, 50 g",
+              "water or plant milk, 200 ml",
+              "1–2 egg whites",
+              "a pinch of salt",
+              "a square of dark chocolate"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Свари овсянку на воде или растительном молоке с щепоткой соли.",
+          "Белки слегка взбей вилкой. В конце варки, на слабом огне, влей их в кашу и мешай 1–2 минуты, пока каша не станет пышной, а белок не приготовится.",
+          "Выложи в тарелку, сверху кусочек тёмного шоколада."
+        ],
+        "en": [
+          "Cook the oats in water or plant milk with a pinch of salt.",
+          "Lightly beat the egg whites with a fork. At the end, over low heat, pour them into the porridge and stir for 1–2 minutes until it turns fluffy and the white is cooked.",
+          "Spoon into a bowl and top with a square of dark chocolate."
+        ]
+      }
+    },
+    {
+      "slug": "skrembl-s-syomgoy",
+      "group": "breakfast",
+      "origin": "photo",
+      "date": "2026-11-11",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Скрэмбл с сёмгой и зеленью",
+        "en": "Scrambled eggs with salmon and greens"
+      },
+      "intro": {
+        "ru": "Сытный завтрак, в котором есть всё: белок из яиц и рыбы, полезные жиры и много зелени.",
+        "en": "A filling breakfast with everything in it: protein from eggs and fish, healthy fats and plenty of greens."
+      },
+      "yield": {
+        "ru": "1 порция",
+        "en": "1 serving"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "3 яйца",
+              "слабосолёная сёмга, 80 г",
+              "листья салата и микс зелени",
+              "1 чайная ложка оливкового или топлёного масла",
+              "соль"
+            ],
+            "en": [
+              "3 eggs",
+              "lightly salted salmon, 80 g",
+              "lettuce and mixed greens",
+              "1 teaspoon of olive oil or ghee",
+              "salt"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Взбей яйца вилкой с щепоткой соли.",
+          "Разогрей масло на сковороде на слабом огне, вылей яйца и медленно мешай лопаткой, пока они не схватятся мягкими хлопьями. Сними с огня чуть раньше, чем кажется готовым.",
+          "Выложи на тарелку с сёмгой и зеленью."
+        ],
+        "en": [
+          "Beat the eggs with a fork and a pinch of salt.",
+          "Warm the oil in a pan over low heat, pour in the eggs and stir slowly with a spatula until they set into soft curds. Take them off the heat a little before they look done.",
+          "Serve on a plate with the salmon and greens."
+        ]
+      }
+    },
+    {
+      "slug": "skrembl-s-ovoshchami",
+      "group": "breakfast",
+      "origin": "photo",
+      "date": "2026-10-19",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Скрэмбл с овощами",
+        "en": "Vegetable scramble"
+      },
+      "intro": {
+        "ru": "Яйца с помидорами, брокколи и перцем на одной сковороде: быстрый завтрак на двоих с белком и клетчаткой.",
+        "en": "Eggs with tomatoes, broccoli and pepper in one pan: a quick breakfast for two with protein and fibre."
+      },
+      "yield": {
+        "ru": "2 порции",
+        "en": "2 servings"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "4 яйца",
+              "2 помидора",
+              "горсть брокколи",
+              "½ сладкого перца",
+              "зелёный лук или любая зелень",
+              "масло для жарки, соль, перец"
+            ],
+            "en": [
+              "4 eggs",
+              "2 tomatoes",
+              "a handful of broccoli",
+              "½ sweet pepper",
+              "spring onion or any herbs",
+              "oil for frying, salt, pepper"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Мелко нарежь овощи и обжарь на масле 3–4 минуты.",
+          "Влей взбитые с солью яйца и помешивай на среднем огне, пока они не схватятся.",
+          "Поперчи и посыпь зеленью."
+        ],
+        "en": [
+          "Finely chop the vegetables and fry them in oil for 3–4 minutes.",
+          "Pour in the eggs beaten with salt and stir over medium heat until they set.",
+          "Add pepper and sprinkle with herbs."
+        ]
+      }
+    },
+    {
       "slug": "omlet-pulyar",
       "group": "breakfast",
+      "origin": "channel",
       "post": 634,
       "date": "2024-10-31",
       "video": false,
-      "photo": { "width": 600, "height": 750 },
-      "title": { "ru": "Омлет Пуляр", "en": "Poulard omelette" },
+      "photo": {
+        "width": 600,
+        "height": 750
+      },
+      "title": {
+        "ru": "Омлет Пуляр",
+        "en": "Poulard omelette"
+      },
       "intro": {
         "ru": "Если уже не знаешь, как приготовить яйца, чтобы было не скучно, попробуй омлет Пуляр. Его назвали по фамилии француженки, которая его придумала. У меня он получился с первого раза: вся сложность в том, чтобы взбить белки до крепких пиков.",
         "en": "If you are tired of the same old eggs, try the Poulard omelette, named after the Frenchwoman who invented it. Mine worked the first time: the only tricky part is whipping the whites to stiff peaks."
       },
-      "yield": { "ru": "2 порции", "en": "2 servings" },
+      "yield": {
+        "ru": "2 порции",
+        "en": "2 servings"
+      },
       "ingredients": [
-        { "items": { "ru": ["4 яйца"], "en": ["4 eggs"] } }
+        {
+          "items": {
+            "ru": [
+              "4 яйца"
+            ],
+            "en": [
+              "4 eggs"
+            ]
+          }
+        }
       ],
       "steps": {
         "ru": [
@@ -39,16 +302,26 @@
     {
       "slug": "shokoladnyy-pankeyk",
       "group": "breakfast",
+      "origin": "channel",
       "post": 1396,
       "date": "2025-09-29",
       "video": false,
-      "photo": { "width": 600, "height": 750 },
-      "title": { "ru": "Шоколадный панкейк с бананом", "en": "Chocolate banana pancake" },
+      "photo": {
+        "width": 600,
+        "height": 750
+      },
+      "title": {
+        "ru": "Шоколадный панкейк с бананом",
+        "en": "Chocolate banana pancake"
+      },
       "intro": {
         "ru": "Это был мой второй завтрак после двух онлайн-тренировок, первым были два варёных яйца и бульон. Получилось прям вау.",
         "en": "This was my second breakfast after teaching two online workouts; the first was two boiled eggs and broth. It turned out amazing."
       },
-      "yield": { "ru": "2 большие порции", "en": "2 large servings" },
+      "yield": {
+        "ru": "2 большие порции",
+        "en": "2 large servings"
+      },
       "ingredients": [
         {
           "items": {
@@ -89,11 +362,18 @@
     {
       "slug": "ovoshchnye-vafli",
       "group": "breakfast",
+      "origin": "channel",
       "post": 454,
       "date": "2024-06-19",
       "video": false,
-      "photo": { "width": 600, "height": 750 },
-      "title": { "ru": "Овощные вафли", "en": "Vegetable waffles" },
+      "photo": {
+        "width": 600,
+        "height": 750
+      },
+      "title": {
+        "ru": "Овощные вафли",
+        "en": "Vegetable waffles"
+      },
       "intro": {
         "ru": "Вафельница выручает всех, у кого красивые оладьи и драники на сковороде не получаются. Сверху в идеале положить рыбу, и в тарелке будут все нужные макронутриенты.",
         "en": "A waffle iron is a lifesaver if your fritters never come out pretty in a pan. Top them with fish and your plate has every macronutrient you need."
@@ -101,24 +381,356 @@
       "ingredients": [
         {
           "items": {
-            "ru": ["шпинат", "цуккини", "брокколи", "яичный белок", "мука из зелёных бананов", "соль и чеснок"],
-            "en": ["spinach", "courgette", "broccoli", "egg white", "green banana flour", "salt and garlic"]
+            "ru": [
+              "шпинат",
+              "цуккини",
+              "брокколи",
+              "яичный белок",
+              "мука из зелёных бананов",
+              "соль и чеснок"
+            ],
+            "en": [
+              "spinach",
+              "courgette",
+              "broccoli",
+              "egg white",
+              "green banana flour",
+              "salt and garlic"
+            ]
           }
         }
       ],
       "steps": {
-        "ru": ["Испеки вафли в вафельнице.", "Сверху положи рыбу."],
-        "en": ["Cook the waffles in a waffle iron.", "Top with fish."]
+        "ru": [
+          "Испеки вафли в вафельнице.",
+          "Сверху положи рыбу."
+        ],
+        "en": [
+          "Cook the waffles in a waffle iron.",
+          "Top with fish."
+        ]
+      }
+    },
+    {
+      "slug": "krylyshki-v-aerogrile",
+      "group": "mains",
+      "origin": "photo",
+      "date": "2026-12-03",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Крылышки в аэрогриле с рисом и овощами",
+        "en": "Air fryer chicken wings with rice and vegetables"
+      },
+      "intro": {
+        "ru": "Как же круто готовит аэрогриль: крылышки готовились всего 20 минут. А кабачок, баклажан, лук и перец я обжарила вместе заранее и теперь добавляю их везде.",
+        "en": "The air fryer is amazing: the wings took only 20 minutes. I fried courgette, aubergine, onion and pepper together the day before, and now I add them to everything."
+      },
+      "yield": {
+        "ru": "2 порции",
+        "en": "2 servings"
+      },
+      "ingredients": [
+        {
+          "title": {
+            "ru": "Крылышки",
+            "en": "Wings"
+          },
+          "items": {
+            "ru": [
+              "куриные крылышки, 500 г",
+              "соль, паприка, сушёный чеснок",
+              "1 чайная ложка масла"
+            ],
+            "en": [
+              "chicken wings, 500 g",
+              "salt, paprika, garlic powder",
+              "1 teaspoon of oil"
+            ]
+          }
+        },
+        {
+          "title": {
+            "ru": "Рис с овощами",
+            "en": "Rice with vegetables"
+          },
+          "items": {
+            "ru": [
+              "чёрный или бурый рис, 80 г",
+              "1 кабачок",
+              "1 баклажан",
+              "1 луковица",
+              "1 сладкий перец",
+              "масло для жарки, соль"
+            ],
+            "en": [
+              "black or brown rice, 80 g",
+              "1 courgette",
+              "1 aubergine",
+              "1 onion",
+              "1 sweet pepper",
+              "oil for frying, salt"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Натри крылышки солью, паприкой, чесноком и маслом.",
+          "Готовь в аэрогриле 20 минут при 200 °C, на середине переверни.",
+          "Нарежь кабачок, баклажан, лук и перец кубиками и обжарь вместе на сковороде до мягкости, посоли.",
+          "Отвари рис и смешай с частью овощей. Остальные овощи храни в холодильнике и добавляй в салаты, к яйцам и мясу."
+        ],
+        "en": [
+          "Rub the wings with salt, paprika, garlic and oil.",
+          "Cook in the air fryer for 20 minutes at 200 °C, turning them halfway.",
+          "Dice the courgette, aubergine, onion and pepper and fry them together in a pan until soft, then add salt.",
+          "Cook the rice and mix it with some of the vegetables. Keep the rest in the fridge and add them to salads, eggs and meat."
+        ]
+      }
+    },
+    {
+      "slug": "losos-s-chyornym-risom",
+      "group": "mains",
+      "origin": "photo",
+      "date": "2026-08-17",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Лосось с чёрным рисом и овощами",
+        "en": "Salmon with black rice and vegetables"
+      },
+      "intro": {
+        "ru": "Ужин по принципу тарелки: рыба для белка и омега-3, чёрный рис для углеводов и клетчатки, на половину тарелки овощи.",
+        "en": "A dinner built on the plate method: fish for protein and omega-3, black rice for carbs and fibre, and vegetables for the rest of the plate."
+      },
+      "yield": {
+        "ru": "1 порция",
+        "en": "1 serving"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "стейк лосося, 150–200 г",
+              "чёрный рис, 60 г",
+              "1 початок кукурузы",
+              "брокколи, 150 г",
+              "лимон, оливковое масло, соль"
+            ],
+            "en": [
+              "salmon steak, 150–200 g",
+              "black rice, 60 g",
+              "1 corn cob",
+              "broccoli, 150 g",
+              "lemon, olive oil, salt"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Отвари рис: чёрный варится дольше белого, около 30–35 минут.",
+          "Посоли лосось и запекай при 200 °C 12–15 минут.",
+          "Кукурузу отвари 15–20 минут, брокколи приготовь на пару 4–5 минут.",
+          "Сбрызни рыбу лимоном, а овощи оливковым маслом."
+        ],
+        "en": [
+          "Cook the rice: black rice takes longer than white, about 30–35 minutes.",
+          "Salt the salmon and bake at 200 °C for 12–15 minutes.",
+          "Boil the corn for 15–20 minutes and steam the broccoli for 4–5 minutes.",
+          "Squeeze lemon over the fish and drizzle the vegetables with olive oil."
+        ]
+      }
+    },
+    {
+      "slug": "zapechyonnaya-ryba",
+      "group": "mains",
+      "origin": "photo",
+      "date": "2026-06-30",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Запечённая форель с картофелем",
+        "en": "Baked trout with potatoes"
+      },
+      "intro": {
+        "ru": "Целая рыба и картофель на одном противне: почти без хлопот, а на тарелке белок, полезные жиры и сытный гарнир.",
+        "en": "A whole fish and potatoes on one tray: almost no effort, and you get protein, healthy fats and a filling side."
+      },
+      "yield": {
+        "ru": "1–2 порции",
+        "en": "1–2 servings"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "1 форель или другая целая рыба (сибас, дорадо), 400–500 г, очищенная",
+              "4–5 небольших картофелин",
+              "1 лайм или лимон",
+              "оливковое масло, соль, перец",
+              "оливки к подаче"
+            ],
+            "en": [
+              "1 trout or another whole fish (sea bass, sea bream), 400–500 g, cleaned",
+              "4–5 small potatoes",
+              "1 lime or lemon",
+              "olive oil, salt, pepper",
+              "olives to serve"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Нарежь картофель дольками, сбрызни маслом, посоли и запекай при 200 °C 15 минут.",
+          "Рыбу посоли внутри и снаружи, положи внутрь пару долек лайма и выложи к картофелю.",
+          "Запекай ещё 20–25 минут, пока мясо у кости не станет непрозрачным.",
+          "Подавай с лаймом и оливками."
+        ],
+        "en": [
+          "Cut the potatoes into wedges, drizzle with oil, add salt and roast at 200 °C for 15 minutes.",
+          "Salt the fish inside and out, put a couple of lime slices inside and lay it next to the potatoes.",
+          "Bake for another 20–25 minutes until the flesh by the bone is opaque.",
+          "Serve with lime and olives."
+        ]
+      }
+    },
+    {
+      "slug": "farshirovannyy-perets",
+      "group": "mains",
+      "origin": "photo",
+      "date": "2026-12-02",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Фаршированный перец",
+        "en": "Stuffed peppers"
+      },
+      "intro": {
+        "ru": "Сладкий перец с мясной начинкой в томатном соусе: белок и овощи в одной тарелке. Хорош после тренировки.",
+        "en": "Sweet peppers with a meat filling in tomato sauce: protein and vegetables on one plate. Great after a workout."
+      },
+      "yield": {
+        "ru": "4 порции",
+        "en": "4 servings"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "4 сладких перца",
+              "фарш, 400 г",
+              "1 луковица",
+              "2 помидора или 200 г томатов в собственном соку",
+              "масло для жарки, соль, перец, паприка"
+            ],
+            "en": [
+              "4 sweet peppers",
+              "mince, 400 g",
+              "1 onion",
+              "2 tomatoes or 200 g of tinned tomatoes",
+              "oil for frying, salt, pepper, paprika"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Срежь у перцев верхушки и удали семена.",
+          "Мелко нарежь лук, обжарь на масле и смешай с фаршем, солью и специями.",
+          "Начини перцы, поставь в форму, сверху выложи нарезанные помидоры.",
+          "Запекай при 180 °C около 40 минут, пока перцы не станут мягкими."
+        ],
+        "en": [
+          "Cut the tops off the peppers and remove the seeds.",
+          "Finely chop the onion, fry it in oil and mix it with the mince, salt and spices.",
+          "Stuff the peppers, stand them in a baking dish and top with chopped tomatoes.",
+          "Bake at 180 °C for about 40 minutes until the peppers are soft."
+        ]
+      }
+    },
+    {
+      "slug": "bulon-na-kostyah",
+      "group": "mains",
+      "origin": "photo",
+      "date": "2026-11-15",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Бульон на костях",
+        "en": "Bone broth"
+      },
+      "intro": {
+        "ru": "Основа для супов и соусов: бульон я добавляю и в хумус вместо масла. Варится долго, но почти без участия.",
+        "en": "A base for soups and sauces: I even add broth to hummus instead of oil. It cooks for a long time but needs almost no attention."
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "говяжьи кости с мясом, 1–1,5 кг",
+              "1 морковь",
+              "1 луковица",
+              "вода, 3–4 л",
+              "соль",
+              "по желанию: лавровый лист, перец горошком, зелень"
+            ],
+            "en": [
+              "beef bones with some meat, 1–1.5 kg",
+              "1 carrot",
+              "1 onion",
+              "water, 3–4 l",
+              "salt",
+              "optional: bay leaf, peppercorns, herbs"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Залей кости холодной водой, доведи до кипения и сними пену.",
+          "Добавь морковь и луковицу, убавь огонь и вари на очень слабом огне 4–6 часов.",
+          "В конце посоли и процеди. Храни в холодильнике 3–4 дня или заморозь порциями."
+        ],
+        "en": [
+          "Cover the bones with cold water, bring to the boil and skim off the foam.",
+          "Add the carrot and onion, turn the heat right down and simmer very gently for 4–6 hours.",
+          "Season with salt at the end and strain. Keep in the fridge for 3–4 days or freeze in portions."
+        ]
       }
     },
     {
       "slug": "bolonyeze",
       "group": "mains",
+      "origin": "channel",
       "post": 1431,
       "date": "2025-10-23",
       "video": true,
-      "photo": { "width": 720, "height": 900 },
-      "title": { "ru": "Болоньезе", "en": "Bolognese" },
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Болоньезе",
+        "en": "Bolognese"
+      },
       "intro": {
         "ru": "Сытный полезный ужин на всю семью за 30 минут, в котором много белка и железа. Это моя версия болоньезе. Мы ели молча, потому что каждый наслаждался своей тарелкой, и даже дочь.",
         "en": "A filling, healthy family dinner in 30 minutes, rich in protein and iron. This is my take on bolognese. We ate in silence because everyone was enjoying their plate, even my daughter."
@@ -147,7 +759,10 @@
           }
         }
       ],
-      "steps": { "ru": [], "en": [] },
+      "steps": {
+        "ru": [],
+        "en": []
+      },
       "tip": {
         "ru": "Для лучшего пищеварения съешь перед болоньезе немного салата или зелени. В следующий раз я порежу помидоры мелко и оставлю их чуть альденте.",
         "en": "For better digestion, have a little salad or greens before the bolognese. Next time I will chop the tomatoes finely and leave them slightly al dente."
@@ -156,11 +771,18 @@
     {
       "slug": "boul-s-syomgoy",
       "group": "mains",
+      "origin": "channel",
       "post": 345,
       "date": "2024-05-03",
       "video": true,
-      "photo": { "width": 720, "height": 900 },
-      "title": { "ru": "Боул с сёмгой", "en": "Salmon bowl" },
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Боул с сёмгой",
+        "en": "Salmon bowl"
+      },
       "intro": {
         "ru": "Боул я очень люблю за то, что туда можно сложить все овощи и зелень, какие есть дома. Тут и норма белка, и жиры, и углеводы с клетчаткой.",
         "en": "I love bowls because you can put in all the vegetables and greens you have at home. You get your protein, fats and carbs with fibre in one place."
@@ -189,24 +811,40 @@
           }
         }
       ],
-      "steps": { "ru": [], "en": [] }
+      "steps": {
+        "ru": [],
+        "en": []
+      }
     },
     {
       "slug": "sendvich-s-tuntsom",
       "group": "mains",
+      "origin": "channel",
       "post": 472,
       "date": "2024-07-07",
       "video": true,
-      "photo": { "width": 688, "height": 860 },
-      "title": { "ru": "Сэндвич с тунцом и кремом из авокадо", "en": "Tuna sandwich with avocado cream" },
+      "photo": {
+        "width": 688,
+        "height": 860
+      },
+      "title": {
+        "ru": "Сэндвич с тунцом и кремом из авокадо",
+        "en": "Tuna sandwich with avocado cream"
+      },
       "intro": {
         "ru": "В этом сэндвиче прекрасно всё: вкус, польза и соотношение белков, жиров и углеводов. Это бомба, обязательно попробуй.",
         "en": "Everything about this sandwich is great: the taste, the goodness and the balance of protein, fat and carbs. It's a hit, make sure you try it."
       },
-      "yield": { "ru": "2 порции", "en": "2 servings" },
+      "yield": {
+        "ru": "2 порции",
+        "en": "2 servings"
+      },
       "ingredients": [
         {
-          "title": { "ru": "Для крема", "en": "For the cream" },
+          "title": {
+            "ru": "Для крема",
+            "en": "For the cream"
+          },
           "items": {
             "ru": [
               "10 варёных перепелиных яиц (можно 4 куриных)",
@@ -227,7 +865,10 @@
           }
         },
         {
-          "title": { "ru": "Ещё понадобится", "en": "You will also need" },
+          "title": {
+            "ru": "Ещё понадобится",
+            "en": "You will also need"
+          },
           "items": {
             "ru": [
               "консервированный тунец в собственном соку, 150 г",
@@ -256,18 +897,28 @@
     {
       "slug": "oladi-iz-tsukkini",
       "group": "mains",
+      "origin": "channel",
       "post": 659,
       "date": "2024-11-12",
       "video": false,
-      "photo": { "width": 544, "height": 680 },
-      "title": { "ru": "Оладьи из цуккини с соусом", "en": "Courgette fritters with sauce" },
+      "photo": {
+        "width": 544,
+        "height": 680
+      },
+      "title": {
+        "ru": "Оладьи из цуккини с соусом",
+        "en": "Courgette fritters with sauce"
+      },
       "intro": {
         "ru": "Оладьями из кабачков или цуккини, скорее всего, не удивишь, но этот рецепт понравился мне больше всех. Главную роль тут сыграл соус.",
         "en": "Courgette fritters are nothing new, but this is the recipe I liked best. The sauce is the star here."
       },
       "ingredients": [
         {
-          "title": { "ru": "Для оладий", "en": "For the fritters" },
+          "title": {
+            "ru": "Для оладий",
+            "en": "For the fritters"
+          },
           "items": {
             "ru": [
               "1 цуккини",
@@ -284,10 +935,21 @@
           }
         },
         {
-          "title": { "ru": "Для соуса", "en": "For the sauce" },
+          "title": {
+            "ru": "Для соуса",
+            "en": "For the sauce"
+          },
           "items": {
-            "ru": ["1 столовая ложка муки из тыквенных семян", "кокосовое молоко жирностью от 20%", "специи по вкусу"],
-            "en": ["1 tablespoon of pumpkin seed flour", "coconut milk, 20% fat or more", "spices to taste"]
+            "ru": [
+              "1 столовая ложка муки из тыквенных семян",
+              "кокосовое молоко жирностью от 20%",
+              "специи по вкусу"
+            ],
+            "en": [
+              "1 tablespoon of pumpkin seed flour",
+              "coconut milk, 20% fat or more",
+              "spices to taste"
+            ]
           }
         }
       ],
@@ -305,13 +967,126 @@
       }
     },
     {
+      "slug": "pashtet-iz-pecheni",
+      "group": "snacks",
+      "origin": "photo",
+      "date": "2026-11-20",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Паштет из куриной печени",
+        "en": "Chicken liver pâté"
+      },
+      "intro": {
+        "ru": "Домашний паштет на хлебе и яйцо всмятку: сытный перекус. Печень богата железом и витамином B12.",
+        "en": "Homemade pâté on bread with a soft-boiled egg makes a filling snack. Liver is rich in iron and vitamin B12."
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "куриная печень, 500 г",
+              "1 луковица",
+              "1 морковь",
+              "2 столовые ложки топлёного или оливкового масла",
+              "соль, перец, щепотка мускатного ореха"
+            ],
+            "en": [
+              "chicken liver, 500 g",
+              "1 onion",
+              "1 carrot",
+              "2 tablespoons of ghee or olive oil",
+              "salt, pepper, a pinch of nutmeg"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Промой и обсуши печень, нарежь лук и морковь.",
+          "Обжарь лук и морковь на масле до мягкости, добавь печень и готовь 7–10 минут, пока внутри она не перестанет быть розовой.",
+          "Посоли, поперчи, добавь мускатный орех и пробей блендером до гладкости. Остуди в холодильнике."
+        ],
+        "en": [
+          "Rinse and pat dry the liver, chop the onion and carrot.",
+          "Fry the onion and carrot in the fat until soft, add the liver and cook for 7–10 minutes until it is no longer pink inside.",
+          "Season with salt, pepper and nutmeg and blend until smooth. Chill in the fridge."
+        ]
+      },
+      "tip": {
+        "ru": "Попробуй с ложкой конфитюра сверху: делается он очень просто, а паштет с ним совсем другой.",
+        "en": "Try it with a spoonful of jam on top: it is very easy to make, and it changes the pâté completely."
+      }
+    },
+    {
+      "slug": "tosty-s-inzhirom",
+      "group": "snacks",
+      "origin": "photo",
+      "date": "2026-08-10",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Тосты с инжиром и мягким сыром",
+        "en": "Fig toasts with soft cheese"
+      },
+      "intro": {
+        "ru": "Сезонная закуска за пять минут: сладкий инжир, мягкий сыр и мята на хрустящем хлебе.",
+        "en": "A five-minute seasonal snack: sweet figs, soft cheese and mint on crisp bread."
+      },
+      "yield": {
+        "ru": "1 порция",
+        "en": "1 serving"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "2 ломтика цельнозернового или ржаного хлеба",
+              "2–3 свежих инжира",
+              "мягкий козий сыр или рикотта, 50 г",
+              "несколько листиков мяты"
+            ],
+            "en": [
+              "2 slices of wholegrain or rye bread",
+              "2–3 fresh figs",
+              "soft goat's cheese or ricotta, 50 g",
+              "a few mint leaves"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Подсуши хлеб.",
+          "Намажь сыр, сверху выложи инжир, нарезанный кружками, и мяту."
+        ],
+        "en": [
+          "Toast the bread.",
+          "Spread with the cheese and top with sliced figs and mint."
+        ]
+      }
+    },
+    {
       "slug": "hummus-so-svyokloy",
       "group": "snacks",
+      "origin": "channel",
       "post": 641,
       "date": "2024-11-04",
       "video": false,
-      "photo": { "width": 640, "height": 800 },
-      "title": { "ru": "Хумус со свёклой", "en": "Beetroot hummus" },
+      "photo": {
+        "width": 640,
+        "height": 800
+      },
+      "title": {
+        "ru": "Хумус со свёклой",
+        "en": "Beetroot hummus"
+      },
       "intro": {
         "ru": "Очень простая, питательная и вкусная холодная закуска. В ней есть белок, клетчатка и жиры: всё, чтобы насытиться и покормить хорошие бактерии кишечника. А ещё она украсит стол, когда дома собираются друзья.",
         "en": "A very simple, nourishing and tasty cold starter. It has protein, fibre and fat: everything you need to feel full and feed your good gut bacteria. It also looks lovely on the table when friends come over."
@@ -339,18 +1114,31 @@
         }
       ],
       "steps": {
-        "ru": ["Отвари нут.", "Перебей всё в блендере, подливая бульон до нужной густоты."],
-        "en": ["Cook the chickpeas.", "Blend everything, adding broth until it is as thick as you like."]
+        "ru": [
+          "Отвари нут.",
+          "Перебей всё в блендере, подливая бульон до нужной густоты."
+        ],
+        "en": [
+          "Cook the chickpeas.",
+          "Blend everything, adding broth until it is as thick as you like."
+        ]
       }
     },
     {
       "slug": "chipsy-iz-keyla",
       "group": "snacks",
+      "origin": "channel",
       "post": 626,
       "date": "2024-10-28",
       "video": true,
-      "photo": { "width": 720, "height": 900 },
-      "title": { "ru": "Чипсы из кейла", "en": "Kale chips" },
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Чипсы из кейла",
+        "en": "Kale chips"
+      },
       "intro": {
         "ru": "Давно хотела приготовить эти «чипсы». Первая порция по рецепту из интернета не удалась, а вторую я сделала по наитию, и ещё как удалась. Только послушай этот хруст.",
         "en": "I had wanted to make these \"chips\" for ages. The first batch, from a recipe online, failed; the second one I made by feel, and it worked a treat. Just listen to that crunch."
@@ -358,8 +1146,18 @@
       "ingredients": [
         {
           "items": {
-            "ru": ["кейл", "масло (у меня масло авокадо с распылителем)", "лимон", "соль"],
-            "en": ["kale", "oil (I use avocado oil in a spray)", "lemon", "salt"]
+            "ru": [
+              "кейл",
+              "масло (у меня масло авокадо с распылителем)",
+              "лимон",
+              "соль"
+            ],
+            "en": [
+              "kale",
+              "oil (I use avocado oil in a spray)",
+              "lemon",
+              "salt"
+            ]
           }
         }
       ],
@@ -383,11 +1181,18 @@
     {
       "slug": "sous-iz-zapechyonnyh-ovoshchey",
       "group": "snacks",
+      "origin": "channel",
       "post": 100,
       "date": "2024-03-13",
       "video": true,
-      "photo": { "width": 720, "height": 900 },
-      "title": { "ru": "Соус из печёного перца и тыквы", "en": "Roasted pepper and pumpkin sauce" },
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Соус из печёного перца и тыквы",
+        "en": "Roasted pepper and pumpkin sauce"
+      },
       "intro": {
         "ru": "Для любителей печёного перца: его вкус перебил даже тыкву, которой было раза в два больше. Запечённые овощи не забывай включать в рацион, особенно на ужин.",
         "en": "For roasted pepper lovers: its flavour beat even the pumpkin, and there was twice as much pumpkin. Don't forget to include roasted vegetables in your meals, especially at dinner."
@@ -417,18 +1222,31 @@
         }
       ],
       "steps": {
-        "ru": ["Запекай овощи 50 минут при 180 °C.", "Перебей в блендере."],
-        "en": ["Roast the vegetables for 50 minutes at 180 °C.", "Blend until smooth."]
+        "ru": [
+          "Запекай овощи 50 минут при 180 °C.",
+          "Перебей в блендере."
+        ],
+        "en": [
+          "Roast the vegetables for 50 minutes at 180 °C.",
+          "Blend until smooth."
+        ]
       }
     },
     {
       "slug": "bananovyy-hleb",
       "group": "desserts",
+      "origin": "channel",
       "post": 1523,
       "date": "2025-12-04",
       "video": true,
-      "photo": { "width": 408, "height": 510 },
-      "title": { "ru": "Банановый хлеб", "en": "Banana bread" },
+      "photo": {
+        "width": 408,
+        "height": 510
+      },
+      "title": {
+        "ru": "Банановый хлеб",
+        "en": "Banana bread"
+      },
       "intro": {
         "ru": "Полезная версия бананового хлеба: на овсянке и растительном протеине.",
         "en": "A healthier banana bread made with oats and plant protein."
@@ -473,16 +1291,26 @@
     {
       "slug": "slivovyy-pirog",
       "group": "desserts",
+      "origin": "channel",
       "post": 1842,
       "date": "2026-09-06",
       "video": true,
-      "photo": { "width": 600, "height": 750 },
-      "title": { "ru": "Сливовый пирог", "en": "Plum cake" },
+      "photo": {
+        "width": 600,
+        "height": 750
+      },
+      "title": {
+        "ru": "Сливовый пирог",
+        "en": "Plum cake"
+      },
       "intro": {
         "ru": "Сейчас сезон слив, поэтому не упускай возможность приготовить легендарный пирог, рецепт которого The New York Times печатала каждую осень с 1983 года.",
         "en": "It's plum season, so don't miss the chance to bake the legendary cake The New York Times printed every autumn from 1983."
       },
-      "yield": { "ru": "6 небольших кусочков", "en": "6 small pieces" },
+      "yield": {
+        "ru": "6 небольших кусочков",
+        "en": "6 small pieces"
+      },
       "ingredients": [
         {
           "items": {
@@ -535,11 +1363,18 @@
     {
       "slug": "orehovoe-pechene",
       "group": "desserts",
+      "origin": "channel",
       "post": 1553,
       "date": "2025-12-18",
       "video": true,
-      "photo": { "width": 720, "height": 900 },
-      "title": { "ru": "Ореховое печенье", "en": "Nut cookies" },
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Ореховое печенье",
+        "en": "Nut cookies"
+      },
       "intro": {
         "ru": "Безумно вкусное ореховое печенье, которое мы печём с моей верной помощницей. Сохраняй и готовь на праздники.",
         "en": "Incredibly tasty nut cookies that I bake with my loyal little helper. Save the recipe for the holidays."
@@ -590,11 +1425,18 @@
     {
       "slug": "morozhenoe-iz-chereshni",
       "group": "desserts",
+      "origin": "channel",
       "post": 274,
       "date": "2024-04-15",
       "video": false,
-      "photo": { "width": 600, "height": 750 },
-      "title": { "ru": "Мороженое из черешни", "en": "Cherry ice cream" },
+      "photo": {
+        "width": 600,
+        "height": 750
+      },
+      "title": {
+        "ru": "Мороженое из черешни",
+        "en": "Cherry ice cream"
+      },
       "intro": {
         "ru": "Для мороженого с любимым вкусом нужно всего два ингредиента. Самое сложное: найти кокосовое молоко со 100% составом, без добавок.",
         "en": "You only need two ingredients for ice cream in your favourite flavour. The hardest part is finding coconut milk that is 100% coconut, with no additives."
@@ -602,14 +1444,26 @@
       "ingredients": [
         {
           "items": {
-            "ru": ["замороженная черешня (или любые ягоды и фрукты)", "кокосовое молоко"],
-            "en": ["frozen cherries (or any berries or fruit)", "coconut milk"]
+            "ru": [
+              "замороженная черешня (или любые ягоды и фрукты)",
+              "кокосовое молоко"
+            ],
+            "en": [
+              "frozen cherries (or any berries or fruit)",
+              "coconut milk"
+            ]
           }
         }
       ],
       "steps": {
-        "ru": ["Перемели черешню блендером.", "Смешай с кокосовым молоком и поставь в морозилку на час."],
-        "en": ["Blitz the cherries in a blender.", "Mix with the coconut milk and put in the freezer for an hour."]
+        "ru": [
+          "Перемели черешню блендером.",
+          "Смешай с кокосовым молоком и поставь в морозилку на час."
+        ],
+        "en": [
+          "Blitz the cherries in a blender.",
+          "Mix with the coconut milk and put in the freezer for an hour."
+        ]
       }
     }
   ]
