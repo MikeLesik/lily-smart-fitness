@@ -127,8 +127,8 @@ describe('GET /programs/<slug>/', () => {
       expect(link![1], path).toMatch(/^https:\/\/t\.me\/LilyLesik\?text=/);
       expect(link![2], path).toBe(label);
       expect(link![3], path).toBe(tail);
-      // Строка стоит сразу под кнопками блока покупки
-      expect(html, path).toMatch(/data-buy-main>.*?<\/div><p class="prg-pay-note"><a [^>]*data-russia-pay>/);
+      // Строка стоит под кнопками блока покупки, после строки «Подарить программу»
+      expect(html, path).toMatch(/data-buy-main>.*?<\/div><p class="prg-pay-note"><a [^>]*data-gift-link>.*?<\/p><p class="prg-pay-note"><a [^>]*data-russia-pay>/);
     }
   });
 

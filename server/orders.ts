@@ -2,6 +2,7 @@ import type { Env } from './env';
 import { accessExpiresAt, scopeTitle } from './catalog';
 import { getOrCreateUser, nowSec, type User } from './db';
 import { BRAND, type CheckoutSession } from './stripe';
+import { cancelGiftForOrder, ensureGift, type Gift } from './gifts';
 
 export interface Order {
   id: string;
@@ -23,7 +24,16 @@ export interface Order {
 export type FulfillResult =
   | { result: 'skipped'; reason: string }
   | { result: 'unpaid' }
-  | { result: 'created' | 'exists'; order: Order; user: User; scope: string; /** Срок права (секунды Unix), null = бессрочно. */ expiresAt: number | null };
+  | {
+      result: 'created' | 'exists';
+      order: Order;
+      user: User;
+      scope: string;
+      /** Срок права (секунды Unix), null = бессрочно. У подарка null: право появится при активации. */
+      expiresAt: number | null;
+      /** Заказ подарка: код и ссылка на сертификат. Права у плательщицы нет. */
+      gift?: Gift;
+    };
 
 function paymentIntentId(s: CheckoutSession): string | null {
   if (!s.payment_intent) return null;
@@ -106,6 +116,12 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
     await env.DB.prepare('UPDATE orders SET receipt_url = ? WHERE id = ?').bind(receipt, order.id).run();
     order.receipt_url = receipt;
   }
+  const result = inserted.meta.changes > 0 ? 'created' : 'exists';
+  // Подарок: права у плательщицы нет, вместо него код. Повтор по той же сессии отдаёт тот же код.
+  if (s.metadata?.kind === 'gift') {
+    const gift = await ensureGift(env, order.id, scope, s.metadata?.locale === 'en' ? 'en' : 'ru', order.created_at);
+    return { result, order, user, scope, expiresAt: null, gift };
+  }
   // Срок считается от выдачи права: у программы с accessDays expires_at = сейчас + accessDays дней.
   // Повтор по той же сессии права не дублирует и срок не продлевает (уникальный индекс order_id + scope).
   await env.DB.prepare(
@@ -118,21 +134,26 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
     .bind(order.id, scope)
     .first<{ expires_at: number | null }>();
 
-  return { result: inserted.meta.changes > 0 ? 'created' : 'exists', order, user, scope, expiresAt: ent?.expires_at ?? null };
+  return { result, order, user, scope, expiresAt: ent?.expires_at ?? null };
 }
 
 /**
  * Полный возврат: заказ refunded, его права revoked. Чужой платёж (нет заказа) игнорируется: null.
  * changed = false, если заказ уже был отменён раньше (повторное событие).
+ * Заказ подарка: неактивированный код отменяется, у активированного закрывается право получательницы (оно с этим order_id).
  */
-export async function revokeByPaymentIntent(env: Env, paymentIntent: string): Promise<{ order: Order; changed: boolean } | null> {
+export async function revokeByPaymentIntent(
+  env: Env,
+  paymentIntent: string,
+): Promise<{ order: Order; changed: boolean; gift: Gift | null } | null> {
   const order = await env.DB.prepare('SELECT * FROM orders WHERE stripe_payment_intent = ?').bind(paymentIntent).first<Order>();
   if (!order) return null;
   await env.DB.batch([
     env.DB.prepare("UPDATE orders SET status = 'refunded' WHERE id = ?").bind(order.id),
     env.DB.prepare("UPDATE entitlements SET status = 'revoked' WHERE order_id = ?").bind(order.id),
   ]);
-  return { order, changed: order.status !== 'refunded' };
+  const gift = await cancelGiftForOrder(env, order.id);
+  return { order, changed: order.status !== 'refunded', gift };
 }
 
 /**
@@ -172,10 +193,11 @@ export function receiptNumber(orderId: string): string {
  */
 export async function getUserOrders(env: Env, userId: string) {
   const { results } = await env.DB.prepare(
-    'SELECT id, items, amount, currency, status, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC',
+    `SELECT o.id, o.items, o.amount, o.currency, o.status, o.created_at, g.token AS gift_token, g.status AS gift_status
+     FROM orders o LEFT JOIN gifts g ON g.order_id = o.id WHERE o.user_id = ? ORDER BY o.created_at DESC`,
   )
     .bind(userId)
-    .all<{ id: string; items: string; amount: number; currency: string; status: string; created_at: number }>();
+    .all<{ id: string; items: string; amount: number; currency: string; status: string; created_at: number; gift_token: string | null; gift_status: string | null }>();
   return results.map((o) => {
     const scope = (JSON.parse(o.items) as string[])[0];
     return {
@@ -187,6 +209,13 @@ export async function getUserOrders(env: Env, userId: string) {
       currency: o.currency,
       status: o.status,
       createdAt: o.created_at,
+      // Подарок: ключ страницы сертификата (/gift/certificate/?t=…, язык кабинет добавит сам) и активирован ли код
+      ...(o.gift_token ? { gift: { status: o.gift_status, token: o.gift_token } } : {}),
     };
   });
+}
+
+/** Страница сертификата подарка на языке подарка. */
+export function certificatePath(token: string, locale: string = 'ru'): string {
+  return `${locale === 'en' ? '/en' : ''}/gift/certificate/?t=${encodeURIComponent(token)}`;
 }

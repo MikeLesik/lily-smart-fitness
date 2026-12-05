@@ -1,11 +1,12 @@
 import type { Env } from './env';
 import { scopeTitle } from './catalog';
 import { nowSec } from './db';
-import { sendPurchaseEmail } from './email';
+import { sendGiftEmail, sendPurchaseEmail } from './email';
+import { giftByOrder, giftTerm, type Gift } from './gifts';
 import { capture } from './analytics';
 import { alert, notify } from './telegram';
 import type { CheckoutSession } from './stripe';
-import { receiptNumber, type Order } from './orders';
+import { certificatePath, receiptNumber, type Order } from './orders';
 import type { User } from './db';
 
 type Locale = 'ru' | 'en';
@@ -37,13 +38,29 @@ export async function ensurePurchaseEmail(
     .run();
   if (!claim.meta.changes) return false;
   try {
-    await sendPurchaseEmail(env, order.email, programTitle(scope, locale), origin, locale, expiresAt);
+    // Заказ подарка: вместо «Доступ открыт» письмо с кодом и ссылкой на сертификат
+    const gift = await giftByOrder(env, order.id);
+    if (gift) await sendGiftEmail(env, order.email, giftEmailData(gift, origin), gift.locale === 'en' ? 'en' : 'ru');
+    else await sendPurchaseEmail(env, order.email, programTitle(scope, locale), origin, locale, expiresAt);
     return true;
   } catch (err) {
     await env.DB.prepare('UPDATE orders SET purchase_email_at = NULL WHERE id = ?').bind(order.id).run();
     await alert(env, 'purchase-email', `Не ушло письмо о покупке, заказ ${receiptNumber(order.id)}: ${String(err)}. Повторим при следующем заходе покупательницы.`);
     return false;
   }
+}
+
+/** Данные письма о подарке: название на языке подарка, код, ссылки, до какого дня активировать, срок доступа. */
+function giftEmailData(gift: Gift, origin: string) {
+  const locale: Locale = gift.locale === 'en' ? 'en' : 'ru';
+  return {
+    title: programTitle(gift.scope, locale),
+    code: gift.code,
+    certificateUrl: `${origin}${certificatePath(gift.token, locale)}`,
+    redeemUrl: `${origin}${locale === 'en' ? '/en' : ''}/gift/`,
+    validUntil: gift.valid_until,
+    term: giftTerm(gift.scope),
+  };
 }
 
 /** Повтор писем о покупке, которые не ушли с первого раза (заказы старше двух минут без отметки). Зовётся при открытии кабинета. */
@@ -66,7 +83,7 @@ export async function retryPurchaseEmails(env: Env, user: User, origin: string):
  */
 export async function onNewPurchase(
   env: Env,
-  r: { order: Order; user: User; scope: string; expiresAt: number | null },
+  r: { order: Order; user: User; scope: string; expiresAt: number | null; gift?: Gift },
   session: CheckoutSession,
   origin: string,
 ): Promise<void> {
@@ -75,6 +92,7 @@ export async function onNewPurchase(
   const m = session.metadata ?? {};
   await capture(env, 'purchase', r.user.id, {
     slug: r.scope,
+    gift: Boolean(r.gift),
     amount: (session.amount_total ?? 0) / 100,
     currency: (session.currency ?? 'eur').toUpperCase(),
     locale,
@@ -88,9 +106,10 @@ export async function onNewPurchase(
     env,
     'purchases',
     [
-      'Новая покупка на lily.coach',
+      r.gift ? 'Подарок куплен на lily.coach' : 'Новая покупка на lily.coach',
       `«${programTitle(r.scope, 'ru')}», ${money(r.order.amount, r.order.currency)}`,
       `Покупательница: ${r.order.email}`,
+      r.gift ? `Код ${r.gift.code}: доступ откроется, когда его активируют` : '',
       `Заказ ${receiptNumber(r.order.id)}`,
       source ? `Откуда: ${source}` : '',
     ]
@@ -100,11 +119,38 @@ export async function onNewPurchase(
 }
 
 /** Полный возврат: сообщение туда же, куда приходят покупки. */
-export async function onRefund(env: Env, order: Pick<Order, 'id' | 'email' | 'amount' | 'currency' | 'items'>): Promise<void> {
+export async function onRefund(
+  env: Env,
+  order: Pick<Order, 'id' | 'email' | 'amount' | 'currency' | 'items'>,
+  gift: Pick<Gift, 'code' | 'status'> | null = null,
+): Promise<void> {
   const scope = (JSON.parse(order.items) as string[])[0];
+  const closed = !gift
+    ? 'Доступ закрыт.'
+    : gift.status === 'redeemed'
+      ? `Это был подарок, код ${gift.code} уже активирован: доступ получательницы закрыт.`
+      : `Это был подарок: код ${gift.code} больше не сработает.`;
   await notify(
     env,
     'purchases',
-    `Возврат на lily.coach\n«${programTitle(scope, 'ru')}», ${money(order.amount, order.currency)}\nПокупательница: ${order.email}\nЗаказ ${receiptNumber(order.id)}. Доступ закрыт.`,
+    `Возврат на lily.coach\n«${programTitle(scope, 'ru')}», ${money(order.amount, order.currency)}\nПокупательница: ${order.email}\nЗаказ ${receiptNumber(order.id)}. ${closed}`,
+  );
+}
+
+/** Подарок активирован: сообщение тем, кто получает покупки, и событие в статистику (без почты). */
+export async function onGiftRedeemed(env: Env, gift: Gift, recipient: User): Promise<void> {
+  const order = await env.DB.prepare('SELECT id, email FROM orders WHERE id = ?').bind(gift.order_id).first<{ id: string; email: string }>();
+  await capture(env, 'gift_redeem', recipient.id, { slug: gift.scope, order_id: gift.order_id });
+  await notify(
+    env,
+    'purchases',
+    [
+      'Подарок активирован на lily.coach',
+      `«${programTitle(gift.scope, 'ru')}», код ${gift.code}`,
+      `Получательница: ${recipient.email}`,
+      order ? `Подарила: ${order.email}, заказ ${receiptNumber(order.id)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
   );
 }

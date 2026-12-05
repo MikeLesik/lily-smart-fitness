@@ -12,10 +12,10 @@
 (function () {
   'use strict';
 
-  // Версия этого файла: то же число, что в адресе account.js?v=20 на обеих страницах кабинета
+  // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 22;
+  var VERSION = 23;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -96,6 +96,9 @@
       paidAll: 'Оплата прошла. Все программы открыты, письмо со входом отправили на почту.',
       orders: 'Покупки',
       receipt: 'Чек',
+      giftOrder: 'Подарок: {title}',
+      giftCertificate: 'Сертификат',
+      giftRedeemed: 'код активирован',
       receiptNo: '№ {number}',
       receiptTotal: 'Итого оплачено',
       receiptBuyer: 'Покупательница: {email}',
@@ -202,6 +205,9 @@
       paidAll: 'Payment received. All programs are open, and we have emailed you a sign-in link.',
       orders: 'Purchases',
       receipt: 'Receipt',
+      giftOrder: 'Gift: {title}',
+      giftCertificate: 'Certificate',
+      giftRedeemed: 'code redeemed',
       receiptNo: 'No. {number}',
       receiptTotal: 'Total paid',
       receiptBuyer: 'Customer: {email}',
@@ -1329,14 +1335,20 @@
 
     var purchases = items.length
       ? '<ul class="cab-list">' + items.join('') + '</ul>'
-      : (state.orders && state.orders.length)
+      // Купленный подарок доступа покупательнице не даёт: такие заказы не делают её «бывшей покупательницей»
+      : (state.orders || []).some(function (o) { return !o.gift; })
         ? '<p class="cab-text">' + esc(t.noAccess) + '</p>'
         : '<p class="cab-text">' + esc(free ? t.noPurchasesFree : t.noPurchases) + '</p>' +
         (free ? '<div class="cab-actions cab-empty-actions"><a class="cab-secondary" href="#/c/' + esc(free.slug) + '">' + esc(L(free.title)) + '</a></div>' : '');
 
     var orders = (state.orders || []).filter(function (o) { return o.status !== 'refunded'; }).map(function (o) {
-      var note = price({ amount: o.amount, currency: o.currency }) + SEP + date(o.createdAt);
+      var note = price({ amount: o.amount, currency: o.currency }) + SEP + date(o.createdAt) +
+        (o.gift && o.gift.status === 'redeemed' ? SEP + t.giftRedeemed : '');
       var link = SEP + '<a class="cab-inline-link" href="#/receipt/' + esc(o.id) + '">' + esc(t.receipt) + '</a>';
+      // Подарок: ссылка на страницу сертификата с кодом (её можно переслать или распечатать)
+      if (o.gift && o.gift.token) {
+        link += SEP + '<a class="cab-inline-link" href="' + esc(BASE + '/gift/certificate/?t=' + encodeURIComponent(o.gift.token)) + '">' + esc(t.giftCertificate) + '</a>';
+      }
       return '<li><span class="cab-list-value">' + esc(orderName(o)) + '</span><span class="cab-list-note">' + esc(note) + link + '</span></li>';
     });
 
@@ -1358,10 +1370,14 @@
 
   /** Название покупки: из заказа (сервер помнит и снятые с сайта программы), иначе из каталога. */
   function orderName(o) {
-    if (o.title) return L(o.title);
-    if (o.scope === 'all') return t.allPrograms;
-    var cat = findCategory(o.scope);
-    return cat ? L(cat.title) : o.scope;
+    var name;
+    if (o.title) name = L(o.title);
+    else if (o.scope === 'all') name = t.allPrograms;
+    else {
+      var cat = findCategory(o.scope);
+      name = cat ? L(cat.title) : o.scope;
+    }
+    return o.gift ? fmt(t.giftOrder, { title: name }) : name;
   }
 
   /**

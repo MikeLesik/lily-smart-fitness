@@ -542,6 +542,9 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
   const russia =
     `<p class="prg-pay-note"><a href="${esc(telegramLink(fmt(t.telegramRussia, { title })))}" target="_blank" rel="noopener" data-russia-pay>` +
     `${esc(t.russiaPay)}</a>${esc(t.russiaPayTail)}</p>`;
+  // Подарочный сертификат: страница /gift/ с этой программой
+  const gift =
+    `<p class="prg-pay-note"><a href="${t.prefix}/gift/?program=${encodeURIComponent(cat.slug)}" data-gift-link>${esc(t.giftLink)}</a>${esc(t.giftTail)}</p>`;
   const bundleTitle = deal ? loc(deal.bundle.title, lang) || t.bundleTitle : '';
   return (
     `<section class="prg-section prg-buy" id="buy" aria-labelledby="prg-buy-title">` +
@@ -558,6 +561,7 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
       .map((p) => `<li>${esc(p)}</li>`)
       .join('')}</ul>` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${askLink(lang, title, 'cab-secondary')}</div>` +
+    gift +
     russia +
     (deal && deal.sum && !deal.soon
       ? `<p class="prg-bundle-offer">${buyButton(deal.bundle.slug, bundleTitle, deal.price, fmt(t.bundleOffer, { price: deal.price, sum: deal.sum }), 'cab-link')}</p>`

@@ -73,6 +73,14 @@
 
   var SOURCE = { stripe: 'покупка', manual: 'вручную', free: 'бесплатно' };
 
+  // Подарочный код к заказу: кто и когда активировал или до какого дня ждёт
+  function giftLine(g) {
+    if (g.status === 'redeemed') return 'код ' + g.code + ' · активировала ' + (g.redeemedBy || '?') + ' ' + date(g.redeemedAt);
+    if (g.status === 'cancelled') return 'код ' + g.code + ' · отменён';
+    if (g.validUntil && g.validUntil * 1000 < Date.now()) return 'код ' + g.code + ' · не активирован, срок вышел ' + date(g.validUntil);
+    return 'код ' + g.code + ' · ждёт активации до ' + date(g.validUntil);
+  }
+
   function scopeTitle(scope) {
     var item = catalog.categories.concat(catalog.bundles).find(function (c) { return c.slug === scope; });
     return item ? item.title.ru : scope;
@@ -201,7 +209,7 @@
       ? '<h3 class="adm-h3">Последние покупки</h3><ul class="adm-rows">' + d.recent.map(function (o) {
           var refunded = o.status === 'refunded';
           return '<li class="adm-row' + (refunded ? ' adm-row--off' : '') + '">' +
-            '<span class="adm-row-main"><span class="adm-row-title">' + esc(o.items.map(scopeTitle).join(', ') || 'заказ') + '</span>' +
+            '<span class="adm-row-main"><span class="adm-row-title">' + esc((o.gift ? 'Подарок: ' : '') + (o.items.map(scopeTitle).join(', ') || 'заказ')) + '</span>' +
               '<span class="adm-row-sub">' + esc(o.email) + '</span></span>' +
             '<span class="adm-row-side"><span class="adm-row-title">' + esc(money(o.amount, o.currency)) + '</span>' +
               '<span class="adm-row-sub">' + esc(refunded ? 'возврат · ' + shortDate(o.createdAt) : shortDate(o.createdAt)) + '</span></span>' +
@@ -672,14 +680,15 @@
       var active = e.status === 'active' && !expired;
       var term = e.expiresAt ? (expired ? ' · закончился ' : ' · до ') + date(e.expiresAt) : '';
       return '<li class="adm-line' + (active ? '' : ' adm-line--off') + '">' +
-        '<span>' + esc(scopeTitle(e.scope)) + ' <span class="adm-row-sub">' + esc(SOURCE[e.source] || e.source) + esc(term) + (e.status === 'active' ? '' : ' · отозван') + '</span></span>' +
+        '<span>' + esc(scopeTitle(e.scope)) + ' <span class="adm-row-sub">' + esc(e.giftCode ? 'подарок, код ' + e.giftCode : (SOURCE[e.source] || e.source)) + esc(term) + (e.status === 'active' ? '' : ' · отозван') + '</span></span>' +
         (active ? '<button type="button" class="adm-link" data-revoke="' + esc(e.id) + '" data-label="' + esc(scopeTitle(e.scope) + ' для ' + u.email) + '">Отозвать</button>' : '') +
       '</li>';
     }).join('');
     var orders = u.orders.map(function (o) {
       return '<li class="adm-line' + (o.status === 'refunded' ? ' adm-line--off' : '') + '">' +
-        '<span>' + esc(scopeTitle(o.scope)) + ' <span class="adm-row-sub">' + esc(money(o.amount, o.currency)) + ' · ' +
-        esc(o.status === 'refunded' ? 'отменён' : 'оплачено') + ' · ' + esc(date(o.createdAt)) + '</span></span>' +
+        '<span>' + esc((o.gift ? 'Подарок: ' : '') + scopeTitle(o.scope)) + ' <span class="adm-row-sub">' + esc(money(o.amount, o.currency)) + ' · ' +
+        esc(o.status === 'refunded' ? 'отменён' : 'оплачено') + ' · ' + esc(date(o.createdAt)) + '</span>' +
+        (o.gift ? '<span class="adm-row-sub adm-gift">' + esc(giftLine(o.gift)) + '</span>' : '') + '</span>' +
         (o.receiptUrl ? '<a class="adm-link" href="' + esc(o.receiptUrl) + '" target="_blank" rel="noopener">Чек</a>' : '') + '</li>';
     }).join('');
     var head = '<div class="adm-person-head"><div class="adm-row-title adm-email">' + esc(u.email) + '</div>' +

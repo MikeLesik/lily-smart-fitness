@@ -595,6 +595,11 @@
   text-decoration-color: var(--taupe);
 }
 
+/* Строка подарочного кода под заказом-подарком */
+.adm-line .adm-gift {
+  display: block;
+}
+
 /* ---------- Выдать доступ ---------- */
 
 .adm-form {

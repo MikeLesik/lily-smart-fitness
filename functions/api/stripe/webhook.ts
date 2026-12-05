@@ -76,7 +76,7 @@ async function handle(
     if (charge.payment_intent && charge.refunded) {
       const revoked = await revokeByPaymentIntent(env, charge.payment_intent);
       ours = Boolean(revoked);
-      if (revoked?.changed) waitUntil(onRefund(env, revoked.order));
+      if (revoked?.changed) waitUntil(onRefund(env, revoked.order, revoked.gift));
     }
   }
 

@@ -25,7 +25,8 @@ const EVENTS: Record<string, string> = {
   buy_open: 'buy_open',
 };
 
-const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign'] as const;
+/** kind: 'gift' у checkout_start со страницы подарка (js/gift.js). */
+const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign', 'kind'] as const;
 
 /** Номер посетителя из браузера (analytics.js: 16 случайных байт в hex, хранится до 13 месяцев). */
 const VISITOR = /^[a-f0-9]{32}$/;

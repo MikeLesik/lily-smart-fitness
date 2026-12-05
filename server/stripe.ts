@@ -83,14 +83,23 @@ const priceCache = new Map<string, string>();
 
 export type Locale = 'ru' | 'en';
 
-/** Товар на языке покупательницы: lily_<scope> (RU), lily_<scope>_en (EN), чтобы Stripe показал название на её языке. */
-function productKey(item: Sellable, locale: Locale): string {
-  return locale === 'en' ? `${BRAND}_${item.scope}_en` : `${BRAND}_${item.scope}`;
+/**
+ * Товар на языке покупательницы: lily_<scope> (RU), lily_<scope>_en (EN), чтобы Stripe показал название на её языке.
+ * Подарок отдельным товаром (lily_<scope>_gift, lily_<scope>_gift_en): на странице оплаты и в отчётах Stripe он «Подарок: …».
+ */
+function productKey(item: Sellable, locale: Locale, gift = false): string {
+  return `${BRAND}_${item.scope}${gift ? '_gift' : ''}${locale === 'en' ? '_en' : ''}`;
+}
+
+function productName(item: Sellable, locale: Locale, gift: boolean): string {
+  const title = (locale === 'en' && item.title.en) || item.title.ru;
+  if (!gift) return title;
+  return locale === 'en' ? `Gift: ${title}` : `Подарок: ${title}`;
 }
 
 /** <товар>_<amount>_<currency>: новая цена в каталоге = новый ключ = новая Price в Stripe. */
-export function lookupKey(item: Sellable, locale: Locale = 'ru'): string {
-  return `${productKey(item, locale)}_${item.price.amount}_${item.price.currency.toLowerCase()}`;
+export function lookupKey(item: Sellable, locale: Locale = 'ru', gift = false): string {
+  return `${productKey(item, locale, gift)}_${item.price.amount}_${item.price.currency.toLowerCase()}`;
 }
 
 async function findPrice(env: Env, key: string): Promise<string | null> {
@@ -106,23 +115,23 @@ async function findPrice(env: Env, key: string): Promise<string | null> {
  * Находит или создаёт в Stripe товар lily_<scope> и цену с lookup_key из каталога.
  * Так источником цены остаётся content/catalog.json, а в Stripe ничего не заводится руками.
  */
-export async function ensurePrice(env: Env, item: Sellable, locale: Locale = 'ru'): Promise<string> {
-  const key = lookupKey(item, locale);
+export async function ensurePrice(env: Env, item: Sellable, locale: Locale = 'ru', gift = false): Promise<string> {
+  const key = lookupKey(item, locale, gift);
   const cacheKey = `${env.STRIPE_SECRET_KEY}|${key}`;
   const cached = priceCache.get(cacheKey);
   if (cached) return cached;
 
   let priceId = await findPrice(env, key);
   if (!priceId) {
-    const productId = productKey(item, locale);
+    const productId = productKey(item, locale, gift);
     try {
       await stripeRequest(env, 'GET', `/v1/products/${productId}`);
     } catch (err) {
       if (!(err instanceof StripeError) || err.status !== 404) throw err;
       await stripeRequest(env, 'POST', '/v1/products', {
         id: productId,
-        name: (locale === 'en' && item.title.en) || item.title.ru,
-        metadata: { brand: BRAND, scope: item.scope },
+        name: productName(item, locale, gift),
+        metadata: { brand: BRAND, scope: item.scope, ...(gift ? { kind: 'gift' } : {}) },
       });
     }
     try {
@@ -177,6 +186,11 @@ export interface CheckoutInput {
    * 'wallet': кнопки Apple Pay и Google Pay в окне покупки на сайте, в ответе client_secret.
    */
   ui?: 'page' | 'wallet';
+  /**
+   * Подарок: оплата без права для плательщицы, после оплаты создаётся код (server/gifts.ts).
+   * Только страница оплаты Stripe (ui 'page'). Почта = куда придёт сертификат.
+   */
+  gift?: boolean;
 }
 
 /**
@@ -201,9 +215,11 @@ export function walletConfig(env: Env): { key: string } | null {
 }
 
 export async function createCheckoutSession(env: Env, input: CheckoutInput): Promise<CheckoutSession> {
-  const price = await ensurePrice(env, input.item, input.locale);
-  const wallet = input.ui === 'wallet';
-  const metadata = { brand: BRAND, scope: input.item.scope, locale: input.locale, ...input.utm, ...(wallet ? { ui: 'wallet' } : {}) };
+  const gift = Boolean(input.gift);
+  const wallet = input.ui === 'wallet' && !gift;
+  const price = await ensurePrice(env, input.item, input.locale, gift);
+  const kind = gift ? { kind: 'gift' } : {};
+  const metadata = { brand: BRAND, scope: input.item.scope, locale: input.locale, ...input.utm, ...(wallet ? { ui: 'wallet' } : {}), ...kind };
   const prefix = input.locale === 'en' ? '/en' : '';
   const returnTo = `${input.origin}/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}`;
   const common = {
@@ -214,7 +230,7 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
     client_reference_id: input.userId,
     metadata,
     payment_intent_data: {
-      metadata: { brand: BRAND, scope: input.item.scope },
+      metadata: { brand: BRAND, scope: input.item.scope, ...kind },
       statement_descriptor_suffix: 'LILY COACH',
     },
     // Промокоды выключены: аккаунт общий с Restore Lab, его код без привязки к товарам сработал бы и здесь.
@@ -244,7 +260,12 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
   return stripeRequest<CheckoutSession>(env, 'POST', '/v1/checkout/sessions', {
     ...common,
     success_url: returnTo,
-    cancel_url: `${input.origin}${prefix}/checkout/cancel/?scope=${encodeURIComponent(input.item.scope)}`,
+    // Подарок: отказ от оплаты возвращает на страницу подарка с той же программой
+    cancel_url: gift
+      ? `${input.origin}${prefix}/gift/?program=${encodeURIComponent(input.item.scope)}`
+      : `${input.origin}${prefix}/checkout/cancel/?scope=${encodeURIComponent(input.item.scope)}`,
+    // Над кнопкой оплаты: это подарок, код придёт на почту
+    custom_text: gift ? { submit: { message: giftSubmitText(input.item, input.locale) } } : undefined,
     // Оформление страницы оплаты под lily.coach (аккаунт общий с Restore Lab).
     branding_settings: {
       display_name: 'Lily',
@@ -255,6 +276,15 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
       logo: { type: 'url', url: 'https://lily.coach/assets/images/apple-touch-icon.png' },
     },
   });
+}
+
+/** Строка над кнопкой оплаты подарка на странице Stripe (до 1200 знаков). */
+function giftSubmitText(item: Sellable, locale: Locale): string {
+  const days = item.accessDays;
+  if (locale === 'en') {
+    return `This is a gift. After payment you will get a certificate with a code by email.${days ? ` The ${days} days of access start when the code is activated.` : ''}`;
+  }
+  return `Это подарок. После оплаты на почту придёт сертификат с кодом.${days ? ` ${days} дней доступа начнутся, когда код активируют.` : ''}`;
 }
 
 export function retrieveCheckoutSession(env: Env, id: string): Promise<CheckoutSession> {

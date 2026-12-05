@@ -20,7 +20,10 @@ function cleanUtm(raw: unknown): Record<string, string> {
 }
 
 /**
- * POST { scope, email?, utm?, locale?, ui? } → { url } Stripe Checkout.
+ * POST { scope, email?, utm?, locale?, ui?, gift? } → { url } Stripe Checkout.
+ * gift: true — подарок (server/gifts.ts): после оплаты придёт сертификат с кодом, плательщице доступ не открывается.
+ * Поэтому у подарка нет проверки «уже куплено», а почта нужна только для письма с сертификатом: вошедшая может указать
+ * любую (без своей почты в теле берётся почта кабинета). Подарок только через страницу оплаты Stripe, без кошелька в окне.
  * Регистрация до оплаты не нужна: гостю достаточно email. Вошедшая платит со своим email.
  * ui: "wallet" → { clientSecret }: сессия для кнопок Apple Pay и Google Pay в окне покупки (без страницы Stripe).
  * Гостье почта здесь не нужна: её передаёт кошелёк, поле email в этом режиме не читается.
@@ -28,8 +31,10 @@ function cleanUtm(raw: unknown): Record<string, string> {
  * 429, 502 stripe_error, 503 payments_unavailable | wallets_unavailable (нет публичного ключа Stripe).
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
-  const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string; ui: string }>(request);
+  const body = await readJson<{ scope: string; email: string; utm: unknown; locale: string; ui: string; gift: boolean }>(request);
+  const gift = body.gift === true;
   const wallet = body.ui === 'wallet';
+  if (gift && wallet) return json({ error: 'invalid_ui' }, 400);
   // Сессия кошелька создаётся при каждом открытии окна покупки, поэтому у неё свой счётчик: он не съедает попытки оплаты.
   const allowed = wallet
     ? await hit(env, `checkout-wallet:ip:${clientIp(request)}`, 60, HOUR)
@@ -41,10 +46,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   if (item.comingSoon) return json({ error: 'coming_soon' }, 409);
 
   const user = await getSessionUser(env, request);
-  const email = user?.email ?? (wallet ? null : normalizeEmail(body.email));
+  const email = gift
+    ? (body.email ? normalizeEmail(body.email) : user?.email ?? null)
+    : user?.email ?? (wallet ? null : normalizeEmail(body.email));
   if (!email && !wallet) return json({ error: 'invalid_email' }, 400);
 
-  if (user) {
+  if (user && !gift) {
     const owned = await getActiveEntitlements(env, user.id);
     if (owned.some((e) => e.scope === 'all' || e.scope === item.scope)) return json({ error: 'already_owned' }, 409);
   }
@@ -63,6 +70,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
       // У программы с доступом до даты страница оплаты не живёт дольше самого доступа (обычный срок у Stripe 24 часа).
       expiresAt: item.accessEndsAt ? Math.min(nowSec() + 23 * HOUR, item.accessEndsAt) : undefined,
       ui: wallet ? 'wallet' : 'page',
+      gift,
     });
     if (wallet) {
       if (!session.client_secret) throw new StripeError(0, undefined, 'no client secret');
@@ -74,7 +82,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     const detail = err instanceof StripeError ? `${err.status} ${err.code} ${err.message}` : String(err);
     console.error('[checkout] stripe error', detail);
     // Кошелёк не открылся: оплата картой через страницу Stripe остаётся, но человек должен узнать.
-    const what = wallet ? 'Не создаётся оплата кошельком (кнопки Apple Pay и Google Pay не появятся, карта работает)' : 'Не открывается оплата';
+    const what = wallet
+      ? 'Не создаётся оплата кошельком (кнопки Apple Pay и Google Pay не появятся, карта работает)'
+      : gift
+        ? 'Не открывается оплата подарка'
+        : 'Не открывается оплата';
     waitUntil(alert(env, wallet ? 'checkout-wallet-stripe' : 'checkout-stripe', `${what} (${item.scope}): ${detail}`));
     return json({ error: 'stripe_error' }, 502);
   }

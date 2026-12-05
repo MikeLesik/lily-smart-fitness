@@ -3,7 +3,7 @@ import { nowSec } from '../../../server/db';
 import { adminEmails } from '../../../server/admin';
 import { createSession, getSessionUser } from '../../../server/session';
 import { retrieveCheckoutSession, StripeError } from '../../../server/stripe';
-import { claimCheckoutLogin, fulfillCheckoutSession, isUntouchedAccount } from '../../../server/orders';
+import { certificatePath, claimCheckoutLogin, fulfillCheckoutSession, isUntouchedAccount } from '../../../server/orders';
 import { ensurePurchaseEmail, onNewPurchase } from '../../../server/purchase';
 import { issueLoginCode } from '../../../server/login-flow';
 import { alert } from '../../../server/telegram';
@@ -58,6 +58,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
 
   if (r.result === 'created') waitUntil(onNewPurchase(env, r, session, url.origin));
   else if (!r.order.purchase_email_at) waitUntil(ensurePurchaseEmail(env, r.order, r.scope, locale, url.origin, r.expiresAt));
+
+  // Подарок: вход в кабинет не нужен (доступа у плательщицы нет), сразу страница сертификата с кодом.
+  if (r.gift) return redirect(`${certificatePath(r.gift.token, r.gift.locale)}&paid=1`);
 
   const target = r.scope === 'all' ? `${prefix}/account/?paid=all#/` : `${prefix}/account/?paid=${r.scope}#/c/${r.scope}`;
   // Покупала из своего кабинета: вход уже есть.

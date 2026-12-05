@@ -127,7 +127,7 @@ describe('CSV', () => {
     expect(res.headers.get('content-disposition')).toContain('buyers');
     const text = await res.text();
     const [header, ...rows] = text.replace(/^﻿/, '').trim().split('\r\n');
-    expect(header).toBe('email,created_at,scope,amount,currency,status,utm_source,utm_medium,utm_campaign,receipt_url');
+    expect(header).toBe('email,created_at,scope,amount,currency,status,utm_source,utm_medium,utm_campaign,receipt_url,gift_code,gift_status,gift_redeemed_by');
     const row = rows.find((r) => r.startsWith(s.customer_email))!;
     expect(row).toContain(',zaryadka,25.00,EUR,paid,instagram,reels,csv-test,');
   });

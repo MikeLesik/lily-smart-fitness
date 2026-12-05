@@ -19,6 +19,7 @@ const ru = {
   navPrograms: 'Программы',
   navFree: 'Бесплатный урок',
   navRecipes: 'Рецепты',
+  navGift: 'Подарить программу',
   navLogin: 'Войти',
   navMenu: 'Меню',
 
@@ -97,6 +98,9 @@ const ru = {
   russiaPay: 'Оплатить из России переводом',
   /** Продолжение строки после ссылки «Оплатить из России переводом». */
   russiaPayTail: ' в рублях. Доступ Лиля откроет вручную.',
+  /** Строка под кнопками блока покупки: подарочный сертификат (страница /gift/). */
+  giftLink: 'Подарить программу',
+  giftTail: ': код придёт тебе на почту, доступ начнётся с активации.',
   stickyLabel: 'Покупка программы',
   bundleOffer: 'Или все программы за {price} вместо {sum}',
 
@@ -214,6 +218,7 @@ const en: Strings = {
   navPrograms: 'Programs',
   navFree: 'Free lesson',
   navRecipes: 'Recipes',
+  navGift: 'Gift a program',
   navLogin: 'Sign in',
   navMenu: 'Menu',
 
@@ -284,6 +289,8 @@ const en: Strings = {
   ],
   russiaPay: 'Pay by transfer from Russia',
   russiaPayTail: ' in rubles. Lily will open your access manually.',
+  giftLink: 'Gift this program',
+  giftTail: ': a code by email.',
   stickyLabel: 'Buy the program',
   bundleOffer: 'Or get all programs for {price} instead of {sum}',
 

@@ -60,7 +60,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       .bind(week)
       .first<{ total: number; week: number | null }>(),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM chat_leads WHERE status = 'new'`).first<{ n: number }>(),
-    env.DB.prepare('SELECT email, items, amount, currency, status, created_at FROM orders ORDER BY created_at DESC LIMIT 6').all<{
+    env.DB.prepare(
+      `SELECT o.email, o.items, o.amount, o.currency, o.status, o.created_at, EXISTS (SELECT 1 FROM gifts g WHERE g.order_id = o.id) AS gift
+       FROM orders o ORDER BY o.created_at DESC LIMIT 6`,
+    ).all<{
+      gift: number;
       email: string;
       items: string;
       amount: number;
@@ -99,6 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       currency: o.currency,
       status: o.status,
       createdAt: o.created_at,
+      ...(o.gift ? { gift: true } : {}),
     })),
   });
 };
