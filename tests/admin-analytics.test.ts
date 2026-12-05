@@ -2,7 +2,7 @@
 // PostHog подменён: проверяем, что уходит в него (ключ, проект, запросы) и как ответ раскладывается для админки.
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate } from '../functions/api/admin/analytics';
+import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate, NOT_PEOPLE } from '../functions/api/admin/analytics';
 import { resetPosthogCache } from '../server/posthog-query';
 import { call, freshEmail, loginAs } from './helpers';
 
@@ -121,6 +121,8 @@ describe('GET /api/admin/analytics', () => {
     // Только боевой сайт и без людей, заходивших админом
     expect(queries.every((q) => q.json.query.query.includes("properties.environment = 'production'"))).toBe(true);
     expect(queries.every((q) => q.json.query.query.includes("toString(properties.internal) = 'true'"))).toBe(true);
+    // и без роботов и встроенного браузера Claude
+    expect(queries.every((q) => q.json.query.query.includes(`'${NOT_PEOPLE}'`))).toBe(true);
 
     expect(body.funnel).toEqual({ visitors: 50, program: 19, preview: 7, buy: 7, checkout: 4, bought: 1 });
     expect(body.visitors).toEqual({ total: 50, previous: 40 });
@@ -149,6 +151,28 @@ describe('GET /api/admin/analytics', () => {
     expect(body.error).toBe('posthog');
     expect(body.funnel).toBeUndefined();
     expect(body.daily).toHaveLength(7);
+  });
+
+  it('не люди: встроенный браузер Claude и роботы; телефоны и браузер Instagram остаются', () => {
+    const re = new RegExp(NOT_PEOPLE);
+    const notPeople = [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/7.37095.0 Chrome/156.0.8078.100 Safari/537.36',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/136.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
+      'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))',
+      'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    ];
+    const people = [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/24B15 Instagram 400.0.0.0.0 (iPhone16,2; iOS 27_2_1; ru_RU; ru)',
+      'Mozilla/5.0 (Linux; Android 12; LM-K520 Build/SKQ1.211103.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/156.0.0.0 Mobile Safari/537.36 Instagram 400.0.0.0.0 Android',
+      'Mozilla/5.0 (Linux; Android 11; CUBOT_X30 Build/RP1A.200720.011) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36',
+      'Mozilla/5.0 (Linux; arm_64; Android 17; SM-S731B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.8037.62 YaBrowser/26.10.1 Mobile Safari/537.36',
+    ];
+    for (const ua of notPeople) expect(re.test(ua.toLowerCase()), ua).toBe(true);
+    for (const ua of people) expect(re.test(ua.toLowerCase()), ua).toBe(false);
   });
 
   it('источник: метка utm, браузер Instagram, сайт перехода, прямой заход', () => {

@@ -18,7 +18,8 @@ import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-qu
  *   sources: [{ source, visitors, program, preview, buy, checkout, bought }] — откуда пришли (по первому заходу в периоде);
  *   chat: { opens, people, messages, leads } — окно «Задать вопрос».
  * }
- * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом.
+ * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом,
+ * а также роботы и встроенный браузер приложения Claude (NOT_PEOPLE, по строке браузера).
  * Человек в PostHog: номер браузера, склеенный с учёткой после входа, поэтому «зашла гостьей и купила» это один человек.
  */
 
@@ -58,13 +59,23 @@ const SOURCE = `multiIf(
   lower(toString(properties.$referring_domain))
 )`;
 
-/** Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера). */
+/**
+ * Строка браузера, которая не человек (с 05.12.2026, Михаил: «убери» наши проверки из статистики):
+ * встроенный браузер приложения Claude (Claude/…), поисковые и рекламные роботы (bingbot/, AhrefsBot/, Googlebot/,
+ * сборщики Meta), безголовый Chrome. «bot» только с / или ; после него: у телефонов Cubot в строке «CUBOT_».
+ * Синтаксис RE2 (HogQL match), сверяется в тестах обычным RegExp.
+ */
+export const NOT_PEOPLE = 'claude/|bot[/;]|crawler|spider|headless|lighthouse|facebookexternalhit|meta-(webindexer|external)';
+
+/** Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера), без роботов и Claude. */
 function base(from: number): string {
   return `timestamp >= fromUnixTimestamp(${from})
     AND properties.environment = 'production'
     AND person_id NOT IN (
       SELECT DISTINCT person_id FROM events
-      WHERE toString(properties.internal) = 'true' AND timestamp >= fromUnixTimestamp(${from - 180 * DAY})
+      WHERE timestamp >= fromUnixTimestamp(${from - 180 * DAY})
+        AND (toString(properties.internal) = 'true'
+          OR match(lower(ifNull(toString(properties.$raw_user_agent), '')), '${NOT_PEOPLE}'))
     )`;
 }
 
