@@ -74,6 +74,17 @@ export async function giftByToken(env: Env, token: string): Promise<(Gift & { or
 }
 
 /**
+ * До какого момента код можно активировать: год с оплаты. У программы с доступом до даты (accessUntil) не позже
+ * конца доступа: код, активированный после этой даты, открыл бы уже закрытую программу.
+ */
+export function giftValidUntil(scope: string, paidAt: number): number {
+  const year = paidAt + GIFT_VALID_DAYS * 86400;
+  const cat = catalog.categories.find((c) => c.slug === scope);
+  const end = cat?.accessUntil ? accessExpiresAt(scope, paidAt) : null;
+  return end ? Math.min(year, end) : year;
+}
+
+/**
  * Подарок к оплаченному заказу. Идемпотентно: повтор (вебхук после возврата из Stripe) отдаёт тот же подарок.
  * Совпадение кода с чужим (почти невозможно) даёт новую попытку с другим кодом.
  */
@@ -86,18 +97,12 @@ export async function ensureGift(env: Env, orderId: string, scope: string, local
        VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)
        ON CONFLICT DO NOTHING`,
     )
-      .bind(crypto.randomUUID(), newGiftCode(), randomToken(), scope, orderId, locale === 'en' ? 'en' : 'ru', paidAt + GIFT_VALID_DAYS * 86400, paidAt)
+      .bind(crypto.randomUUID(), newGiftCode(), randomToken(), scope, orderId, locale === 'en' ? 'en' : 'ru', giftValidUntil(scope, paidAt), paidAt)
       .run();
   }
   const gift = await giftByOrder(env, orderId);
   if (!gift) throw new Error(`gift for order ${orderId} not created`);
   return gift;
-}
-
-/** Полный возврат заказа подарка: неактивированный код больше не сработает. Активированный закрывает revokeByPaymentIntent. */
-export async function cancelGiftForOrder(env: Env, orderId: string): Promise<Gift | null> {
-  await env.DB.prepare("UPDATE gifts SET status = 'cancelled' WHERE order_id = ? AND status = 'active'").bind(orderId).run();
-  return giftByOrder(env, orderId);
 }
 
 /** Срок доступа программы для текстов подарка: дни с активации, дата конца или ничего (бессрочно). */
@@ -124,11 +129,16 @@ export async function checkGift(env: Env, code: string): Promise<RedeemResult | 
   return { result: 'ok', gift };
 }
 
-async function entitlementExpiry(env: Env, gift: Gift, userId: string): Promise<number | null> {
-  const row = await env.DB.prepare('SELECT expires_at FROM entitlements WHERE order_id = ? AND scope = ? AND user_id = ?')
+/**
+ * Код уже активирован этой вошедшей: её право ещё действует (already_yours) или закрыто возвратом
+ * либо отозвано в админке (cancelled). Без проверки возвращённый подарок отвечал «программа уже в твоём кабинете».
+ */
+async function alreadyRedeemed(env: Env, gift: Gift, userId: string): Promise<RedeemResult> {
+  const row = await env.DB.prepare('SELECT expires_at, status FROM entitlements WHERE order_id = ? AND scope = ? AND user_id = ?')
     .bind(gift.order_id, gift.scope, userId)
-    .first<{ expires_at: number | null }>();
-  return row?.expires_at ?? null;
+    .first<{ expires_at: number | null; status: string }>();
+  if (!row || row.status !== 'active') return { result: 'cancelled' };
+  return { result: 'already_yours', gift, expiresAt: row.expires_at };
 }
 
 /**
@@ -140,7 +150,7 @@ export async function redeemGift(env: Env, user: User, code: string): Promise<Re
   const gift = await giftByCode(env, code);
   if (!gift) return { result: 'invalid' };
   if (gift.status === 'redeemed') {
-    return gift.redeemed_by === user.id ? { result: 'already_yours', gift, expiresAt: await entitlementExpiry(env, gift, user.id) } : { result: 'used' };
+    return gift.redeemed_by === user.id ? alreadyRedeemed(env, gift, user.id) : { result: 'used' };
   }
   if (gift.status === 'cancelled') return { result: 'cancelled' };
   const now = nowSec();
@@ -151,6 +161,8 @@ export async function redeemGift(env: Env, user: User, code: string): Promise<Re
   if (owned.some((e) => e.scope === gift.scope || e.scope === 'all')) return { result: 'already_owned', gift };
 
   const expiresAt = accessExpiresAt(gift.scope, now);
+  // Доступ программы уже кончился (accessUntil в прошлом): код не тратим, открывать нечего
+  if (expiresAt !== null && expiresAt <= now) return { result: 'expired' };
   const [claim] = await env.DB.batch([
     env.DB.prepare("UPDATE gifts SET status = 'redeemed', redeemed_by = ?1, redeemed_at = ?2 WHERE id = ?3 AND status = 'active'").bind(user.id, now, gift.id),
     env.DB.prepare(
@@ -162,9 +174,7 @@ export async function redeemGift(env: Env, user: User, code: string): Promise<Re
   if (!claim.meta.changes) {
     // Кто-то успел раньше: эта же вошедшая (второе нажатие) или другая
     const fresh = await giftByCode(env, code);
-    if (fresh?.status === 'redeemed' && fresh.redeemed_by === user.id) {
-      return { result: 'already_yours', gift: fresh, expiresAt: await entitlementExpiry(env, fresh, user.id) };
-    }
+    if (fresh?.status === 'redeemed' && fresh.redeemed_by === user.id) return alreadyRedeemed(env, fresh, user.id);
     return { result: fresh?.status === 'cancelled' ? 'cancelled' : 'used' };
   }
   return { result: 'redeemed', gift: { ...gift, status: 'redeemed', redeemed_by: user.id, redeemed_at: now }, expiresAt };

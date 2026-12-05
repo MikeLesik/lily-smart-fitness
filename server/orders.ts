@@ -2,7 +2,7 @@ import type { Env } from './env';
 import { accessExpiresAt, scopeTitle } from './catalog';
 import { getOrCreateUser, nowSec, type User } from './db';
 import { BRAND, type CheckoutSession } from './stripe';
-import { cancelGiftForOrder, ensureGift, type Gift } from './gifts';
+import { ensureGift, giftByOrder, type Gift } from './gifts';
 
 export interface Order {
   id: string;
@@ -109,7 +109,11 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
     .run();
 
   const order = (await getOrderBySession(env, s.id))!;
-  if (order.status !== 'paid') return { result: 'exists', order, user, scope, expiresAt: null };
+  if (order.status !== 'paid') {
+    // Возвращённый заказ: права не выдаём. У подарка отдаём его код, чтобы ссылка возврата вела на сертификат («отменён»).
+    const gift = s.metadata?.kind === 'gift' ? await giftByOrder(env, order.id) : null;
+    return { result: 'exists', order, user, scope, expiresAt: null, ...(gift ? { gift } : {}) };
+  }
 
   const receipt = receiptUrl(s);
   if (receipt && !order.receipt_url) {
@@ -148,11 +152,15 @@ export async function revokeByPaymentIntent(
 ): Promise<{ order: Order; changed: boolean; gift: Gift | null } | null> {
   const order = await env.DB.prepare('SELECT * FROM orders WHERE stripe_payment_intent = ?').bind(paymentIntent).first<Order>();
   if (!order) return null;
+  // Одной транзакцией: код отменяется раньше, чем закрываются права. Активация, которая идёт в ту же секунду,
+  // либо успела до возврата (её право закроется здесь), либо уже видит отменённый код. Отдельным запросом после
+  // пакета код оставался рабочим на мгновение, и активация в этот промежуток давала доступ по возвращённому заказу.
   await env.DB.batch([
     env.DB.prepare("UPDATE orders SET status = 'refunded' WHERE id = ?").bind(order.id),
+    env.DB.prepare("UPDATE gifts SET status = 'cancelled' WHERE order_id = ? AND status = 'active'").bind(order.id),
     env.DB.prepare("UPDATE entitlements SET status = 'revoked' WHERE order_id = ?").bind(order.id),
   ]);
-  const gift = await cancelGiftForOrder(env, order.id);
+  const gift = await giftByOrder(env, order.id);
   return { order, changed: order.status !== 'refunded', gift };
 }
 

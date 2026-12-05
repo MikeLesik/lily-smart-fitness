@@ -82,6 +82,24 @@ describe('подарить программу', () => {
     expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_gift');
   });
 
+  it('вернулась со страницы Stripe кнопкой «Назад»: кнопка снова рабочая', async () => {
+    const s = new FakeServer().on('POST /api/checkout', { body: { url: 'https://checkout.stripe.com/c/pay/cs_gift' } });
+    await giftPage(s, { program: 'postpartum' });
+    setValue('[data-gift-form] input[type="email"]', 'giver@example.com');
+    submit('[data-gift-form]');
+    await flush();
+    const pay = $('[data-gift-pay]') as unknown as { disabled: boolean };
+    expect(pay.disabled).toBe(true);
+    const back = new win.Event('pageshow') as unknown as { persisted: boolean };
+    back.persisted = true;
+    win.dispatchEvent(back as unknown as Parameters<typeof win.dispatchEvent>[0]);
+    expect(pay.disabled).toBe(false);
+    expect(text($('[data-gift-pay]'))).toContain('59');
+    submit('[data-gift-form]');
+    await flush();
+    expect(s.count('POST /api/checkout')).toBe(2);
+  });
+
   it('вошедшей почта подставляется из кабинета', async () => {
     const s = new FakeServer().on('GET /api/me', { body: { user: { email: 'me@example.com' } } });
     await giftPage(s);
@@ -112,7 +130,7 @@ describe('получила подарок: код', () => {
   it('вернулась после входа: код из вкладки активируется сам, форма прячется', async () => {
     win.sessionStorage.setItem('lily_gift_code', 'LILY-ABCD-EFGH');
     const s = new FakeServer().on('POST /api/gift/redeem', {
-      body: { ok: true, scope: 'postpartum', title: { ru: 'Восстановление', en: 'Recovery' }, expiresAt: Date.UTC(2027, 1, 3) / 1000 },
+      body: { ok: true, scope: 'postpartum', title: { ru: 'Восстановление', en: 'Recovery' }, expiresAt: Date.UTC(2027, 1, 3, 12) / 1000 },
     });
     await giftPage(s, { url: '/gift/?redeem=1#redeem' });
     expect(s.calls.find((c) => c.path === '/api/gift/redeem')?.body).toEqual({ code: 'LILY-ABCD-EFGH' });
@@ -126,6 +144,13 @@ describe('получила подарок: код', () => {
     await giftPage(new FakeServer(), { url: '/gift/#LILY-ABCD-EFGH' });
     expect(($('#gift-code') as unknown as { value: string }).value).toBe('LILY-ABCD-EFGH');
     expect(win.location.hash).toBe('#redeem');
+  });
+
+  it('испорченный адрес после # не ломает страницу: код из вкладки всё равно активируется', async () => {
+    win.sessionStorage.setItem('lily_gift_code', 'LILY-ABCD-EFGH');
+    const s = new FakeServer().on('POST /api/gift/redeem', { body: { ok: true, scope: 'postpartum', title: { ru: 'Восстановление' }, expiresAt: null } });
+    await giftPage(s, { url: '/gift/?redeem=1#LILY%E0%A4' });
+    expect(s.count('POST /api/gift/redeem')).toBe(1);
   });
 
   it('программа уже есть: код не потрачен; неизвестный код помечает поле', async () => {
