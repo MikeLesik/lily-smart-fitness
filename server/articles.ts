@@ -19,6 +19,8 @@ export interface Article {
   description: string;
   /** Первый абзац: короткий ответ на вопрос из заголовка. */
   lead: string;
+  /** Фото под первым абзацем: только реальные фото Лили. phone: уменьшенная копия для телефона; source: пост, откуда фото. */
+  image?: { src: string; phone?: string; width: number; height: number; alt: string; caption: string; source?: string };
   blocks: ArticleBlock[];
 }
 

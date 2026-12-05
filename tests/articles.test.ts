@@ -46,6 +46,11 @@ describe('статьи', () => {
     expect(html).toContain('<p class="art-lead">Живот после родов чаще всего держится не из-за жира.');
     expect(html).toContain('<strong>Грудная клетка.</strong>');
     expect(html).toContain('<time datetime="2026-12-05">');
+    // фото Лили «до и после» под первым абзацем, с подписью, на телефоне уменьшенная копия
+    expect(html).toContain('<figure class="art-figure">');
+    expect(html).toContain('/assets/images/articles/zhivot-posle-rodov-720.webp?v=1');
+    expect(html).toContain('Лиля после родов, 31 октября 2022 года, и год спустя</figcaption>');
+    expect(html).toContain('<meta property="og:image" content="https://lily.coach/assets/images/articles/zhivot-posle-rodov.jpg?v=1">');
     expect(html).toContain('href="/free/"');
     const data = ld(html);
     expect(data['@type']).toBe('Article');

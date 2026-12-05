@@ -1626,6 +1626,28 @@ a.prg-item:hover .prg-item-title {
   max-width: 40rem;
 }
 
+.art-figure {
+  margin-top: 1.5rem;
+}
+
+.art-photo {
+  display: block;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--blush);
+}
+
+.art-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.art-caption {
+  margin-top: 0.5rem;
+  font-size: var(--text-xs);
+}
+
 .art-h2 {
   margin-top: 2rem;
 }
