@@ -3,6 +3,7 @@ import { json, readJson } from '../../../server/http';
 import { requireAdmin } from '../../../server/admin';
 import {
   botInfo,
+  botTokenMalformed,
   listChats,
   loadAvatar,
   recentChats,
@@ -44,6 +45,8 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
     alerts: c.alerts === 1,
     questions: c.questions === 1,
   }));
+  // Секрет записан, но ключа бота в нём нет (вставили не то): говорим прямо, чтобы ключ записали заново
+  if (botTokenMalformed(env)) return json({ configured: true, bot: null, chats, candidates: [], error: 'ключ бота записан неверно, запиши его заново' });
   if (!telegramConfigured(env)) return json({ configured: false, bot: null, chats, candidates: [] });
   try {
     const origin = new URL(request.url).origin;

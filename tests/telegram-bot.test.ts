@@ -195,3 +195,32 @@ describe('бот настраивается сам через проверку �
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('ключ бота с лишним текстом', () => {
+  it('пробелы, кавычки, «bot» и всё сообщение BotFather: сайт берёт из записанного только сам ключ', async () => {
+    for (const raw of [
+      ' 123456:AAH-abcdefghijklmnopqrstuvwxyz0123 ',
+      '"123456:AAH-abcdefghijklmnopqrstuvwxyz0123"',
+      'bot123456:AAH-abcdefghijklmnopqrstuvwxyz0123',
+      'Done! Use this token to access the HTTP API:\n123456:AAH-abcdefghijklmnopqrstuvwxyz0123\nKeep your token secure',
+    ]) {
+      const calls = mockTelegram();
+      const res = await update({ message: { chat: lily, text: '/start' } });
+      expect(res.status).toBe(200);
+      const boss = await loginAs('boss@example.com');
+      await call(telegramGet, { cookie: boss.cookie, env: { TELEGRAM_BOT_TOKEN: raw } as Partial<Env> });
+      expect(calls.length).toBeGreaterThan(0);
+      for (const c of calls) expect(c.path.startsWith('/bot123456:AAH-abcdefghijklmnopqrstuvwxyz0123/'), raw).toBe(true);
+      restore?.();
+      restore = null;
+    }
+  });
+
+  it('в секрете нет ничего похожего на ключ: админка так и говорит, в Telegram не ходим', async () => {
+    const calls = mockTelegram();
+    const boss = await loginAs('boss@example.com');
+    const body = await (await call(telegramGet, { cookie: boss.cookie, env: { TELEGRAM_BOT_TOKEN: 'не тот текст' } as Partial<Env> })).json<any>();
+    expect(body).toMatchObject({ configured: true, bot: null, error: 'ключ бота записан неверно, запиши его заново' });
+    expect(calls).toHaveLength(0);
+  });
+});

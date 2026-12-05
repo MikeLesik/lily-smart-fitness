@@ -29,17 +29,33 @@ export interface NotifyChat {
   created_at: number;
 }
 
+/**
+ * Ключ бота из секрета. При вставке в Терминал туда может попасть лишнее: пробел, кавычки, «bot» перед ключом
+ * или всё сообщение BotFather целиком (05.12.2026 так и вышло: Telegram отвечал «Not Found»). Поэтому из записанного
+ * текста берётся то, что похоже на ключ: число, двоеточие и буквы, цифры, «_» или «-». Нет такого: бот не настроен.
+ */
+export function botToken(env: Env): string | null {
+  const m = (env.TELEGRAM_BOT_TOKEN ?? '').match(/\d+:[A-Za-z0-9_-]{8,}/);
+  return m ? m[0] : null;
+}
+
+/** Секрет задан, но ключа в нём не нашлось: админка скажет об этом прямо. */
+export function botTokenMalformed(env: Env): boolean {
+  return Boolean(env.TELEGRAM_BOT_TOKEN) && !botToken(env);
+}
+
 export function telegramConfigured(env: Env): boolean {
-  return Boolean(env.TELEGRAM_BOT_TOKEN);
+  return Boolean(botToken(env));
 }
 
 /** Вызов Bot API. Адрес с ключом в ошибки и в лог не попадает. */
 export async function telegramCall<T>(env: Env, method: string, body: Record<string, unknown> = {}): Promise<T> {
-  if (!env.TELEGRAM_BOT_TOKEN) throw new TelegramError('not_configured');
+  const token = botToken(env);
+  if (!token) throw new TelegramError('not_configured');
   let res: Response;
   try {
     res = await fetchT(
-      `${API}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`,
+      `${API}/bot${token}/${method}`,
       { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
       8000,
     );
@@ -218,13 +234,14 @@ export async function statusText(env: Env, chatId: string): Promise<string> {
 
 /** Загрузка фото бота: Bot API принимает только новый файл JPG через multipart. */
 async function setProfilePhoto(env: Env, jpg: Blob): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN) throw new TelegramError('not_configured');
+  const token = botToken(env);
+  if (!token) throw new TelegramError('not_configured');
   const form = new FormData();
   form.append('photo', JSON.stringify({ type: 'static', photo: 'attach://avatar' }));
   form.append('avatar', jpg, 'avatar.jpg');
   let res: Response;
   try {
-    res = await fetchT(`${API}/bot${env.TELEGRAM_BOT_TOKEN}/setMyProfilePhoto`, { method: 'POST', body: form }, 15000);
+    res = await fetchT(`${API}/bot${token}/setMyProfilePhoto`, { method: 'POST', body: form }, 15000);
   } catch {
     throw new TelegramError('telegram unreachable');
   }
