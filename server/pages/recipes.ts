@@ -206,7 +206,8 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
       name: title,
       description: intro,
       image: [`${SITE}${photo}`],
-      author: { '@type': 'Person', name: t.recipeAuthor },
+      // Тот же человек, что в разметке главной (@id): поиск и ИИ связывают рецепты с Лилей
+      author: { '@type': 'Person', '@id': `${SITE}/#lily`, name: t.recipeAuthor, url: `${SITE}/` },
       datePublished: r.date,
       inLanguage: lang,
       url: pageUrl(lang, `/recipes/${r.slug}/`),
