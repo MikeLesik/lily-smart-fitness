@@ -1,5 +1,6 @@
 import { isComingSoon, isMainVideo, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from './catalog';
 import { recipeGroups, recipes, recipesInGroup, CHANNEL } from './recipes';
+import { articles } from './articles';
 import { formatPrice, loc, SITE } from './pages/i18n';
 import { fullDate } from './chat-facts';
 
@@ -79,6 +80,9 @@ export function llmsText(): string {
       : `- [Бесплатный урок](${SITE}/free/): скоро.`,
     `- [Рецепты](${SITE}/recipes/): ${recipes.length} простых рецептов Лили с составом и шагами, без входа.`,
     ...recipeLines,
+    '',
+    '## Статьи Лили',
+    ...articles.map((a) => `- [${a.title}](${SITE}/articles/${a.slug}/): ${a.description}`),
     '',
     '## Персональное сопровождение',
     `- Работа с Лилей лично, полностью онлайн: план питания, тренировки, поддержка в Telegram. Тарифы и цены: ${SITE}/#services. Чтобы начать, нужно написать Лиле в Telegram.`,
