@@ -152,7 +152,7 @@ describe('GET /api/admin/analytics', () => {
   it('источник: метка utm, браузер Instagram, сайт перехода, прямой заход', () => {
     const q = funnelQuery(1764370800);
     expect(q).toContain('fromUnixTimestamp(1764370800)');
-    for (const part of ["'instagram'", "'telegram'", "'google'", "'direct'", 'utm_source', '$raw_user_agent', '$referring_domain']) {
+    for (const part of ["'instagram'", "'telegram'", "'google'", "'direct'", 'utm_source', '$raw_user_agent', '$referring_domain', "'%stripe.com%'"]) {
       expect(q).toContain(part);
     }
   });

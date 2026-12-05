@@ -40,7 +40,7 @@ function startOfDay(date: string): number {
   return endOfDay(date) - (DAY - 1);
 }
 
-/** Откуда пришёл: метка utm_source, иначе браузер Instagram или сайт, с которого перешли. */
+/** Откуда пришёл: метка utm_source, иначе браузер Instagram или сайт, с которого перешли (возврат со страницы оплаты Stripe = прямой заход). */
 const SOURCE = `multiIf(
   ifNull(toString(properties.utm_source), '') != '', lower(toString(properties.utm_source)),
   ifNull(toString(properties.$raw_user_agent), '') ILIKE '%Instagram%', 'instagram',
@@ -51,7 +51,8 @@ const SOURCE = `multiIf(
   ifNull(toString(properties.$referring_domain), '') ILIKE '%facebook%' OR ifNull(toString(properties.$referring_domain), '') ILIKE '%fb.%', 'facebook',
   ifNull(toString(properties.$referring_domain), '') = ''
     OR ifNull(toString(properties.$referring_domain), '') ILIKE '%lily.coach%'
-    OR ifNull(toString(properties.$referring_domain), '') ILIKE '%pages.dev%', 'direct',
+    OR ifNull(toString(properties.$referring_domain), '') ILIKE '%pages.dev%'
+    OR ifNull(toString(properties.$referring_domain), '') ILIKE '%stripe.com%', 'direct',
   lower(toString(properties.$referring_domain))
 )`;
 
