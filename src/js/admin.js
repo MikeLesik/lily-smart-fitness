@@ -194,10 +194,20 @@
       '</div>';
     }).join('');
     return '<p class="cab-text">Бот <a class="cab-inline-link" href="' + link + '" target="_blank" rel="noopener">@' + esc(d.bot.username) + '</a> пишет о новых покупках и возвратах («Покупки»), о вопросах, которые посетительницы передали Лиле из окна «Задать вопрос» («Вопросы»), и о неполадках на сайте («Сбои»). ' +
-      'Чтобы получать сообщения, открой бота, нажми «Старт» и вернись сюда.</p>' +
+      'Чтобы получать сообщения, открой бота и нажми «Старт»: бот ответит, а чат появится ниже в «Написали боту». ' +
+      'Кнопка «Админка» в боте открывает эту страницу прямо в Telegram.</p>' +
       (chats ? '<div class="adm-users">' + chats + '</div>' : '<p class="cab-text">Пока никто не подключён.</p>') +
       (candidates ? '<p class="cab-label adm-tg-sub">Написали боту</p><div class="adm-chips">' + candidates + '</div>' : '') +
-      '<div class="adm-links"><button type="button" class="cab-secondary" data-tg="reload">Обновить список</button></div>';
+      '<div class="adm-links"><button type="button" class="cab-secondary" data-tg="reload">Обновить список</button>' +
+      '<button type="button" class="cab-secondary" data-tg="setup">Обновить профиль бота</button></div>';
+  }
+
+  /** Итог настройки бота (вебхук, описание, команды, кнопка «Админка», фото) одной строкой. */
+  function setupText(s) {
+    if (!s) return '';
+    var done = [s.webhook && 'ответы на «Старт»', s.profile && 'имя, описание и команды', s.menu && 'кнопка «Админка»', s.photo && 'фото']
+      .filter(Boolean).join(', ');
+    return 'Бот настроен: ' + (done || 'ничего') + '.' + (s.errors && s.errors.length ? ' Не получилось: ' + s.errors.join('; ') + '.' : '');
   }
 
   function loadTelegram() {
@@ -205,6 +215,8 @@
       document.getElementById('tg').innerHTML = res.ok
         ? renderTelegram(res.data)
         : '<p class="cab-text">Не получилось загрузить настройки. Обнови страницу.</p>';
+      // Бот сам настроился при открытии админки (первый раз на боевом сайте): сказать, что сделано
+      if (res.ok && res.data.setup) tgMessage(setupText(res.data.setup));
     });
   }
 
@@ -212,7 +224,7 @@
     tgMessage('');
     return api('/api/admin/telegram', body).then(function (res) {
       if (res.ok) {
-        tgMessage(okText);
+        tgMessage(res.data.setup ? setupText(res.data.setup) : okText);
       } else if (res.data.error === 'unknown_chat') {
         tgMessage('Этот чат не найден. Нажми «Обновить список» и попробуй ещё раз.');
       } else if (res.data.error === 'telegram_error') {

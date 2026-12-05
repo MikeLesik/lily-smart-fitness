@@ -11,10 +11,11 @@ import { onRequestGet as getCatalog } from '../functions/api/catalog';
 import { onRequestGet as adminUsers } from '../functions/api/admin/users';
 import { onRequestGet as telegramGet, onRequestPost as telegramPost } from '../functions/api/admin/telegram';
 import { onRequest as apiMiddleware } from '../functions/api/_middleware';
+import { onRequestPost as tgWebhook } from '../functions/api/telegram/webhook';
 import { checkLoginCode, MAX_CODE_ATTEMPTS, saveLoginCode } from '../server/auth';
 import { CABINET_CLIENT_VERSION, catalog, endOfDay, isComingSoon, SALE_CLOSE_SEC, setCatalogForTests, type Catalog } from '../server/catalog';
 import { cleanRateLimits, hit } from '../server/ratelimit';
-import { alert, saveChat } from '../server/telegram';
+import { alert, saveChat, webhookSecret } from '../server/telegram';
 import type { Env } from '../server/env';
 import fixture from './fixtures/catalog.json';
 import { call, freshEmail, grant, loginAs, sessionCookie, streamTestKey } from './helpers';
@@ -370,7 +371,14 @@ describe('уведомления в Telegram', () => {
 
   it('админка: список тех, кто написал боту, подключение, настройка, отключение', async () => {
     await clearChats();
+    await env.DB.prepare('DELETE FROM telegram_seen').run();
     const calls = mockNet({ 'api.telegram.org': telegramOk });
+    // С 05.12.2026 список «написали боту» приходит через вебхук: Лиля и Михаил нажали «Старт»
+    const secret = await webhookSecret(E);
+    const start = (chat: unknown) =>
+      call(tgWebhook, { rawBody: JSON.stringify({ message: { chat, text: '/start' } }), headers: { 'x-telegram-bot-api-secret-token': secret }, env: TG });
+    await start({ id: 111, type: 'private', first_name: 'Лиля', last_name: 'Лесик', username: 'LilyLesik' });
+    await start({ id: 222, type: 'private', first_name: 'Михаил' });
     const boss = await loginAs('boss@example.com');
     const stranger = await loginAs();
     expect((await call(telegramGet, { cookie: stranger.cookie, env: TG })).status).toBe(403);
@@ -381,7 +389,7 @@ describe('уведомления в Telegram', () => {
 
     const first = await (await call(telegramGet, { cookie: boss.cookie, env: TG })).json<any>();
     expect(first.bot).toEqual({ username: 'lily_coach_bot', name: 'Lily coach' });
-    expect(first.candidates).toEqual([
+    expect([...first.candidates].sort((a: any, b: any) => a.chatId.localeCompare(b.chatId))).toEqual([
       { chatId: '111', title: 'Лиля Лесик', username: 'LilyLesik' },
       { chatId: '222', title: 'Михаил', username: null },
     ]);

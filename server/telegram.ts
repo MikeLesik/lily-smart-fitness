@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { hmacHex, safeEqual } from './crypto';
 import { nowSec } from './db';
 import { fetchT } from './http';
 import { hit } from './ratelimit';
@@ -6,7 +7,9 @@ import { hit } from './ratelimit';
 /**
  * Уведомления в Telegram: о покупках и о вопросах с сайта (Лиле) и о сбоях (тому, кто следит за сайтом).
  * Бот один, ключ в секрете TELEGRAM_BOT_TOKEN. Получатели лежат в таблице notify_chats и выбираются в админке:
- * человек пишет боту любое сообщение, админ видит его в списке и подключает.
+ * человек нажимает у бота «Старт», бот отвечает и запоминает чат (telegram_seen, вебхук /api/telegram/webhook),
+ * админ видит его в списке и подключает. Вебхук, описание, команды, имя, фото и кнопку «Админка» бот получает
+ * в setupBot: на боевом сайте сам при открытии админки, если вебхук ещё не наш, и по кнопке в админке.
  * Без ключа или без получателей уведомления молча не уходят. Ошибки Telegram никогда не ломают оплату и вход.
  */
 
@@ -134,7 +137,7 @@ export interface ChatCandidate {
   username: string | null;
 }
 
-interface TgChat {
+export interface TgChat {
   id: number;
   type: string;
   title?: string;
@@ -143,19 +146,140 @@ interface TgChat {
   username?: string;
 }
 
-/** Кто недавно писал боту (или куда его добавили): из этих чатов админ выбирает получателя. */
+/** Кто нажал у бота «Старт», написал ему или добавил его в группу: из этих чатов админ выбирает получателя. */
 export async function recentChats(env: Env): Promise<ChatCandidate[]> {
-  const updates = await telegramCall<Array<{ message?: { chat?: TgChat }; my_chat_member?: { chat?: TgChat } }>>(env, 'getUpdates', {
-    limit: 100,
-    timeout: 0,
-    allowed_updates: ['message', 'my_chat_member'],
-  });
-  const seen = new Map<string, ChatCandidate>();
-  for (const u of updates) {
-    const chat = u.message?.chat ?? u.my_chat_member?.chat;
-    if (!chat) continue;
-    const title = chat.title ?? [chat.first_name, chat.last_name].filter(Boolean).join(' ') ?? '';
-    seen.set(String(chat.id), { chatId: String(chat.id), title: title || String(chat.id), username: chat.username ?? null });
+  const { results } = await env.DB.prepare(
+    'SELECT chat_id, title, username FROM telegram_seen ORDER BY last_seen DESC LIMIT 50',
+  ).all<{ chat_id: string; title: string; username: string | null }>();
+  return results.map((r) => ({ chatId: r.chat_id, title: r.title, username: r.username }));
+}
+
+/** Запомнить чат, который написал боту (вебхук). */
+export async function rememberChat(env: Env, chat: TgChat): Promise<void> {
+  const title = chat.title ?? ([chat.first_name, chat.last_name].filter(Boolean).join(' ') || String(chat.id));
+  await env.DB.prepare(
+    `INSERT INTO telegram_seen (chat_id, title, username, last_seen) VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(chat_id) DO UPDATE SET title = ?2, username = ?3, last_seen = ?4`,
+  )
+    .bind(String(chat.id), title.slice(0, 120), chat.username ?? null, nowSec())
+    .run();
+}
+
+/**
+ * Секрет вебхука: Telegram присылает его в заголовке X-Telegram-Bot-Api-Secret-Token, чужие запросы без него
+ * отклоняются. Выводится из AUTH_SECRET, отдельный секрет заводить не нужно.
+ */
+export function webhookSecret(env: Env): Promise<string> {
+  return hmacHex(env.AUTH_SECRET, 'telegram-webhook');
+}
+
+export async function webhookAuthorized(env: Env, header: string | null): Promise<boolean> {
+  if (!header) return false;
+  return safeEqual(header, await webhookSecret(env));
+}
+
+export function webhookUrl(origin: string): string {
+  return `${origin}/api/telegram/webhook`;
+}
+
+/** Профиль бота: что видно в Telegram до «Старт» и в карточке бота. Без длинных тире, на «ты». */
+export const BOT_PROFILE = {
+  name: 'LILY уведомления',
+  description:
+    'Служебный бот сайта lily.coach, где Лиля Лесик продаёт видеопрограммы тренировок. ' +
+    'Присылает команде уведомления: новые покупки, вопросы, которые посетительницы передали Лиле с сайта, и сбои на сайте. ' +
+    'Нажми «Старт», и администратор сможет подключить этот чат.',
+  shortDescription: 'Уведомления сайта lily.coach: покупки, вопросы с сайта и сбои.',
+  commands: [
+    { command: 'start', description: 'Подключён ли чат и что сюда приходит' },
+    { command: 'help', description: 'Что умеет бот' },
+  ],
+  menuButton: 'Админка',
+  avatarPath: '/assets/images/bot-avatar.jpg',
+};
+
+/** Ответ бота на «Старт», «помощь» и любое сообщение в личке: подключён ли чат и что сюда приходит. */
+export async function statusText(env: Env, chatId: string): Promise<string> {
+  const chat = (await listChats(env)).find((c) => c.chat_id === chatId);
+  if (!chat) {
+    return (
+      'Привет! Это служебный бот сайта lily.coach. Он присылает уведомления: новые покупки, вопросы, которые посетительницы передали Лиле с сайта, и сбои на сайте.\n\n' +
+      'Этот чат пока не подключён. Администратор подключит его в админке: lily.coach/admin, раздел «Уведомления в Telegram». ' +
+      'После этого здесь появится сообщение «Готово».'
+    );
   }
-  return [...seen.values()];
+  const kinds = [chat.purchases ? 'покупки' : '', chat.questions ? 'вопросы с сайта' : '', chat.alerts ? 'сбои на сайте' : ''].filter(Boolean);
+  return (
+    'Этот чат подключён к уведомлениям lily.coach.\n' +
+    (kinds.length ? `Сюда приходят: ${kinds.join(', ')}.` : 'Сейчас сюда ничего не приходит: все виды уведомлений выключены.') +
+    '\nЧто именно приходит, меняют в админке: lily.coach/admin.'
+  );
+}
+
+/** Загрузка фото бота: Bot API принимает только новый файл JPG через multipart. */
+async function setProfilePhoto(env: Env, jpg: Blob): Promise<void> {
+  if (!env.TELEGRAM_BOT_TOKEN) throw new TelegramError('not_configured');
+  const form = new FormData();
+  form.append('photo', JSON.stringify({ type: 'static', photo: 'attach://avatar' }));
+  form.append('avatar', jpg, 'avatar.jpg');
+  let res: Response;
+  try {
+    res = await fetchT(`${API}/bot${env.TELEGRAM_BOT_TOKEN}/setMyProfilePhoto`, { method: 'POST', body: form }, 15000);
+  } catch {
+    throw new TelegramError('telegram unreachable');
+  }
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+  if (!res.ok || !data.ok) throw new TelegramError(data.description ?? `telegram ${res.status}`);
+}
+
+export interface SetupResult {
+  webhook: boolean;
+  profile: boolean;
+  photo: boolean;
+  menu: boolean;
+  errors: string[];
+}
+
+/**
+ * Настраивает бота: вебхук на этот сайт, имя, описание, команды, кнопку «Админка» (мини-приложение: открывает
+ * lily.coach/admin внутри Telegram) и фото из assets. Вебхук обязателен, остальное по возможности: ошибка одного
+ * шага не мешает другим. avatar: JPG фото бота (берётся из статики сайта).
+ */
+export async function setupBot(env: Env, origin: string, avatar: Blob | null): Promise<SetupResult> {
+  const result: SetupResult = { webhook: false, profile: false, photo: false, menu: false, errors: [] };
+  await telegramCall(env, 'setWebhook', {
+    url: webhookUrl(origin),
+    secret_token: await webhookSecret(env),
+    allowed_updates: ['message', 'my_chat_member'],
+    max_connections: 5,
+  });
+  result.webhook = true;
+  const step = async (name: string, fn: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await fn();
+      return true;
+    } catch (err) {
+      result.errors.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  };
+  const named = await step('name', () => telegramCall(env, 'setMyName', { name: BOT_PROFILE.name }));
+  const described = await step('description', () => telegramCall(env, 'setMyDescription', { description: BOT_PROFILE.description }));
+  const short = await step('short', () => telegramCall(env, 'setMyShortDescription', { short_description: BOT_PROFILE.shortDescription }));
+  const commands = await step('commands', () => telegramCall(env, 'setMyCommands', { commands: BOT_PROFILE.commands }));
+  result.profile = named && described && short && commands;
+  result.menu = await step('menu', () =>
+    telegramCall(env, 'setChatMenuButton', {
+      menu_button: { type: 'web_app', text: BOT_PROFILE.menuButton, web_app: { url: `${origin}/admin/` } },
+    }),
+  );
+  if (avatar) result.photo = await step('photo', () => setProfilePhoto(env, avatar));
+  else result.errors.push('photo: no avatar file');
+  return result;
+}
+
+/** Задан ли у бота вебхук на этот сайт. */
+export async function webhookReady(env: Env, origin: string): Promise<boolean> {
+  const info = await telegramCall<{ url?: string }>(env, 'getWebhookInfo');
+  return info.url === webhookUrl(origin);
 }

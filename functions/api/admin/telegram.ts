@@ -2,25 +2,50 @@ import type { Env } from '../../../server/env';
 import { json, readJson } from '../../../server/http';
 import { requireAdmin } from '../../../server/admin';
 import {
+  BOT_PROFILE,
   botInfo,
   listChats,
   recentChats,
   removeChat,
   saveChat,
   sendMessage,
+  setupBot,
   telegramConfigured,
   TelegramError,
+  webhookReady,
+  type SetupResult,
 } from '../../../server/telegram';
+
+type AdminEnv = Env & { ASSETS?: Fetcher };
+
+/** Фото бота из статики сайта (JPG); на Pages через привязку ASSETS, иначе по адресу сайта. */
+async function avatarBlob(env: AdminEnv, origin: string): Promise<Blob | null> {
+  const url = new URL(BOT_PROFILE.avatarPath, origin);
+  try {
+    const res = env.ASSETS ? await env.ASSETS.fetch(new Request(url)) : await fetch(url);
+    if (!res.ok) return null;
+    return new Blob([await res.arrayBuffer()], { type: 'image/jpeg' });
+  } catch {
+    return null;
+  }
+}
+
+async function runSetup(env: AdminEnv, origin: string): Promise<SetupResult> {
+  return setupBot(env, origin, await avatarBlob(env, origin));
+}
 
 /**
  * Уведомления в Telegram, только для админов.
- * GET → { configured, bot: { username, name } | null, chats: [{ chatId, title, purchases, alerts, questions }], candidates: [{ chatId, title, username }], error? }.
- *   candidates: кто недавно написал боту и ещё не подключён.
+ * GET → { configured, bot: { username, name } | null, chats: [{ chatId, title, purchases, alerts, questions }], candidates: [{ chatId, title, username }], setup?, error? }.
+ *   candidates: кто нажал у бота «Старт» (вебхук) и ещё не подключён.
+ *   На боевом сайте (APP_ENV production) GET сам настраивает бота, если вебхук ещё не на этот сайт: setup = итог настройки.
+ *   В других средах только по кнопке: один ключ на две среды перетягивал бы вебхук.
+ * POST { action: 'setup' } → { ok, setup }: вебхук, имя, описание, команды, кнопка «Админка» и фото бота заново.
  * POST { action: 'add' | 'set' | 'remove' | 'test', chatId, purchases?, alerts?, questions? } → { ok: true }.
  *   questions: вопросы из чата-помощника; не задан = как purchases.
  *   add: чат должен быть среди candidates; ему уходит приветствие. 400 unknown_chat, 502 telegram_error, 503 not_configured.
  */
-export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) => {
   const admin = await requireAdmin(env, request);
   if (admin instanceof Response) return admin;
 
@@ -33,20 +58,31 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }));
   if (!telegramConfigured(env)) return json({ configured: false, bot: null, chats, candidates: [] });
   try {
+    const origin = new URL(request.url).origin;
+    let setup: SetupResult | undefined;
+    if (env.APP_ENV === 'production' && !(await webhookReady(env, origin))) setup = await runSetup(env, origin);
     const [bot, recent] = await Promise.all([botInfo(env), recentChats(env)]);
     const connected = new Set(chats.map((c) => c.chatId));
-    return json({ configured: true, bot, chats, candidates: recent.filter((c) => !connected.has(c.chatId)) });
+    return json({ configured: true, bot, chats, candidates: recent.filter((c) => !connected.has(c.chatId)), ...(setup ? { setup } : {}) });
   } catch (err) {
     return json({ configured: true, bot: null, chats, candidates: [], error: err instanceof TelegramError ? err.message : 'telegram_error' });
   }
 };
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) => {
   const admin = await requireAdmin(env, request);
   if (admin instanceof Response) return admin;
   if (!telegramConfigured(env)) return json({ error: 'not_configured' }, 503);
 
   const body = await readJson<{ action: string; chatId: string; purchases: boolean; alerts: boolean; questions: boolean }>(request);
+  if (body.action === 'setup') {
+    try {
+      return json({ ok: true, setup: await runSetup(env, new URL(request.url).origin) });
+    } catch (err) {
+      if (err instanceof TelegramError) return json({ error: 'telegram_error', detail: err.message }, 502);
+      throw err;
+    }
+  }
   const chatId = typeof body.chatId === 'string' && /^-?\d{1,20}$/.test(body.chatId) ? body.chatId : null;
   if (!chatId) return json({ error: 'invalid_chat' }, 400);
   const known = (await listChats(env)).find((c) => c.chat_id === chatId);
