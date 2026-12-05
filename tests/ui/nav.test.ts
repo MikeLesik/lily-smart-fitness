@@ -23,12 +23,13 @@ function page(): Menu {
 }
 
 describe('меню разделов в светлой шапке', () => {
-  it('в меню Программы, Бесплатный урок, Рецепты, Статьи; «Войти» стоит в шапке вне меню', () => {
+  it('в меню Программы, Бесплатный урок, Подарить программу, Рецепты, Статьи; «Войти» стоит в шапке вне меню', () => {
     const menu = page();
     const links = Array.from(menu.querySelectorAll('.prg-menu-link')).map((a) => [a.textContent, a.getAttribute('href')]);
     expect(links).toEqual([
       ['Программы', '/programs/'],
       ['Бесплатный урок', '/free/'],
+      ['Подарить программу', '/gift/'],
       ['Рецепты', '/recipes/'],
       ['Статьи', '/articles/'],
     ]);
