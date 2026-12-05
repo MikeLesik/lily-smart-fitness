@@ -184,7 +184,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 22;
+export const CABINET_CLIENT_VERSION = 23;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 

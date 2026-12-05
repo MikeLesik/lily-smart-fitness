@@ -30,10 +30,23 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   if (type === 'buyers') {
     const { results } = await env.DB.prepare(
-      'SELECT email, created_at, items, amount, currency, status, utm, receipt_url FROM orders ORDER BY created_at DESC',
-    ).all<{ email: string; created_at: number; items: string; amount: number; currency: string; status: string; utm: string | null; receipt_url: string | null }>();
+      `SELECT o.email, o.created_at, o.items, o.amount, o.currency, o.status, o.utm, o.receipt_url, g.code AS gift_code, g.status AS gift_status, r.email AS gift_redeemed_by
+       FROM orders o LEFT JOIN gifts g ON g.order_id = o.id LEFT JOIN users r ON r.id = g.redeemed_by ORDER BY o.created_at DESC`,
+    ).all<{
+      email: string;
+      created_at: number;
+      items: string;
+      amount: number;
+      currency: string;
+      status: string;
+      utm: string | null;
+      receipt_url: string | null;
+      gift_code: string | null;
+      gift_status: string | null;
+      gift_redeemed_by: string | null;
+    }>();
     return csv(
-      ['email', 'created_at', 'scope', 'amount', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'receipt_url'],
+      ['email', 'created_at', 'scope', 'amount', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'receipt_url', 'gift_code', 'gift_status', 'gift_redeemed_by'],
       results.map((r) => {
         const utm = r.utm ? (JSON.parse(r.utm) as Record<string, string>) : {};
         return [
@@ -47,6 +60,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
           utm.utm_medium,
           utm.utm_campaign,
           r.receipt_url,
+          r.gift_code,
+          r.gift_status,
+          r.gift_redeemed_by,
         ];
       }),
       `lily-buyers-${date}.csv`,

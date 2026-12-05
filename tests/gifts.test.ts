@@ -1,0 +1,336 @@
+import { env } from 'cloudflare:workers';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { onRequestPost as webhook } from '../functions/api/stripe/webhook';
+import { onRequestPost as checkout } from '../functions/api/checkout/index';
+import { onRequestGet as complete } from '../functions/api/checkout/complete';
+import { onRequestGet as me } from '../functions/api/me';
+import { onRequestPost as redeem } from '../functions/api/gift/redeem';
+import { onRequest as giftPageRu } from '../functions/gift/index';
+import { onRequest as giftPageEn } from '../functions/en/gift/index';
+import { onRequest as certificateRu } from '../functions/gift/certificate/index';
+import { onRequestGet as usersGet } from '../functions/api/admin/users';
+import { normalizeGiftCode, newGiftCode } from '../server/gifts';
+import { call, freshEmail, grant, loginAs } from './helpers';
+import { checkoutSession, mockStripe, stripeEvent, stripeSignature } from './stripe-mock';
+
+let restore: (() => void) | null = null;
+afterEach(() => {
+  restore?.();
+  restore = null;
+});
+
+function offlineStripe() {
+  const m = mockStripe([]);
+  restore = m.restore;
+  return m;
+}
+
+async function deliver(event: unknown, extraEnv: Record<string, string> = {}) {
+  const raw = JSON.stringify(event);
+  return call(webhook, { rawBody: raw, headers: { 'stripe-signature': await stripeSignature(raw) }, env: extraEnv });
+}
+
+/** Оплаченный подарок через вебхук: заказ, код и ключ сертификата. */
+async function paidGift(scope = 'postpartum', over: Record<string, unknown> = {}) {
+  offlineStripe();
+  const s = checkoutSession({ scope, amount_total: 5900, metadata: { brand: 'lily', scope, kind: 'gift', locale: 'ru' }, ...over });
+  expect((await deliver(stripeEvent('checkout.session.completed', s))).status).toBe(200);
+  restore?.();
+  restore = null;
+  const gift = await env.DB.prepare(
+    'SELECT g.* FROM gifts g JOIN orders o ON o.id = g.order_id WHERE o.email = ?',
+  )
+    .bind(s.customer_email)
+    .first<{ id: string; code: string; token: string; scope: string; status: string; order_id: string; valid_until: number; created_at: number }>();
+  expect(gift).not.toBeNull();
+  return { session: s, gift: gift! };
+}
+
+async function entitlementsOf(userId: string) {
+  const { results } = await env.DB.prepare('SELECT scope, source, status, order_id, expires_at FROM entitlements WHERE user_id = ?')
+    .bind(userId)
+    .all<{ scope: string; source: string; status: string; order_id: string | null; expires_at: number | null }>();
+  return results;
+}
+
+describe('код подарка', () => {
+  it('новый код: LILY-XXXX-XXXX без похожих знаков', () => {
+    for (let i = 0; i < 200; i++) {
+      const code = newGiftCode();
+      expect(code).toMatch(/^LILY-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+    }
+  });
+
+  it('ввод в любом виде приводится к одному коду', () => {
+    expect(normalizeGiftCode('lily-7kq4-m2xp')).toBe('LILY-7KQ4-M2XP');
+    expect(normalizeGiftCode(' 7KQ4 M2XP ')).toBe('LILY-7KQ4-M2XP');
+    expect(normalizeGiftCode('LILY 7KQ4–M2XP')).toBe('LILY-7KQ4-M2XP');
+    expect(normalizeGiftCode('7KQ4M2X0')).toBeNull(); // 0 в коде не бывает
+    expect(normalizeGiftCode('7KQ4')).toBeNull();
+    expect(normalizeGiftCode(123)).toBeNull();
+  });
+});
+
+describe('POST /api/checkout: подарок', () => {
+  function stripeWithPrice() {
+    const m = mockStripe([
+      (c) => (c.method === 'GET' && c.path === '/v1/prices' ? { body: { data: [{ id: 'price_gift', active: true }] } } : undefined),
+      (c) => (c.method === 'POST' && c.path === '/v1/checkout/sessions' ? { body: { id: 'cs_test_gift', url: 'https://checkout.stripe.com/c/pay/cs_test_gift' } } : undefined),
+    ]);
+    restore = m.restore;
+    return m;
+  }
+
+  it('отдельный товар «Подарок», пометка kind=gift, текст у кнопки оплаты и отмена на /gift/', async () => {
+    const m = stripeWithPrice();
+    const email = freshEmail('giver');
+    const res = await call(checkout, { body: { scope: 'postpartum', email, gift: true }, env: { STRIPE_SECRET_KEY: `rk_test_${Math.random()}` } });
+    expect(res.status).toBe(200);
+    expect(m.calls.find((c) => c.path === '/v1/prices')!.query.get('lookup_keys[0]')).toBe('lily_postpartum_gift_5900_eur');
+    const s = m.calls.find((c) => c.path === '/v1/checkout/sessions')!.body;
+    expect(s.get('metadata[kind]')).toBe('gift');
+    expect(s.get('payment_intent_data[metadata][kind]')).toBe('gift');
+    expect(s.get('customer_email')).toBe(email);
+    expect(s.get('cancel_url')).toBe('https://cabinet.lily-smart-fitness.pages.dev/gift/?program=postpartum');
+    expect(s.get('custom_text[submit][message]')).toContain('подарок');
+    // Подарок платят только на странице Stripe: сессии для кошелька в окне нет
+    expect(s.get('ui_mode')).toBeNull();
+  });
+
+  it('у вошедшей программа уже есть: подарок всё равно можно купить', async () => {
+    stripeWithPrice();
+    const buyer = await loginAs(freshEmail('owner-gives'));
+    await grant(buyer.userId, 'postpartum');
+    const res = await call(checkout, { body: { scope: 'postpartum', gift: true }, cookie: buyer.cookie, env: { STRIPE_SECRET_KEY: `rk_test_${Math.random()}` } });
+    expect(res.status).toBe(200);
+  });
+
+  it('подарок и кошелёк вместе: 400', async () => {
+    stripeWithPrice();
+    const res = await call(checkout, {
+      body: { scope: 'postpartum', email: freshEmail(), gift: true, ui: 'wallet' },
+      env: { STRIPE_SECRET_KEY: `rk_test_${Math.random()}` },
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('оплата подарка', () => {
+  it('вебхук: заказ и код, права у покупательницы нет; повтор не дублирует', async () => {
+    const { session, gift } = await paidGift();
+    expect(gift.code).toMatch(/^LILY-/);
+    expect(gift.status).toBe('active');
+    expect(gift.valid_until - gift.created_at).toBe(365 * 86400);
+    const buyer = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(session.customer_email).first<{ id: string }>();
+    expect(await entitlementsOf(buyer!.id)).toEqual([]);
+
+    offlineStripe();
+    await deliver(stripeEvent('checkout.session.completed', session));
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM gifts WHERE order_id = ?').bind(gift.order_id).first<{ n: number }>();
+    expect(n!.n).toBe(1);
+  });
+
+  it('письмо покупательнице: код и ссылка на сертификат, а не «Доступ открыт»', async () => {
+    const sent: Array<{ to: string[]; subject: string; text: string }> = [];
+    const original = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input as RequestInfo, init);
+      if (new URL(req.url).hostname === 'api.resend.com') {
+        sent.push(await req.json());
+        return new Response(JSON.stringify({ id: 'mail' }), { status: 200 });
+      }
+      if (new URL(req.url).hostname === 'api.stripe.com') return new Response('{}', { status: 404 });
+      return original(input as RequestInfo, init);
+    });
+    try {
+      const s = checkoutSession({ scope: 'postpartum', amount_total: 5900, metadata: { brand: 'lily', scope: 'postpartum', kind: 'gift', locale: 'ru' } });
+      await deliver(stripeEvent('checkout.session.completed', s), { RESEND_API_KEY: 're_test' });
+      const gift = await env.DB.prepare('SELECT g.code, g.token FROM gifts g JOIN orders o ON o.id = g.order_id WHERE o.email = ?')
+        .bind(s.customer_email)
+        .first<{ code: string; token: string }>();
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toEqual([s.customer_email]);
+      expect(sent[0].subject).toContain('Подарок готов');
+      expect(sent[0].text).toContain(gift!.code);
+      expect(sent[0].text).toContain(`/gift/certificate/?t=${gift!.token}`);
+      expect(sent[0].text).toContain('30 дней');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('возврат из Stripe ведёт на страницу сертификата, без входа в кабинет', async () => {
+    const s = checkoutSession({ scope: 'postpartum', amount_total: 5900, metadata: { brand: 'lily', scope: 'postpartum', kind: 'gift', locale: 'en' } });
+    const m = mockStripe([(c) => (c.method === 'GET' && c.path === `/v1/checkout/sessions/${s.id}` ? { body: s } : undefined)]);
+    restore = m.restore;
+    const res = await call(complete, { path: `/api/checkout/complete?session_id=${s.id}` });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toMatch(/^\/en\/gift\/certificate\/\?t=[A-Za-z0-9_-]+&paid=1$/);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('кабинет покупательницы: заказ помечен подарком и несёт ключ сертификата', async () => {
+    const { session, gift } = await paidGift();
+    const buyer = await loginAs(session.customer_email);
+    const body = await (await call(me, { cookie: buyer.cookie })).json<{ entitlements: unknown[]; orders: Array<{ gift?: { status: string; token: string } }> }>();
+    expect(body.entitlements).toEqual([]);
+    expect(body.orders).toHaveLength(1);
+    expect(body.orders[0].gift).toEqual({ status: 'active', token: gift.token });
+  });
+});
+
+describe('POST /api/gift/redeem', () => {
+  it('без входа: код верный → 401 login_required с названием программы и сроком', async () => {
+    const { gift } = await paidGift();
+    const res = await call(redeem, { body: { code: gift.code.toLowerCase() } });
+    expect(res.status).toBe(401);
+    const body = await res.json<{ error: string; gift: { scope: string; title: { ru: string }; term: unknown } }>();
+    expect(body.error).toBe('login_required');
+    expect(body.gift.scope).toBe('postpartum');
+    expect(body.gift.title.ru).toBeTruthy();
+    expect(body.gift.term).toEqual({ days: 30 });
+    // Проверка без входа код не тратит
+    const after = await env.DB.prepare('SELECT status FROM gifts WHERE id = ?').bind(gift.id).first<{ status: string }>();
+    expect(after!.status).toBe('active');
+  });
+
+  it('не похоже на код → 400, неизвестный код → 404', async () => {
+    expect((await call(redeem, { body: { code: 'привет' } })).status).toBe(400);
+    const user = await loginAs();
+    const res = await call(redeem, { body: { code: 'LILY-AAAA-BBBB' }, cookie: user.cookie });
+    expect(res.status).toBe(404);
+    expect((await res.json<{ error: string }>()).error).toBe('invalid_code');
+  });
+
+  it('вошла: доступ со дня активации, право с заказом подарка; повтор = again', async () => {
+    const { gift } = await paidGift();
+    const friend = await loginAs(freshEmail('friend'));
+    const before = Math.floor(Date.now() / 1000);
+    const res = await call(redeem, { body: { code: gift.code }, cookie: friend.cookie });
+    expect(res.status).toBe(200);
+    const body = await res.json<{ ok: boolean; scope: string; expiresAt: number; again?: boolean }>();
+    expect(body.ok).toBe(true);
+    expect(body.scope).toBe('postpartum');
+    expect(body.expiresAt).toBeGreaterThanOrEqual(before + 30 * 86400);
+    expect(body.again).toBeUndefined();
+    expect(await entitlementsOf(friend.userId)).toEqual([
+      { scope: 'postpartum', source: 'stripe', status: 'active', order_id: gift.order_id, expires_at: body.expiresAt },
+    ]);
+
+    const again = await call(redeem, { body: { code: gift.code }, cookie: friend.cookie });
+    expect(again.status).toBe(200);
+    expect((await again.json<{ again?: boolean }>()).again).toBe(true);
+    expect(await entitlementsOf(friend.userId)).toHaveLength(1);
+  });
+
+  it('код уже активировала другая → 409 used', async () => {
+    const { gift } = await paidGift();
+    const first = await loginAs(freshEmail('first'));
+    const second = await loginAs(freshEmail('second'));
+    expect((await call(redeem, { body: { code: gift.code }, cookie: first.cookie })).status).toBe(200);
+    const res = await call(redeem, { body: { code: gift.code }, cookie: second.cookie });
+    expect(res.status).toBe(409);
+    expect((await res.json<{ error: string }>()).error).toBe('used');
+    expect(await entitlementsOf(second.userId)).toEqual([]);
+  });
+
+  it('программа у неё уже есть → 409 already_owned, код не тратится', async () => {
+    const { gift } = await paidGift();
+    const owner = await loginAs(freshEmail('has-it'));
+    await grant(owner.userId, 'postpartum');
+    const res = await call(redeem, { body: { code: gift.code }, cookie: owner.cookie });
+    expect(res.status).toBe(409);
+    expect((await res.json<{ error: string }>()).error).toBe('already_owned');
+    const after = await env.DB.prepare('SELECT status FROM gifts WHERE id = ?').bind(gift.id).first<{ status: string }>();
+    expect(after!.status).toBe('active');
+  });
+
+  it('срок активации вышел → 410 expired', async () => {
+    const { gift } = await paidGift();
+    await env.DB.prepare('UPDATE gifts SET valid_until = 1 WHERE id = ?').bind(gift.id).run();
+    const user = await loginAs();
+    const res = await call(redeem, { body: { code: gift.code }, cookie: user.cookie });
+    expect(res.status).toBe(410);
+    expect((await res.json<{ error: string }>()).error).toBe('expired');
+  });
+
+  it('полный возврат до активации отменяет код; после активации закрывает доступ получательницы', async () => {
+    const a = await paidGift();
+    offlineStripe();
+    await deliver(stripeEvent('charge.refunded', { id: 'ch_g1', object: 'charge', payment_intent: a.session.payment_intent, amount: 5900, amount_refunded: 5900, refunded: true }));
+    restore?.();
+    restore = null;
+    const user = await loginAs();
+    const res = await call(redeem, { body: { code: a.gift.code }, cookie: user.cookie });
+    expect(res.status).toBe(410);
+    expect((await res.json<{ error: string }>()).error).toBe('cancelled');
+
+    const b = await paidGift();
+    const friend = await loginAs(freshEmail('refunded-friend'));
+    expect((await call(redeem, { body: { code: b.gift.code }, cookie: friend.cookie })).status).toBe(200);
+    offlineStripe();
+    await deliver(stripeEvent('charge.refunded', { id: 'ch_g2', object: 'charge', payment_intent: b.session.payment_intent, amount: 5900, amount_refunded: 5900, refunded: true }));
+    expect((await entitlementsOf(friend.userId))[0].status).toBe('revoked');
+  });
+
+  it('перебор кодов упирается в лимит с одного адреса', async () => {
+    const ip = '198.51.100.77';
+    let last = 0;
+    for (let i = 0; i < 21; i++) last = (await call(redeem, { body: { code: 'LILY-AAAA-BBBB' }, ip })).status;
+    expect(last).toBe(429);
+  });
+});
+
+describe('страницы подарка', () => {
+  it('/gift/: форма подарка с программами в продаже и форма кода', async () => {
+    const res = await call(giftPageRu, { path: '/gift/' });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('data-gift-form');
+    expect(html).toContain('data-gift-redeem');
+    expect(html).toContain('value="postpartum"');
+    expect(html).not.toContain('value="free"');
+    expect(html).toContain('/js/gift.js?v=');
+  });
+
+  it('/gift без слеша → 301, EN-страница на английском', async () => {
+    const res = await call(giftPageRu, { path: '/gift' });
+    expect(res.status).toBe(301);
+    const en = await (await call(giftPageEn, { path: '/en/gift/' })).text();
+    expect(en).toContain('lang="en"');
+  });
+
+  it('сертификат: код, без кеша и индексации, адрес не уходит дальше', async () => {
+    const { gift } = await paidGift();
+    const res = await call(certificateRu, { path: `/gift/certificate/?t=${gift.token}&paid=1` });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('x-robots-tag')).toContain('noindex');
+    const html = await res.text();
+    expect(html).toContain(gift.code);
+    expect(html).toContain('data-gift-print');
+  });
+
+  it('неизвестный ключ сертификата → 404', async () => {
+    const res = await call(certificateRu, { path: '/gift/certificate/?t=nope-nope-nope-nope-nope' });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('админка: подарок у заказа и у права', () => {
+  it('заказ покупательницы с кодом и тем, кто активировал; право получательницы с кодом', async () => {
+    const { session, gift } = await paidGift();
+    const friend = await loginAs(freshEmail('admin-friend'));
+    await call(redeem, { body: { code: gift.code }, cookie: friend.cookie });
+    const boss = await loginAs('boss@example.com');
+    const adminEnv = { ADMIN_EMAILS: 'boss@example.com' };
+    const buyerRes = await call(usersGet, { cookie: boss.cookie, env: adminEnv, path: `/api/admin/users?q=${encodeURIComponent(session.customer_email)}` });
+    const buyer = (await buyerRes.json<{ users: Array<{ orders: Array<{ gift?: { code: string; status: string; redeemedBy: string } }> }> }>()).users[0];
+    expect(buyer.orders[0].gift).toEqual(expect.objectContaining({ code: gift.code, status: 'redeemed', redeemedBy: friend.email }));
+
+    const friendRes = await call(usersGet, { cookie: boss.cookie, env: adminEnv, path: `/api/admin/users?q=${encodeURIComponent(friend.email)}` });
+    const f = (await friendRes.json<{ users: Array<{ entitlements: Array<{ scope: string; giftCode?: string }> }> }>()).users[0];
+    expect(f.entitlements).toEqual([expect.objectContaining({ scope: 'postpartum', giftCode: gift.code })]);
+  });
+});

@@ -8,6 +8,8 @@ import { findRecipe } from '../recipes';
 import { renderRecipePage, renderRecipesIndex } from './recipes';
 import { findArticle } from '../articles';
 import { renderArticlePage, renderArticlesIndex } from './articles';
+import { renderGiftCertificate, renderGiftPage } from './gift';
+import { giftByToken } from '../gifts';
 
 /** Pages даёт функциям привязку ASSETS: статика из src/ (нужна для страницы 404). */
 export type PagesEnv = Env & { ASSETS?: Fetcher };
@@ -149,5 +151,45 @@ export function articlePage(): PagesFunction<PagesEnv> {
     const path = `/articles/${article.slug}/`;
     if (new URL(request.url).pathname !== path) return redirect(request, path, 301);
     return htmlResponse(request, renderArticlePage(article), 'ru');
+  };
+}
+
+/** /gift/ и /en/gift/: подарить программу и ввести код подарка. ?program=<slug> выбирает программу. */
+export function giftPage(lang: Lang): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    const base = `${STRINGS[lang].prefix}/gift/`;
+    const url = new URL(request.url);
+    if (url.pathname !== base) return redirect(request, base, 301);
+    return htmlResponse(request, renderGiftPage(lang, url.searchParams.get('program')), lang);
+  };
+}
+
+/**
+ * /gift/certificate/?t=<ключ> (EN /en/gift/certificate/): сертификат подарка с кодом. Ключ знает только покупательница
+ * (письмо и возврат из оплаты), поэтому страница не кешируется, не индексируется и не передаёт адрес дальше.
+ * Неизвестный ключ → 404 сайта.
+ */
+export function giftCertificatePage(lang: Lang): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request, env } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    const url = new URL(request.url);
+    const base = `${STRINGS[lang].prefix}/gift/certificate/`;
+    if (url.pathname !== base) return redirect(request, base, 301);
+    const gift = await giftByToken(env, url.searchParams.get('t') ?? '');
+    if (!gift) return notFoundPage(request, env, lang);
+    const html = renderGiftCertificate(gift, lang, { paid: url.searchParams.get('paid') === '1' });
+    return new Response(request.method === 'HEAD' ? null : html, {
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-language': lang,
+        'cache-control': 'no-store',
+        ...PAGE_SECURITY_HEADERS,
+        'referrer-policy': 'no-referrer',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+    });
   };
 }

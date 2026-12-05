@@ -13,6 +13,7 @@ export const onRequestGet: PagesFunction = async () => {
       .filter((c) => !c.free)
       .map((c): [string, string] => [`/programs/${c.slug}/`, `/en/programs/${c.slug}/`]),
     ['/free/', '/en/free/'],
+    ['/gift/', '/en/gift/'],
     ['/recipes/', '/en/recipes/'],
     ...recipes.map((r): [string, string] => [`/recipes/${r.slug}/`, `/en/recipes/${r.slug}/`]),
   ];

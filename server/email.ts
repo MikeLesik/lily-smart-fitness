@@ -185,3 +185,88 @@ export async function sendWaitlistEmail(env: Env, email: string, programTitle: s
 </body></html>`;
   await send(env, { to: email, subject: lines.subject, text, html });
 }
+
+export interface GiftEmailData {
+  /** Название программы на языке письма. */
+  title: string;
+  /** LILY-XXXX-XXXX */
+  code: string;
+  /** Страница сертификата: распечатать, сохранить в PDF, переслать. */
+  certificateUrl: string;
+  /** Страница, где вводят код (/gift/). */
+  redeemUrl: string;
+  /** До какого момента код можно активировать (секунды Unix). */
+  validUntil: number;
+  /** Срок доступа: дни с активации, дата конца или null (бессрочно). */
+  term: { days: number } | { until: string } | null;
+}
+
+function giftTermLine(term: GiftEmailData['term'], locale: 'ru' | 'en'): string {
+  if (!term) return '';
+  if ('days' in term) {
+    return locale === 'en'
+      ? `Access lasts ${term.days} days and starts on the day the code is activated.`
+      : `Доступ на ${term.days} ${plural(term.days, ['день', 'дня', 'дней'])} начнётся в день активации кода.`;
+  }
+  const [y, m, d] = term.until.split('-').map(Number);
+  return locale === 'en'
+    ? `Access is open until ${d} ${MONTHS_EN[m - 1]} ${y}.`
+    : `Доступ открыт до ${d} ${MONTHS_RU[m - 1]} ${y}.`;
+}
+
+function plural(n: number, forms: [string, string, string]): string {
+  const n10 = n % 10;
+  const n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return forms[0];
+  if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
+  return forms[2];
+}
+
+// Письмо покупательнице подарка (с 05.12.2026): код и ссылка на сертификат. Одно на заказ (orders.purchase_email_at).
+// Черновик до согласования с Лилей.
+export async function sendGiftEmail(env: Env, email: string, g: GiftEmailData, locale: 'ru' | 'en' = 'ru'): Promise<void> {
+  const until = formatDate(g.validUntil, locale);
+  const term = giftTermLine(g.term, locale);
+  const lines =
+    locale === 'en'
+      ? {
+          subject: `Your gift is ready: “${g.title}”`,
+          thanks: 'Thank you! Your gift is ready',
+          what: `You bought “${g.title}” as a gift. Here is the gift code:`,
+          button: 'Open the certificate',
+          certificate: 'You can print the certificate, save it as a PDF or forward the link.',
+          how: `To activate it, she opens ${g.redeemUrl}, enters the code and signs in with her own email.`,
+          until: `The code can be activated until ${until}.`,
+          help: 'Questions? Message Lily on Telegram:',
+        }
+      : {
+          subject: `Подарок готов: «${g.title}»`,
+          thanks: 'Спасибо! Подарок готов',
+          what: `Ты купила в подарок программу «${g.title}». Код подарка:`,
+          button: 'Открыть сертификат',
+          certificate: 'Сертификат можно распечатать, сохранить в PDF или переслать ссылкой.',
+          how: `Чтобы получить подарок, получательница открывает ${g.redeemUrl}, вводит код и входит по своей почте.`,
+          until: `Активировать код можно до ${until}.`,
+          help: 'Вопросы можно задать Лиле в Telegram:',
+        };
+  const text =
+    `${lines.thanks}\n\n${lines.what}\n\n${g.code}\n\n${lines.button}: ${g.certificateUrl}\n${lines.certificate}\n\n` +
+    `${lines.how}${term ? ` ${term}` : ''} ${lines.until}\n\n${lines.help} ${TELEGRAM_URL}\n`;
+  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
+<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
+<tr><td style="padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;">${lines.thanks}</td></tr>
+<tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#746A61;">${lines.what}</td></tr>
+<tr><td style="padding:16px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:bold;letter-spacing:0.12em;color:#1A1714;">${g.code}</td></tr>
+<tr><td style="padding:16px 0 8px;"><a href="${g.certificateUrl}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${lines.button}</a></td></tr>
+<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${lines.certificate}</td></tr>
+<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#746A61;">${lines.how}${term ? ` ${term}` : ''} ${lines.until}</td></tr>
+<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${lines.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+  await send(env, { to: email, subject: lines.subject, text, html });
+}

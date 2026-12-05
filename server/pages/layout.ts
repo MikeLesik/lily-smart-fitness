@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 16,
   fonts: 1,
   buyCss: 9,
-  programsCss: 21,
+  programsCss: 22,
   moreJs: 1,
   buyJs: 13,
   programJs: 4,
@@ -18,6 +18,7 @@ export const ASSET_VERSIONS = {
   chatJs: 3,
   waitlistJs: 1,
   navJs: 1,
+  giftJs: 1,
 };
 
 export interface DocumentOptions {
@@ -32,14 +33,19 @@ export interface DocumentOptions {
   /** Дополнительные теги в <head> (preload, product:price). */
   head?: string;
   structuredData: unknown;
-  current: 'programs' | 'program' | 'recipes' | 'articles';
-  /** Страница есть только по-русски (статьи): без ссылки на английскую версию, переключатель языка ведёт на /en/. */
+  current: 'programs' | 'program' | 'recipes' | 'articles' | 'gift';
+  /**
+   * Страница без пары на другом языке (статьи, сертификат подарка): без ссылки на версию на другом языке,
+   * переключатель языка в подвале ведёт на главную.
+   */
   ruOnly?: boolean;
   body: string;
   /** Подключать program.js (превью-плеер и липкая полоса покупки). */
   withPlayer?: boolean;
   /** Подключать waitlist.js (форма листа ожидания у программы «Скоро»). */
   withWaitlist?: boolean;
+  /** Подключать gift.js (страницы подарка: оплата подарка, ввод кода, сертификат). */
+  withGift?: boolean;
   /** Текст для ссылки Telegram в подвале. */
   telegramText: string;
 }
@@ -91,6 +97,7 @@ function footer(lang: Lang, path: string, telegramText: string, ruOnly = false):
     `<footer class="prg-footer">` +
     `<nav class="prg-footer-links" aria-label="${esc(t.footerLegal)}">` +
     `<a href="${p}/free/">${esc(t.navFree)}</a>` +
+    `<a href="${p}/gift/">${esc(t.navGift)}</a>` +
     // Статьи есть только по-русски
     (lang === 'ru' ? `<a href="/articles/">Статьи</a>` : '') +
     `<a href="${p}/legal/terms/">${esc(t.terms)}</a>` +
@@ -161,6 +168,7 @@ ${footer(o.lang, o.path, o.telegramText, o.ruOnly)}
 <script src="/js/nav.js?v=${v.navJs}" defer></script>
 ${o.withPlayer ? `<script src="/js/program.js?v=${v.programJs}" defer></script>` : ''}
 ${o.withWaitlist ? `<script src="/js/waitlist.js?v=${v.waitlistJs}" defer></script>` : ''}
+${o.withGift ? `<script src="/js/gift.js?v=${v.giftJs}" defer></script>` : ''}
 </body>
 </html>
 `;

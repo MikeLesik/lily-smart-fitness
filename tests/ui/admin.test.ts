@@ -189,6 +189,36 @@ describe('админка: сводка и разделы', () => {
     expect(people[1].className).toContain('adm-person--empty');
     expect(text(people[1])).toContain('доступов и заказов нет');
   });
+
+  it('подарок: у заказа код и кто активировал, у права получательницы код вместо «покупка»', async () => {
+    const day = Date.UTC(2026, 11, 5, 12) / 1000;
+    const giftOrder = (gift: unknown) => ({ scope: 'glutes', amount: 6900, currency: 'eur', status: 'paid', receiptUrl: null, createdAt: day, gift });
+    const users = [
+      {
+        ...USERS[0],
+        email: 'giver@example.com',
+        entitlements: [],
+        orders: [
+          giftOrder({ code: 'LILY-ABCD-EFGH', status: 'redeemed', validUntil: day + 365 * 86400, redeemedAt: day, redeemedBy: 'friend@example.com' }),
+          giftOrder({ code: 'LILY-WAIT-2345', status: 'active', validUntil: Date.UTC(2027, 11, 5, 12) / 1000, redeemedAt: null, redeemedBy: null }),
+        ],
+      },
+      {
+        ...USERS[0],
+        id: 'u3',
+        email: 'friend@example.com',
+        entitlements: [{ id: 'e3', scope: 'glutes', source: 'stripe', status: 'active', expiresAt: null, createdAt: day, giftCode: 'LILY-ABCD-EFGH' }],
+        orders: [],
+      },
+    ];
+    await boot(server(QUESTIONS, users));
+    const people = $$('#users .adm-person');
+    const giver = text(people[0]);
+    expect(giver).toContain('Подарок: Круглые ягодицы');
+    expect(giver).toContain('код LILY-ABCD-EFGH · активировала friend@example.com 05.12.2026');
+    expect(giver).toContain('код LILY-WAIT-2345 · ждёт активации до 05.12.2027');
+    expect(text(people[1])).toContain('подарок, код LILY-ABCD-EFGH');
+  });
 });
 
 describe('админка: аналитика', () => {
