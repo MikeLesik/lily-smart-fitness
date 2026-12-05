@@ -4,7 +4,9 @@
    сверху сводка (продажи, вопросы, новые люди, последние покупки), под ней
    навигация по разделам, каждый раздел карточкой: вопросы с сайта, люди,
    выдать доступ, уведомления в Telegram, выгрузка в CSV.
-   API: /api/admin/summary, /api/admin/users, /api/admin/grant, /api/admin/revoke,
+   Под сводкой «Аналитика»: посетители, путь к покупке, столбики по дням,
+   откуда пришли, окно чата (/api/admin/analytics, данные из PostHog).
+   API: /api/admin/summary, /api/admin/analytics, /api/admin/users, /api/admin/grant, /api/admin/revoke,
         /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/catalog.
    «Вопросы с сайта»: то, что посетительницы передали Лиле из окна
    «Задать вопрос» (js/chat.js), с отметкой «Отвечено».
@@ -16,6 +18,12 @@
   var app = document.getElementById('app');
   var catalog = { categories: [], bundles: [] };
   var searchTimer = null;
+  /** Период раздела «Аналитика», дней. */
+  var PERIODS = [7, 30, 90];
+  var period = 30;
+  var analyticsSeq = 0;
+  var chartDays = [];
+  var chartMode = 'visitors';
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -95,6 +103,7 @@
 
       '<nav class="adm-nav" aria-label="Разделы админки">' +
         '<a href="#summary">Сводка</a>' +
+        '<a href="#analytics">Аналитика</a>' +
         '<a href="#questions">Вопросы<span class="adm-count" id="nav-q" hidden></span></a>' +
         '<a href="#people">Люди</a>' +
         '<a href="#grant">Выдать доступ</a>' +
@@ -103,6 +112,14 @@
       '</nav>' +
 
       card('summary', 'Сводка', '', '<div id="summary-body"><p class="adm-hint">Загружаем…</p></div>') +
+
+      card('analytics', 'Аналитика', 'Сколько людей зашло на сайт, где они уходят по пути к покупке и откуда пришли. Только боевой сайт, без твоих заходов.',
+        '<div class="adm-seg" role="group" aria-label="Период">' +
+          PERIODS.map(function (d) {
+            return '<button type="button" class="adm-seg-btn" data-days="' + d + '" aria-pressed="' + (d === period ? 'true' : 'false') + '">' + d + ' ' + plural(d, ['день', 'дня', 'дней']) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div id="analytics-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
 
       card('questions', 'Вопросы с сайта', 'Что посетительницы передали Лиле из окна «Задать вопрос». Ответь в Telegram или письмом и отметь «Отвечено».',
         '<div id="questions-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
@@ -140,7 +157,9 @@
     document.getElementById('tg').addEventListener('click', onTelegramClick);
     document.getElementById('tg').addEventListener('change', onTelegramChange);
     document.getElementById('questions-body').addEventListener('click', onQuestionClick);
+    document.querySelector('#analytics .adm-seg').addEventListener('click', onPeriodClick);
     loadSummary();
+    loadAnalytics();
     loadTelegram();
     loadQuestions();
   }
@@ -192,6 +211,205 @@
         ? renderSummary(res.data)
         : '<p class="adm-hint">Не получилось загрузить сводку. Обнови страницу.</p>';
     });
+  }
+
+  /* ---------- Аналитика: посетители, путь к покупке, по дням, откуда пришли, окно чата ---------- */
+
+  var SOURCE_NAME = {
+    instagram: 'Instagram',
+    telegram: 'Telegram',
+    google: 'Google',
+    yandex: 'Яндекс',
+    facebook: 'Facebook',
+    direct: 'Напрямую или из закладок',
+  };
+  var PEOPLE = ['человек', 'человека', 'человек'];
+
+  /** Доля в процентах: «38%», «4,5%», «<1%». */
+  function pct(part, whole) {
+    if (!whole || !part) return '0%';
+    var p = (part / whole) * 100;
+    if (p < 1) return '<1%';
+    return (p < 10 ? (Math.round(p * 10) / 10).toLocaleString('ru-RU') : String(Math.round(p))) + '%';
+  }
+
+  /** «2026-12-05» → «5 дек». */
+  function dayLabel(iso) {
+    var p = iso.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+  }
+
+  /** Посетители против прошлого такого же периода. */
+  function change(now, before, days) {
+    if (!before) return now ? 'раньше заходов не было' : 'заходов нет';
+    var p = Math.round(((now - before) / before) * 100);
+    return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + '% к прошлым ' + days + ' ' + plural(days, ['дню', 'дням', 'дням']);
+  }
+
+  function sourceName(s) {
+    return SOURCE_NAME[s] || s;
+  }
+
+  function renderFunnel(f) {
+    var steps = [
+      ['Зашли на сайт', f.visitors],
+      ['Открыли страницу программы', f.program],
+      ['Смотрели превью', f.preview],
+      ['Начали оплату', f.checkout],
+      ['Оплатили', f.bought],
+    ];
+    return '<h3 class="adm-h3">Путь к покупке</h3>' +
+      '<ol class="adm-funnel">' + steps.map(function (s, i) {
+        var share = f.visitors ? s[1] / f.visitors : 0;
+        return '<li class="adm-step">' +
+          '<span class="adm-step-head"><span class="adm-step-label">' + esc(s[0]) + '</span>' +
+            '<span class="adm-step-n">' + s[1] + (i ? ' <span class="adm-step-pct">' + pct(s[1], f.visitors) + '</span>' : '') + '</span></span>' +
+          '<span class="adm-track" aria-hidden="true"><span class="adm-fill" data-w="' + (s[1] ? Math.max(share * 100, 0.8) : 0).toFixed(1) + '"></span></span>' +
+        '</li>';
+      }).join('') + '</ol>' +
+      '<p class="adm-hint">Каждый человек считается один раз, проценты от зашедших. Точное число продаж в сводке.</p>';
+  }
+
+  function renderSources(list, total) {
+    if (!list.length) return '';
+    var top = list.slice(0, 7);
+    var rest = list.slice(7);
+    if (rest.length) {
+      top.push(rest.reduce(function (t, s) {
+        t.visitors += s.visitors; t.program += s.program; t.checkout += s.checkout; t.bought += s.bought;
+        return t;
+      }, { source: 'другие: ' + rest.length, visitors: 0, program: 0, preview: 0, checkout: 0, bought: 0 }));
+    }
+    return '<h3 class="adm-h3">Откуда приходят</h3><ul class="adm-rows">' + top.map(function (s) {
+      var sub = ['программу смотрели ' + s.program];
+      if (s.checkout) sub.push('начали оплату ' + s.checkout);
+      if (s.bought) sub.push('купили ' + s.bought);
+      return '<li class="adm-row">' +
+        '<span class="adm-row-main"><span class="adm-row-title">' + esc(sourceName(s.source)) + '</span>' +
+          '<span class="adm-row-sub">' + esc(sub.join(' · ')) + '</span></span>' +
+        '<span class="adm-row-side"><span class="adm-row-title">' + s.visitors + '</span>' +
+          '<span class="adm-row-sub">' + pct(s.visitors, total) + '</span></span>' +
+      '</li>';
+    }).join('') + '</ul>';
+  }
+
+  /** Столбики по дням: посетители (или продажи, пока нет PostHog), золотая метка под днём с продажей. */
+  function renderChart(d) {
+    chartDays = d.daily;
+    chartMode = d.funnel ? 'visitors' : 'sales';
+    var n = chartDays.length;
+    var values = chartDays.map(function (x) { return chartMode === 'visitors' ? x.visitors || 0 : x.sales; });
+    var max = Math.max.apply(null, values.concat([1]));
+    var W = 10, H = 100, TOP = 86;
+    var bars = '', marks = '', hits = '';
+    chartDays.forEach(function (x, i) {
+      var h = values[i] ? Math.max((values[i] / max) * TOP, 1.5) : 0;
+      bars += '<rect class="adm-chart-bar" data-bar="' + i + '" x="' + (i * W + 2) + '" y="' + (TOP - h) + '" width="6" height="' + h + '"></rect>';
+      if (x.sales) marks += '<rect class="adm-chart-sale" x="' + (i * W + 2) + '" y="92" width="6" height="8"></rect>';
+      hits += '<rect class="adm-chart-hit" data-i="' + i + '" x="' + i * W + '" y="0" width="' + W + '" height="' + H + '"></rect>';
+    });
+    var label = chartMode === 'visitors' ? 'Посетители по дням' : 'Продажи по дням';
+    return '<h3 class="adm-h3">' + label + '</h3>' +
+      '<p class="adm-chart-max">больше всего: ' + max + '</p>' +
+      '<svg class="adm-chart" viewBox="0 0 ' + n * W + ' ' + H + '" preserveAspectRatio="none" tabindex="0" role="img" aria-label="' +
+        esc(label + ' за ' + n + ' ' + plural(n, ['день', 'дня', 'дней']) + ', стрелками можно выбрать день') + '">' +
+        '<line class="adm-chart-base" x1="0" x2="' + n * W + '" y1="' + (TOP + 0.5) + '" y2="' + (TOP + 0.5) + '"></line>' +
+        bars + marks + hits +
+      '</svg>' +
+      '<div class="adm-chart-axis"><span>' + esc(dayLabel(chartDays[0].day)) + '</span><span>сегодня</span></div>' +
+      '<p class="adm-readout" id="readout" aria-live="polite"></p>' +
+      (chartMode === 'visitors'
+        ? '<p class="adm-legend"><span class="adm-legend-item"><span class="adm-key adm-key--bar"></span>посетители за день</span>' +
+            '<span class="adm-legend-item"><span class="adm-key adm-key--sale"></span>день с продажей</span></p>'
+        : '');
+  }
+
+  function showDay(i) {
+    var x = chartDays[i];
+    if (!x) return;
+    var parts = [];
+    if (chartMode === 'visitors') parts.push((x.visitors || 0) + ' ' + plural(x.visitors || 0, ['посетитель', 'посетителя', 'посетителей']));
+    parts.push(x.sales ? x.sales + ' ' + plural(x.sales, ['продажа', 'продажи', 'продаж']) + ' ' + money(x.sum, 'eur') : 'продаж нет');
+    var out = document.getElementById('readout');
+    if (out) out.innerHTML = '<b>' + esc(dayLabel(x.day)) + '</b>: ' + esc(parts.join(' · '));
+    document.querySelectorAll('#analytics .adm-chart-bar').forEach(function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-bar') === String(i));
+    });
+    var svg = document.querySelector('#analytics .adm-chart');
+    if (svg) svg.setAttribute('data-day', String(i));
+  }
+
+  function bindChart() {
+    var svg = document.querySelector('#analytics .adm-chart');
+    if (!svg) return;
+    var pick = function (e) {
+      var t = e.target.closest ? e.target.closest('[data-i]') : null;
+      if (t) showDay(+t.getAttribute('data-i'));
+    };
+    svg.addEventListener('pointermove', pick);
+    svg.addEventListener('click', pick);
+    svg.addEventListener('keydown', function (e) {
+      var i = +(svg.getAttribute('data-day') || chartDays.length - 1);
+      if (e.key === 'ArrowLeft' && i > 0) { showDay(i - 1); e.preventDefault(); }
+      if (e.key === 'ArrowRight' && i < chartDays.length - 1) { showDay(i + 1); e.preventDefault(); }
+    });
+    showDay(chartDays.length - 1);
+  }
+
+  function renderAnalytics(d) {
+    var days = d.days;
+    var head = '';
+    if (!d.configured) {
+      head = '<p class="adm-msg">Посетители, путь к покупке и источники появятся, когда в сайт будет записан ключ PostHog. Пока здесь только продажи.</p>';
+    } else if (d.error) {
+      head = '<p class="adm-msg">PostHog сейчас не ответил, посетителей не видно. Попробуй через пару минут.</p>';
+    }
+    if (!d.funnel) return head + renderChart(d);
+
+    var f = d.funnel;
+    var stats = '<div class="adm-stats">' +
+      stat('Посетители', String(d.visitors.total), change(d.visitors.total, d.visitors.previous, days)) +
+      stat('Открыли программу', String(f.program), pct(f.program, f.visitors) + ' посетителей') +
+      stat('Начали оплату', String(f.checkout), pct(f.checkout, f.visitors) + ' посетителей') +
+      stat('Продажи', String(d.sales.count), d.sales.count ? money(d.sales.sum, 'eur') : 'продаж нет') +
+    '</div>';
+    var c = d.chat;
+    var chat = '<h3 class="adm-h3">Окно «Задать вопрос»</h3>' +
+      '<p class="adm-hint adm-empty">' + (c.opens
+        ? 'Открывали ' + c.opens + ' ' + plural(c.opens, ['раз', 'раза', 'раз']) + ' (' + c.people + ' ' + plural(c.people, PEOPLE) + '), ' +
+          'вопросов помощнику ' + c.messages + ', передали Лиле ' + c.leads + '.'
+        : 'За период окно не открывали.') + '</p>';
+    return head + stats + renderFunnel(f) + renderChart(d) + renderSources(d.sources, f.visitors) + chat;
+  }
+
+  function loadAnalytics() {
+    var seq = ++analyticsSeq;
+    var body = document.getElementById('analytics-body');
+    body.setAttribute('aria-busy', 'true');
+    api('/api/admin/analytics?days=' + period).then(function (res) {
+      if (seq !== analyticsSeq) return;
+      body.removeAttribute('aria-busy');
+      if (!res.ok) {
+        body.innerHTML = '<p class="adm-hint">Не получилось загрузить аналитику. Обнови страницу.</p>';
+        return;
+      }
+      body.innerHTML = renderAnalytics(res.data);
+      body.querySelectorAll('.adm-fill[data-w]').forEach(function (el) {
+        el.style.width = el.getAttribute('data-w') + '%';
+      });
+      bindChart();
+    });
+  }
+
+  function onPeriodClick(e) {
+    var btn = e.target.closest('[data-days]');
+    if (!btn) return;
+    period = +btn.getAttribute('data-days');
+    document.querySelectorAll('#analytics [data-days]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+    loadAnalytics();
   }
 
   /* ---------- Вопросы с сайта: что передали Лиле из окна «Задать вопрос» ---------- */

@@ -226,6 +226,194 @@
   overflow-wrap: anywhere;
 }
 
+/* ---------- Аналитика ---------- */
+
+/* Период: три кнопки вплотную, выбранная тёмная */
+.adm-seg {
+  display: flex;
+  max-width: 26rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--text-muted);
+  border-radius: 2px;
+}
+
+.adm-seg-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font: 600 var(--text-btn) / 1 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--warm-black);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-variant-numeric: lining-nums;
+}
+
+.adm-seg-btn + .adm-seg-btn {
+  border-left: 1px solid var(--text-muted);
+}
+
+.adm-seg-btn[aria-pressed='true'] {
+  color: var(--cream);
+  background: var(--warm-black);
+}
+
+.adm-seg-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+#analytics-body[aria-busy='true'] {
+  opacity: 0.5;
+  transition: opacity var(--transition-fast);
+}
+
+/* Путь к покупке: шаг, число и доля, полоса от числа зашедших */
+.adm-funnel {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.adm-step {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.adm-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+.adm-step-n {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.adm-step-pct {
+  margin-left: 0.375rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.adm-track {
+  display: block;
+  height: 8px;
+  background: var(--cream);
+  border-radius: 2px;
+}
+
+.adm-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--olive);
+  border-radius: 2px;
+}
+
+.adm-step:last-child .adm-fill {
+  background: var(--gold);
+}
+
+/* Столбики по дням */
+.adm-chart-max {
+  margin-bottom: 0.25rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.adm-chart {
+  display: block;
+  width: 100%;
+  height: 140px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.adm-chart:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.adm-chart-base {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.adm-chart-bar {
+  fill: var(--olive-light);
+}
+
+.adm-chart-bar.is-on {
+  fill: var(--warm-black);
+}
+
+.adm-chart-sale {
+  fill: var(--gold);
+}
+
+.adm-chart-hit {
+  fill: transparent;
+}
+
+.adm-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.adm-readout {
+  min-height: 1.5em;
+  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.adm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0;
+  margin-top: 0.25rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.adm-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.adm-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-right: 0.75rem;
+}
+
+.adm-key--bar {
+  background: var(--olive-light);
+}
+
+.adm-key--sale {
+  background: var(--gold);
+}
+
 /* ---------- Строки списков: последние покупки, написавшие боту ---------- */
 
 .adm-rows {

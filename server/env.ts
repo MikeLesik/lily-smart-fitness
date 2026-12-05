@@ -33,6 +33,13 @@ export interface Env {
   POSTHOG_KEY?: string;
   /** https://eu.i.posthog.com */
   POSTHOG_HOST?: string;
+  /**
+   * Личный ключ PostHog (phx_…, права Query: Read и Project: Read) для раздела «Аналитика» в админке. Секрет.
+   * Без него раздел показывает только продажи по дням из базы сайта.
+   */
+  POSTHOG_API_KEY?: string;
+  /** Номер проекта PostHog. Не секрет; без него проект ищется по POSTHOG_KEY. */
+  POSTHOG_PROJECT_ID?: string;
   /** Ключ бота Telegram для уведомлений о покупках, сбоях и вопросах с сайта. Без него уведомления молча не уходят. Секрет. */
   TELEGRAM_BOT_TOKEN?: string;
   /**

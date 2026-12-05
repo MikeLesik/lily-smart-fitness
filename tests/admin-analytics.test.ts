@@ -1,0 +1,159 @@
+// Раздел «Аналитика» в админке: functions/api/admin/analytics.ts и server/posthog-query.ts (с 05.12.2026).
+// PostHog подменён: проверяем, что уходит в него (ключ, проект, запросы) и как ответ раскладывается для админки.
+import { env } from 'cloudflare:workers';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate } from '../functions/api/admin/analytics';
+import { resetPosthogCache } from '../server/posthog-query';
+import { call, freshEmail, loginAs } from './helpers';
+
+const KEY = { POSTHOG_API_KEY: 'phx_test_reading_key_000000000000', POSTHOG_KEY: 'phc_site_key' };
+
+interface Body {
+  configured: boolean;
+  error?: string;
+  days: number;
+  from: string;
+  sales: { count: number; sum: number };
+  daily: { day: string; visitors: number | null; sales: number; sum: number }[];
+  visitors?: { total: number; previous: number };
+  funnel?: { visitors: number; program: number; preview: number; checkout: number; bought: number };
+  sources?: { source: string; visitors: number; program: number; preview: number; checkout: number; bought: number }[];
+  chat?: { opens: number; people: number; messages: number; leads: number };
+}
+
+interface Sent {
+  path: string;
+  auth: string | null;
+  json: any;
+}
+
+let restore: (() => void) | null = null;
+afterEach(() => {
+  restore?.();
+  restore = null;
+});
+beforeEach(() => resetPosthogCache());
+
+/** Подменяет eu.posthog.com: список проектов и ответы на запросы по их имени. fail: код ответа на запросы. */
+function mockPosthog(fail = 0): Sent[] {
+  const sent: Sent[] = [];
+  const original = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input as RequestInfo, init);
+    const url = new URL(req.url);
+    if (url.hostname !== 'eu.posthog.com') return original(input as RequestInfo, init);
+    const raw = req.method === 'POST' ? await req.text() : '';
+    const json = raw ? JSON.parse(raw) : null;
+    sent.push({ path: url.pathname, auth: req.headers.get('authorization'), json });
+    const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (url.pathname === '/api/projects/') {
+      return reply({ results: [{ id: 999, api_token: 'phc_other' }, { id: 4242, api_token: 'phc_site_key' }] });
+    }
+    if (fail) return reply({ detail: 'boom' }, fail);
+    const name: string = json?.name ?? '';
+    if (name.includes('funnel')) {
+      return reply({
+        results: [
+          ['instagram', 30, 12, 6, 3, 1],
+          ['direct', 15, 5, 1, 1, 0],
+          ['google', 5, 2, 0, 0, 0],
+        ],
+      });
+    }
+    if (name.includes('by day')) return reply({ results: [[madridDate(Math.floor(Date.now() / 1000)), 17]] });
+    return reply({ results: [[40, 9, 7, 12, 2]] });
+  });
+  restore = () => spy.mockRestore();
+  return sent;
+}
+
+async function read(cookie: string, days?: number, extra: Record<string, string> = KEY): Promise<Body> {
+  const res = await call(analytics, { cookie, path: '/api/admin/analytics' + (days ? `?days=${days}` : ''), env: extra });
+  expect(res.status).toBe(200);
+  return (await res.json()) as Body;
+}
+
+describe('GET /api/admin/analytics', () => {
+  it('гостю 401, не админу 403', async () => {
+    expect((await call(analytics, { path: '/api/admin/analytics' })).status).toBe(401);
+    const { cookie } = await loginAs();
+    expect((await call(analytics, { cookie, path: '/api/admin/analytics' })).status).toBe(403);
+  });
+
+  it('без ключа PostHog: только продажи по дням из базы, последний день сегодня', async () => {
+    const { cookie } = await loginAs('boss@example.com');
+    const before = await read(cookie, 7, {});
+    const buyer = await loginAs(freshEmail('buyer'));
+    await env.DB.prepare(
+      `INSERT INTO orders (id, user_id, email, stripe_session_id, amount, currency, items, status, created_at)
+       VALUES (?, ?, ?, ?, 6900, 'eur', '["glutes"]', 'paid', ?)`,
+    )
+      .bind(crypto.randomUUID(), buyer.userId, buyer.email, 'cs_test_' + crypto.randomUUID(), Math.floor(Date.now() / 1000) - 5)
+      .run();
+    const after = await read(cookie, 7, {});
+
+    expect(after.configured).toBe(false);
+    expect(after.funnel).toBeUndefined();
+    expect(after.days).toBe(7);
+    expect(after.daily).toHaveLength(7);
+    const today = madridDate(Math.floor(Date.now() / 1000));
+    expect(after.daily[6].day).toBe(today);
+    expect(after.from).toBe(shiftDate(today, -6));
+    expect(after.daily.every((d) => d.visitors === null)).toBe(true);
+    expect(after.daily[6].sales - before.daily[6].sales).toBe(1);
+    expect(after.daily[6].sum - before.daily[6].sum).toBe(6900);
+    expect(after.sales.count - before.sales.count).toBe(1);
+  });
+
+  it('с ключом: проект по публичному ключу сайта, воронка и источники, посетители по дням, чат', async () => {
+    const sent = mockPosthog();
+    const { cookie } = await loginAs('boss@example.com');
+    const body = await read(cookie, 30);
+
+    expect(body.configured).toBe(true);
+    expect(body.error).toBeUndefined();
+    expect(body.daily).toHaveLength(30);
+    // Ключ уходит заголовком, проект найден по POSTHOG_KEY среди проектов ключа
+    expect(sent[0]).toMatchObject({ path: '/api/projects/', auth: 'Bearer phx_test_reading_key_000000000000' });
+    const queries = sent.filter((s) => s.path === '/api/projects/4242/query/');
+    expect(queries).toHaveLength(3);
+    expect(queries.every((q) => q.json.query.kind === 'HogQLQuery')).toBe(true);
+    // Только боевой сайт и без людей, заходивших админом
+    expect(queries.every((q) => q.json.query.query.includes("properties.environment = 'production'"))).toBe(true);
+    expect(queries.every((q) => q.json.query.query.includes("toString(properties.internal) = 'true'"))).toBe(true);
+
+    expect(body.funnel).toEqual({ visitors: 50, program: 19, preview: 7, checkout: 4, bought: 1 });
+    expect(body.visitors).toEqual({ total: 50, previous: 40 });
+    expect(body.sources?.[0]).toEqual({ source: 'instagram', visitors: 30, program: 12, preview: 6, checkout: 3, bought: 1 });
+    expect(body.chat).toEqual({ opens: 9, people: 7, messages: 12, leads: 2 });
+    expect(body.daily[29].visitors).toBe(17);
+    expect(body.daily[0].visitors).toBe(0);
+  });
+
+  it('период только 7, 30 или 90 дней; номер проекта из настроек без поиска', async () => {
+    const sent = mockPosthog();
+    const { cookie } = await loginAs('boss@example.com');
+    expect((await read(cookie, 12, { ...KEY, POSTHOG_PROJECT_ID: '77' })).days).toBe(7);
+    expect((await read(cookie, 90, { ...KEY, POSTHOG_PROJECT_ID: '77' })).daily).toHaveLength(90);
+    expect(sent.some((s) => s.path === '/api/projects/')).toBe(false);
+    expect(sent.every((s) => s.path === '/api/projects/77/query/')).toBe(true);
+  });
+
+  it('PostHog не ответил: продажи остаются, в ответе error', async () => {
+    mockPosthog(500);
+    const { cookie } = await loginAs('boss@example.com');
+    const body = await read(cookie, 7);
+    expect(body.configured).toBe(true);
+    expect(body.error).toBe('posthog');
+    expect(body.funnel).toBeUndefined();
+    expect(body.daily).toHaveLength(7);
+  });
+
+  it('источник: метка utm, браузер Instagram, сайт перехода, прямой заход', () => {
+    const q = funnelQuery(1764370800);
+    expect(q).toContain('fromUnixTimestamp(1764370800)');
+    for (const part of ["'instagram'", "'telegram'", "'google'", "'direct'", 'utm_source', '$raw_user_agent', '$referring_domain']) {
+      expect(q).toContain(part);
+    }
+  });
+});

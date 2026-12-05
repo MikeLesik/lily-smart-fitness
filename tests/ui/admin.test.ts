@@ -64,6 +64,29 @@ const SUMMARY = {
   ],
 };
 
+/** Как отдаёт functions/api/admin/analytics.ts: 30 дней, последний = сегодня, продажа в предпоследний день. */
+function analytics(days = 30, withPosthog = true) {
+  const daily = Array.from({ length: days }, (_, i) => ({
+    day: new Date(Date.UTC(2026, 10, 6 + i)).toISOString().slice(0, 10),
+    visitors: withPosthog ? (i === days - 1 ? 17 : i) : null,
+    sales: i === days - 2 ? 1 : 0,
+    sum: i === days - 2 ? 6900 : 0,
+  }));
+  const base = { configured: withPosthog, days, from: daily[0].day, sales: { count: 1, sum: 6900 }, daily };
+  if (!withPosthog) return base;
+  return {
+    ...base,
+    visitors: { total: 50, previous: 40 },
+    funnel: { visitors: 50, program: 19, preview: 7, checkout: 4, bought: 1 },
+    sources: [
+      { source: 'instagram', visitors: 30, program: 12, preview: 6, checkout: 3, bought: 1 },
+      { source: 'direct', visitors: 15, program: 5, preview: 1, checkout: 1, bought: 0 },
+      { source: 'l.facebook.com', visitors: 5, program: 2, preview: 0, checkout: 0, bought: 0 },
+    ],
+    chat: { opens: 9, people: 7, messages: 12, leads: 2 },
+  };
+}
+
 const NO_UTM = { utm_source: null, utm_medium: null, utm_campaign: null };
 
 /** Как отдаёт functions/api/admin/users.ts. */
@@ -90,6 +113,8 @@ function server(questions: unknown[] = QUESTIONS, users: unknown[] = []): FakeSe
   return new FakeServer()
     .on('GET /api/admin/users?limit=200', { body: { users } })
     .on('GET /api/admin/summary', { body: SUMMARY })
+    .on('GET /api/admin/analytics?days=30', { body: analytics(30) })
+    .on('GET /api/admin/analytics?days=7', { body: analytics(7) })
     .on('GET /api/catalog', { body: CATALOG })
     .on('GET /api/admin/telegram', { body: TELEGRAM })
     .on('POST /api/admin/telegram', { body: { ok: true } })
@@ -112,8 +137,16 @@ async function boot(s: FakeServer): Promise<void> {
 describe('админка: сводка и разделы', () => {
   it('разделы по порядку и навигация к ним', async () => {
     await boot(server());
-    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'questions', 'people', 'grant', 'telegram', 'export']);
-    expect($$('.adm-nav a').map((a) => a.getAttribute('href'))).toEqual(['#summary', '#questions', '#people', '#grant', '#telegram', '#export']);
+    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'export']);
+    expect($$('.adm-nav a').map((a) => a.getAttribute('href'))).toEqual([
+      '#summary',
+      '#analytics',
+      '#questions',
+      '#people',
+      '#grant',
+      '#telegram',
+      '#export',
+    ]);
   });
 
   it('сводка: продажи суммой в евро, как на сайте, вопросы ссылкой на раздел, последние покупки с возвратом', async () => {
@@ -154,6 +187,77 @@ describe('админка: сводка и разделы', () => {
     expect(people[0].querySelector('[data-revoke="e1"]')).not.toBeNull();
     expect(people[1].className).toContain('adm-person--empty');
     expect(text(people[1])).toContain('доступов и заказов нет');
+  });
+});
+
+describe('админка: аналитика', () => {
+  it('посетители к прошлому периоду, путь к покупке с долями, источники по-человечески, окно чата', async () => {
+    const s = server();
+    await boot(s);
+    expect(s.count('GET /api/admin/analytics?days=30')).toBe(1);
+    expect($('#analytics [data-days="30"]')?.getAttribute('aria-pressed')).toBe('true');
+
+    const tiles = $$('#analytics .adm-stat').map(tile);
+    expect(tiles[0]).toBe('Посетители 50 +25% к прошлым 30 дням');
+    expect(tiles[1]).toBe('Открыли программу 19 38% посетителей');
+    expect(tiles[2]).toBe('Начали оплату 4 8% посетителей');
+    expect(tiles[3]).toBe('Продажи 1 €69');
+
+    const steps = $$('#analytics .adm-step');
+    expect(steps.map((st) => text(st.querySelector('.adm-step-label')))).toEqual([
+      'Зашли на сайт',
+      'Открыли страницу программы',
+      'Смотрели превью',
+      'Начали оплату',
+      'Оплатили',
+    ]);
+    expect(text(steps[4].querySelector('.adm-step-n'))).toBe('1 2%');
+    // Полоса от числа зашедших: ширина ставится из скрипта, не атрибутом style в разметке
+    const fills = $$('#analytics .adm-fill') as unknown as { style: { width: string } }[];
+    expect(fills[0].style.width).toBe('100.0%');
+    expect(fills[1].style.width).toBe('38.0%');
+
+    const sources = $$('#analytics .adm-rows .adm-row');
+    expect(sources.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Instagram', 'Напрямую или из закладок', 'l.facebook.com']);
+    expect(text(sources[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 12 · начали оплату 3 · купили 1');
+    expect(tile(sources[0].querySelector('.adm-row-side'))).toBe('30 60%');
+
+    expect(text($('#analytics'))).toContain('Открывали 9 раз (7 человек), вопросов помощнику 12, передали Лиле 2.');
+  });
+
+  it('столбики по дням: сегодня выбран сразу, нажатие на день и стрелки меняют строку под графиком', async () => {
+    await boot(server());
+    const bars = $$('#analytics .adm-chart-bar');
+    expect(bars).toHaveLength(30);
+    expect($$('#analytics .adm-chart-sale')).toHaveLength(1);
+    expect(text($('#readout'))).toBe('5 дек: 17 посетителей · продаж нет');
+    expect(bars[29].getAttribute('class')).toContain('is-on');
+
+    $('#analytics [data-i="28"]')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    expect(text($('#readout'))).toBe('4 дек: 28 посетителей · 1 продажа €69');
+
+    $('#analytics .adm-chart')?.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(text($('#readout'))).toBe('3 дек: 27 посетителей · продаж нет');
+  });
+
+  it('период: кнопка «7 дней» перечитывает раздел за 7 дней', async () => {
+    const s = server();
+    await boot(s);
+    await click($('#analytics [data-days="7"]'));
+    expect(s.count('GET /api/admin/analytics?days=7')).toBe(1);
+    expect($('#analytics [data-days="7"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($('#analytics [data-days="30"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect($$('#analytics .adm-chart-bar')).toHaveLength(7);
+    expect(tile($('#analytics .adm-stat'))).toBe('Посетители 50 +25% к прошлым 7 дням');
+  });
+
+  it('без ключа PostHog: объяснение и продажи по дням', async () => {
+    const s = server().on('GET /api/admin/analytics?days=30', { body: analytics(30, false) });
+    await boot(s);
+    expect(text($('#analytics .adm-msg'))).toContain('когда в сайт будет записан ключ PostHog');
+    expect($$('#analytics .adm-step')).toHaveLength(0);
+    expect(text($('#analytics .adm-h3'))).toBe('Продажи по дням');
+    expect(text($('#readout'))).toBe('5 дек: продаж нет');
   });
 });
 

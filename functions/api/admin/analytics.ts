@@ -1,0 +1,202 @@
+import type { Env } from '../../../server/env';
+import { json } from '../../../server/http';
+import { requireAdmin } from '../../../server/admin';
+import { endOfDay } from '../../../server/catalog';
+import { nowSec } from '../../../server/db';
+import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-query';
+
+/**
+ * Раздел «Аналитика» в админке (с 05.12.2026, задача Михаила «аналитику сделай сильнее»), только для админов.
+ * GET ?days=7|30|90 → {
+ *   configured: есть ли ключ чтения PostHog (POSTHOG_API_KEY); error: 'posthog', если PostHog не ответил;
+ *   days, from: первый день периода (по Мадриду, включительно);
+ *   sales: { count, sum } — оплаченные заказы периода из базы сайта (без возвратов), sum в центах;
+ *   daily: [{ day: 'ГГГГ-ММ-ДД', visitors: число | null, sales, sum }] — каждый день периода, последний = сегодня;
+ *   visitors: { total, previous } — уникальные посетители за период и за такой же период до него;
+ *   funnel: { visitors, program, preview, checkout, bought } — люди, дошедшие до шага (в любом порядке за период);
+ *   sources: [{ source, visitors, program, preview, checkout, bought }] — откуда пришли (по первому заходу в периоде);
+ *   chat: { opens, people, messages, leads } — окно «Задать вопрос».
+ * }
+ * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом.
+ * Человек в PostHog: номер браузера, склеенный с учёткой после входа, поэтому «зашла гостьей и купила» это один человек.
+ */
+
+const PERIODS = [7, 30, 90];
+const DAY = 86400;
+const TZ = 'Europe/Madrid';
+
+export function madridDate(sec: number): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(sec * 1000));
+}
+
+/** Календарный сдвиг даты ГГГГ-ММ-ДД на n дней (без часовых поясов). */
+export function shiftDate(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Начало дня по Мадриду, unix-секунды. */
+function startOfDay(date: string): number {
+  return endOfDay(date) - (DAY - 1);
+}
+
+/** Откуда пришёл: метка utm_source, иначе браузер Instagram или сайт, с которого перешли. */
+const SOURCE = `multiIf(
+  ifNull(toString(properties.utm_source), '') != '', lower(toString(properties.utm_source)),
+  ifNull(toString(properties.$raw_user_agent), '') ILIKE '%Instagram%', 'instagram',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%instagram%', 'instagram',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%t.me%' OR ifNull(toString(properties.$referring_domain), '') ILIKE '%telegram%', 'telegram',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%google%', 'google',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%yandex%', 'yandex',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%facebook%' OR ifNull(toString(properties.$referring_domain), '') ILIKE '%fb.%', 'facebook',
+  ifNull(toString(properties.$referring_domain), '') = ''
+    OR ifNull(toString(properties.$referring_domain), '') ILIKE '%lily.coach%'
+    OR ifNull(toString(properties.$referring_domain), '') ILIKE '%pages.dev%', 'direct',
+  lower(toString(properties.$referring_domain))
+)`;
+
+/** Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера). */
+function base(from: number): string {
+  return `timestamp >= fromUnixTimestamp(${from})
+    AND properties.environment = 'production'
+    AND person_id NOT IN (
+      SELECT DISTINCT person_id FROM events
+      WHERE toString(properties.internal) = 'true' AND timestamp >= fromUnixTimestamp(${from - 180 * DAY})
+    )`;
+}
+
+const PROGRAM_PAGE = `match(ifNull(toString(properties.$pathname), ''), '^/(en/)?programs/[^/]+/?$')`;
+
+export function funnelQuery(from: number): string {
+  return `SELECT source, count() AS visitors, countIf(program) AS program, countIf(preview) AS preview,
+      countIf(checkout) AS checkout, countIf(bought) AS bought
+    FROM (
+      SELECT person_id,
+        argMinIf(src, timestamp, event = '$pageview') AS source,
+        countIf(event = '$pageview') > 0 AS visited,
+        countIf(event = '$pageview' AND ${PROGRAM_PAGE}) > 0 AS program,
+        countIf(event = 'preview_play') > 0 AS preview,
+        countIf(event = 'checkout_start') > 0 AS checkout,
+        countIf(event = 'purchase') > 0 AS bought
+      FROM (
+        SELECT person_id, event, timestamp, properties, ${SOURCE} AS src
+        FROM events
+        WHERE ${base(from)} AND event IN ('$pageview', 'preview_play', 'checkout_start', 'purchase')
+      )
+      GROUP BY person_id
+    )
+    WHERE visited
+    GROUP BY source
+    ORDER BY visitors DESC
+    LIMIT 50`;
+}
+
+export function dailyQuery(from: number): string {
+  return `SELECT toString(toDate(toTimeZone(timestamp, '${TZ}'))) AS day, count(DISTINCT person_id) AS visitors
+    FROM events
+    WHERE ${base(from)} AND event = '$pageview'
+    GROUP BY day
+    ORDER BY day
+    LIMIT 120`;
+}
+
+export function extraQuery(from: number, prevFrom: number): string {
+  return `SELECT
+      count(DISTINCT if(event = '$pageview' AND timestamp < fromUnixTimestamp(${from}), person_id, NULL)) AS previous,
+      countIf(event = 'chat_open' AND timestamp >= fromUnixTimestamp(${from})) AS opens,
+      count(DISTINCT if(event = 'chat_open' AND timestamp >= fromUnixTimestamp(${from}), person_id, NULL)) AS people,
+      countIf(event = 'chat_message' AND timestamp >= fromUnixTimestamp(${from})) AS messages,
+      countIf(event = 'chat_lead' AND timestamp >= fromUnixTimestamp(${from})) AS leads
+    FROM events
+    WHERE ${base(prevFrom)} AND event IN ('$pageview', 'chat_open', 'chat_message', 'chat_lead')`;
+}
+
+const num = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+interface Source {
+  source: string;
+  visitors: number;
+  program: number;
+  preview: number;
+  checkout: number;
+  bought: number;
+}
+
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  const admin = await requireAdmin(env, request);
+  if (admin instanceof Response) return admin;
+
+  const asked = Number(new URL(request.url).searchParams.get('days'));
+  const days = PERIODS.includes(asked) ? asked : 7;
+  const today = madridDate(nowSec());
+  const first = shiftDate(today, -(days - 1));
+  const from = startOfDay(first);
+  const prevFrom = startOfDay(shiftDate(first, -days));
+
+  // Продажи по дням: база сайта, по времени Мадрида
+  const orders = await env.DB.prepare(`SELECT amount, created_at FROM orders WHERE status = 'paid' AND created_at >= ?`)
+    .bind(from)
+    .all<{ amount: number; created_at: number }>();
+  const daily = Array.from({ length: days }, (_, i) => ({ day: shiftDate(first, i), visitors: null as number | null, sales: 0, sum: 0 }));
+  const byDay = new Map(daily.map((d) => [d.day, d]));
+  const sales = { count: 0, sum: 0 };
+  for (const o of orders.results) {
+    const d = byDay.get(madridDate(o.created_at));
+    if (!d) continue;
+    d.sales += 1;
+    d.sum += o.amount;
+    sales.count += 1;
+    sales.sum += o.amount;
+  }
+
+  const result = { configured: posthogReadable(env), days, from: first, sales, daily };
+  if (!result.configured) return json(result);
+
+  try {
+    const [funnelRows, dailyRows, extraRows] = await Promise.all([
+      hogql(env, 'lily admin: funnel by source', funnelQuery(from)),
+      hogql(env, 'lily admin: visitors by day', dailyQuery(from)),
+      hogql(env, 'lily admin: previous period and chat', extraQuery(from, prevFrom)),
+    ]);
+
+    const sources: Source[] = funnelRows.map((r) => ({
+      source: String(r[0] ?? '') || 'direct',
+      visitors: num(r[1]),
+      program: num(r[2]),
+      preview: num(r[3]),
+      checkout: num(r[4]),
+      bought: num(r[5]),
+    }));
+    const funnel = sources.reduce(
+      (t, s) => ({
+        visitors: t.visitors + s.visitors,
+        program: t.program + s.program,
+        preview: t.preview + s.preview,
+        checkout: t.checkout + s.checkout,
+        bought: t.bought + s.bought,
+      }),
+      { visitors: 0, program: 0, preview: 0, checkout: 0, bought: 0 },
+    );
+
+    for (const d of daily) d.visitors = 0;
+    for (const r of dailyRows) {
+      const d = byDay.get(String(r[0]));
+      if (d) d.visitors = num(r[1]);
+    }
+
+    const e = extraRows[0] ?? [];
+    return json({
+      ...result,
+      visitors: { total: funnel.visitors, previous: num(e[0]) },
+      funnel,
+      sources,
+      chat: { opens: num(e[1]), people: num(e[2]), messages: num(e[3]), leads: num(e[4]) },
+    });
+  } catch (err) {
+    console.warn('[admin analytics] posthog', err instanceof PosthogError ? `${err.status} ${err.message}` : String(err));
+    return json({ ...result, error: 'posthog' });
+  }
+};
