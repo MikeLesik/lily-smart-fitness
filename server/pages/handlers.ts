@@ -6,6 +6,8 @@ import { renderProgramPage } from './program';
 import { renderProgramsIndex } from './programs-index';
 import { findRecipe } from '../recipes';
 import { renderRecipePage, renderRecipesIndex } from './recipes';
+import { findArticle } from '../articles';
+import { renderArticlePage, renderArticlesIndex } from './articles';
 
 /** Pages даёт функциям привязку ASSETS: статика из src/ (нужна для страницы 404). */
 export type PagesEnv = Env & { ASSETS?: Fetcher };
@@ -123,5 +125,29 @@ export function recipePage(lang: Lang): PagesFunction<PagesEnv> {
     const path = `${STRINGS[lang].prefix}/recipes/${recipe.slug}/`;
     if (new URL(request.url).pathname !== path) return redirect(request, path, 301);
     return htmlResponse(request, renderRecipePage(recipe, lang), lang);
+  };
+}
+
+/** /articles/: статьи Лили (content/articles.json), только по-русски. Без косой черты в конце: 301 на адрес с ней. */
+export function articlesIndex(): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    if (new URL(request.url).pathname !== '/articles/') return redirect(request, '/articles/', 301);
+    return htmlResponse(request, renderArticlesIndex(), 'ru');
+  };
+}
+
+/** /articles/<slug>/: статья. Неизвестная статья → 404 сайта. */
+export function articlePage(): PagesFunction<PagesEnv> {
+  return async (ctx: Ctx) => {
+    const { request, env, params } = ctx;
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+    const slug = typeof params.slug === 'string' ? params.slug : '';
+    const article = findArticle(slug);
+    if (!article) return notFoundPage(request, env, 'ru');
+    const path = `/articles/${article.slug}/`;
+    if (new URL(request.url).pathname !== path) return redirect(request, path, 301);
+    return htmlResponse(request, renderArticlePage(article), 'ru');
   };
 }

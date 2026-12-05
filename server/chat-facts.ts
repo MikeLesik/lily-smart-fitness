@@ -11,6 +11,7 @@ import {
   type CatalogVideo,
 } from './catalog';
 import { recipeGroups, recipes, recipesInGroup } from './recipes';
+import { articles } from './articles';
 import { duration, formatPrice, loc } from './pages/i18n';
 
 /**
@@ -151,6 +152,16 @@ export function recipesFacts(): string {
     `${groups}\n` +
     `- Новые рецепты Лиля публикует в Telegram-канале https://t.me/Lily_Smart_Fitness.\n` +
     `- Если спрашивают рецепт, которого нет в списке, не придумывай его: предложи раздел рецептов или канал.`
+  );
+}
+
+/** Статьи Лили на сайте (content/articles.json): помощник может предложить ссылку, когда вопрос по теме статьи. */
+export function articlesFacts(): string {
+  if (!articles.length) return '';
+  return (
+    `## Статьи Лили\n` +
+    articles.map((a) => `- «${a.title}» (https://lily.coach/articles/${a.slug}/): ${a.description}`).join('\n') +
+    `\n- Статьи только на русском. Если вопрос по теме статьи, можно дать ссылку на неё; пересказывать статью целиком не нужно.`
   );
 }
 

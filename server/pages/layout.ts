@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 16,
   fonts: 1,
   buyCss: 9,
-  programsCss: 17,
+  programsCss: 18,
   moreJs: 1,
   buyJs: 12,
   programJs: 4,
@@ -31,7 +31,9 @@ export interface DocumentOptions {
   /** Дополнительные теги в <head> (preload, product:price). */
   head?: string;
   structuredData: unknown;
-  current: 'programs' | 'program' | 'recipes';
+  current: 'programs' | 'program' | 'recipes' | 'articles';
+  /** Страница есть только по-русски (статьи): без ссылки на английскую версию, переключатель языка ведёт на /en/. */
+  ruOnly?: boolean;
   body: string;
   /** Подключать program.js (превью-плеер и липкая полоса покупки). */
   withPlayer?: boolean;
@@ -62,19 +64,22 @@ function header(lang: Lang, current: DocumentOptions['current']): string {
   );
 }
 
-function footer(lang: Lang, path: string, telegramText: string): string {
+function footer(lang: Lang, path: string, telegramText: string, ruOnly = false): string {
   const t = STRINGS[lang];
   const p = t.prefix;
   const other: Lang = lang === 'ru' ? 'en' : 'ru';
+  const otherPath = ruOnly ? '/' : path;
   const year = new Date().getUTCFullYear();
   return (
     `<footer class="prg-footer">` +
     `<nav class="prg-footer-links" aria-label="${esc(t.footerLegal)}">` +
     `<a href="${p}/free/">${esc(t.navFree)}</a>` +
+    // Статьи есть только по-русски
+    (lang === 'ru' ? `<a href="/articles/">Статьи</a>` : '') +
     `<a href="${p}/legal/terms/">${esc(t.terms)}</a>` +
     `<a href="${p}/legal/privacy/">${esc(t.privacy)}</a>` +
     `<a href="${esc(telegramLink(telegramText))}" target="_blank" rel="noopener">${esc(t.telegram)}</a>` +
-    `<a href="${STRINGS[other].prefix}${path}" hreflang="${other}" lang="${other}">${esc(t.switchLang)}</a>` +
+    `<a href="${STRINGS[other].prefix}${otherPath}" hreflang="${other}" lang="${other}">${esc(t.switchLang)}</a>` +
     `</nav>` +
     `<p class="prg-footer-copy">© ${year} Lily Lesik</p>` +
     `</footer>`
@@ -96,10 +101,10 @@ export function renderDocument(o: DocumentOptions): string {
 <title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.description)}">
 <link rel="canonical" href="${esc(canonical)}">
-<link rel="alternate" hreflang="ru" href="${esc(ru)}">
+${o.ruOnly ? '' : `<link rel="alternate" hreflang="ru" href="${esc(ru)}">
 <link rel="alternate" hreflang="en" href="${esc(en)}">
 <link rel="alternate" hreflang="x-default" href="${esc(ru)}">
-<meta property="og:type" content="${o.ogType}">
+`}<meta property="og:type" content="${o.ogType}">
 <meta property="og:site_name" content="Lily">
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:title" content="${esc(o.title)}">
@@ -132,7 +137,7 @@ ${header(o.lang, o.current)}
 <main class="prg-main" id="main">
 ${o.body}
 </main>
-${footer(o.lang, o.path, o.telegramText)}
+${footer(o.lang, o.path, o.telegramText, o.ruOnly)}
 <script src="/js/buy.js?v=${v.buyJs}" defer></script>
 <script src="/js/chat.js?v=${v.chatJs}" defer></script>
 <script src="/js/more.js?v=${v.moreJs}" defer></script>

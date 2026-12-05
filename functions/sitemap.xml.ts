@@ -1,9 +1,10 @@
 import { publishedCategories } from '../server/catalog';
 import { recipes } from '../server/recipes';
+import { articles } from '../server/articles';
 
 const SITE = 'https://lily.coach';
 
-/** sitemap.xml из каталога: главная, программы, бесплатный урок и рецепты, RU и EN с hreflang. */
+/** sitemap.xml из каталога: главная, программы, бесплатный урок и рецепты, RU и EN с hreflang; статьи только RU. */
 export const onRequestGet: PagesFunction = async () => {
   const pairs: Array<[string, string]> = [
     ['/', '/en/'],
@@ -27,9 +28,14 @@ export const onRequestGet: PagesFunction = async () => {
       ),
     )
     .join('\n');
+  // Статьи есть только по-русски: без пары и hreflang
+  const ruOnly = ['/articles/', ...articles.map((a) => `/articles/${a.slug}/`)]
+    .map((loc) => `  <url>\n    <loc>${SITE}${loc}</loc>\n  </url>`)
+    .join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls}
+${ruOnly}
 </urlset>
 `;
   return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
