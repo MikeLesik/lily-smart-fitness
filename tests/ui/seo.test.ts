@@ -20,7 +20,7 @@ describe('главная: разметка Person и WebSite', () => {
       expect(person['@type']).toBe('Person');
       expect(person['@id']).toBe('https://lily.coach/#lily');
       expect(person.name).toBe(name);
-      expect(person.sameAs).toEqual(['https://www.instagram.com/kpmvl', 'https://t.me/Lily_Smart_Fitness', 'https://www.tiktok.com/@lilylesikcoach']);
+      expect(person.sameAs).toEqual(['https://www.instagram.com/kpmvl', 'https://t.me/Lily_Smart_Fitness', 'https://www.tiktok.com/@lilylesikcoach', 'https://www.youtube.com/@lilylesikcoach']);
       expect(person.hasCredential.map((c: any) => c.recognizedBy?.name).filter(Boolean)).toEqual(['Gray Institute', 'FPA']);
       // Те же цифры и квалификация, что видит человек в «Обо мне»
       expect(html).toContain(about);

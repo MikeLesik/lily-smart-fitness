@@ -13,6 +13,7 @@ import { fullDate } from './chat-facts';
 
 const INSTAGRAM = 'https://www.instagram.com/kpmvl';
 const TELEGRAM_LILY = 'https://t.me/LilyLesik';
+const YOUTUBE = 'https://www.youtube.com/@lilylesikcoach';
 
 function accessText(cat: CatalogCategory): string {
   if (cat.accessUntil) return `доступ до ${fullDate(cat.accessUntil)} включительно`;
@@ -66,6 +67,7 @@ export function llmsText(): string {
     '- Сама прошла путь от боли до сильного тела: боли в спине, две операции, восстановление после родов. Её история в разделе «Обо мне» на главной.',
     `- Instagram: ${INSTAGRAM}`,
     `- Telegram-канал: ${CHANNEL}`,
+    `- YouTube: ${YOUTUBE}`,
     `- Написать Лиле: ${TELEGRAM_LILY}`,
     '',
     '## Видеопрограммы',
