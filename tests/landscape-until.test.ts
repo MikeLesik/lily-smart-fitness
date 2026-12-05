@@ -271,8 +271,8 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(mains[2].cover).toBe('/assets/images/programs/glutes/03.jpg');
     expect(c.videos.find((v) => v.previewOf === 'glutes-03')).toMatchObject({ id: 'glutes-03-preview', preview: true });
     expect(mains.slice(3).some((v) => isVideoReady(v))).toBe(false);
-    // дни выхода оставшихся: понедельники и четверги с 7 по 21 декабря
-    expect(mains.slice(3).map((v) => v.releaseDate)).toEqual(['2026-12-07', '2026-12-10', '2026-12-14', '2026-12-17', '2026-12-21']);
+    // дни выхода оставшихся: четверги и понедельники с 10 по 24 декабря (05.12.2026 Михаил сдвинул график на один выпуск)
+    expect(mains.slice(3).map((v) => v.releaseDate)).toEqual(['2026-12-10', '2026-12-14', '2026-12-17', '2026-12-21', '2026-12-24']);
     for (const v of mains.slice(3)) expect([1, 4]).toContain(new Date(`${v.releaseDate}T12:00:00Z`).getUTCDay());
     expect(isComingSoon(c)).toBe(false);
     expect(findSellable('glutes')).toMatchObject({ comingSoon: false, accessDays: 60, accessEndsAt: null, price: { amount: 6900 } });
