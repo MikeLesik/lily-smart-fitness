@@ -47,6 +47,7 @@ const SOURCE = `multiIf(
   ifNull(toString(properties.$raw_user_agent), '') ILIKE '%Instagram%', 'instagram',
   ifNull(toString(properties.$referring_domain), '') ILIKE '%instagram%', 'instagram',
   ifNull(toString(properties.$referring_domain), '') ILIKE '%t.me%' OR ifNull(toString(properties.$referring_domain), '') ILIKE '%telegram%', 'telegram',
+  ifNull(toString(properties.$referring_domain), '') ILIKE '%tiktok%', 'tiktok',
   ifNull(toString(properties.$referring_domain), '') ILIKE '%google%', 'google',
   ifNull(toString(properties.$referring_domain), '') ILIKE '%yandex%', 'yandex',
   ifNull(toString(properties.$referring_domain), '') ILIKE '%facebook%' OR ifNull(toString(properties.$referring_domain), '') ILIKE '%fb.%', 'facebook',

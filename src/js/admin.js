@@ -224,6 +224,7 @@
   var SOURCE_NAME = {
     instagram: 'Instagram',
     telegram: 'Telegram',
+    tiktok: 'TikTok',
     google: 'Google',
     yandex: 'Яндекс',
     facebook: 'Facebook',
