@@ -21,6 +21,8 @@ const EVENTS: Record<string, string> = {
   chat_message: 'chat_message',
   chat_lead: 'chat_lead',
   chat_buy_click: 'chat_buy_click',
+  // Нажали «Купить»: открылось окно покупки (js/buy.js), с 05.12.2026
+  buy_open: 'buy_open',
 };
 
 const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign'] as const;

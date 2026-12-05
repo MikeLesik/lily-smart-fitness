@@ -13,8 +13,9 @@ import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-qu
  *   sales: { count, sum } — оплаченные заказы периода из базы сайта (без возвратов), sum в центах;
  *   daily: [{ day: 'ГГГГ-ММ-ДД', visitors: число | null, sales, sum }] — каждый день периода, последний = сегодня;
  *   visitors: { total, previous } — уникальные посетители за период и за такой же период до него;
- *   funnel: { visitors, program, preview, checkout, bought } — люди, дошедшие до шага (в любом порядке за период);
- *   sources: [{ source, visitors, program, preview, checkout, bought }] — откуда пришли (по первому заходу в периоде);
+ *   funnel: { visitors, program, preview, buy, checkout, bought } — люди, дошедшие до шага (в любом порядке за период);
+ *     buy: нажали «Купить» (событие buy_open, с 05.12.2026; раньше его не было, за прошлые дни 0);
+ *   sources: [{ source, visitors, program, preview, buy, checkout, bought }] — откуда пришли (по первому заходу в периоде);
  *   chat: { opens, people, messages, leads } — окно «Задать вопрос».
  * }
  * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом.
@@ -70,19 +71,20 @@ const PROGRAM_PAGE = `match(ifNull(toString(properties.$pathname), ''), '^/(en/)
 
 export function funnelQuery(from: number): string {
   return `SELECT source, count() AS visitors, countIf(program) AS program, countIf(preview) AS preview,
-      countIf(checkout) AS checkout, countIf(bought) AS bought
+      countIf(buy) AS buy, countIf(checkout) AS checkout, countIf(bought) AS bought
     FROM (
       SELECT person_id,
         argMinIf(src, timestamp, event = '$pageview') AS source,
         countIf(event = '$pageview') > 0 AS visited,
         countIf(event = '$pageview' AND ${PROGRAM_PAGE}) > 0 AS program,
         countIf(event = 'preview_play') > 0 AS preview,
+        countIf(event = 'buy_open') > 0 AS buy,
         countIf(event = 'checkout_start') > 0 AS checkout,
         countIf(event = 'purchase') > 0 AS bought
       FROM (
         SELECT person_id, event, timestamp, properties, ${SOURCE} AS src
         FROM events
-        WHERE ${base(from)} AND event IN ('$pageview', 'preview_play', 'checkout_start', 'purchase')
+        WHERE ${base(from)} AND event IN ('$pageview', 'preview_play', 'buy_open', 'checkout_start', 'purchase')
       )
       GROUP BY person_id
     )
@@ -122,6 +124,7 @@ interface Source {
   visitors: number;
   program: number;
   preview: number;
+  buy: number;
   checkout: number;
   bought: number;
 }
@@ -168,18 +171,20 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       visitors: num(r[1]),
       program: num(r[2]),
       preview: num(r[3]),
-      checkout: num(r[4]),
-      bought: num(r[5]),
+      buy: num(r[4]),
+      checkout: num(r[5]),
+      bought: num(r[6]),
     }));
     const funnel = sources.reduce(
       (t, s) => ({
         visitors: t.visitors + s.visitors,
         program: t.program + s.program,
         preview: t.preview + s.preview,
+        buy: t.buy + s.buy,
         checkout: t.checkout + s.checkout,
         bought: t.bought + s.bought,
       }),
-      { visitors: 0, program: 0, preview: 0, checkout: 0, bought: 0 },
+      { visitors: 0, program: 0, preview: 0, buy: 0, checkout: 0, bought: 0 },
     );
 
     for (const d of daily) d.visitors = 0;

@@ -16,8 +16,8 @@ interface Body {
   sales: { count: number; sum: number };
   daily: { day: string; visitors: number | null; sales: number; sum: number }[];
   visitors?: { total: number; previous: number };
-  funnel?: { visitors: number; program: number; preview: number; checkout: number; bought: number };
-  sources?: { source: string; visitors: number; program: number; preview: number; checkout: number; bought: number }[];
+  funnel?: { visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number };
+  sources?: { source: string; visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number }[];
   chat?: { opens: number; people: number; messages: number; leads: number };
 }
 
@@ -54,9 +54,9 @@ function mockPosthog(fail = 0): Sent[] {
     if (name.includes('funnel')) {
       return reply({
         results: [
-          ['instagram', 30, 12, 6, 3, 1],
-          ['direct', 15, 5, 1, 1, 0],
-          ['google', 5, 2, 0, 0, 0],
+          ['instagram', 30, 12, 6, 5, 3, 1],
+          ['direct', 15, 5, 1, 2, 1, 0],
+          ['google', 5, 2, 0, 0, 0, 0],
         ],
       });
     }
@@ -122,9 +122,11 @@ describe('GET /api/admin/analytics', () => {
     expect(queries.every((q) => q.json.query.query.includes("properties.environment = 'production'"))).toBe(true);
     expect(queries.every((q) => q.json.query.query.includes("toString(properties.internal) = 'true'"))).toBe(true);
 
-    expect(body.funnel).toEqual({ visitors: 50, program: 19, preview: 7, checkout: 4, bought: 1 });
+    expect(body.funnel).toEqual({ visitors: 50, program: 19, preview: 7, buy: 7, checkout: 4, bought: 1 });
     expect(body.visitors).toEqual({ total: 50, previous: 40 });
-    expect(body.sources?.[0]).toEqual({ source: 'instagram', visitors: 30, program: 12, preview: 6, checkout: 3, bought: 1 });
+    expect(body.sources?.[0]).toEqual({ source: 'instagram', visitors: 30, program: 12, preview: 6, buy: 5, checkout: 3, bought: 1 });
+    // Шаг «Нажали Купить»: событие buy_open в запросе
+    expect(queries.some((q) => q.json.query.query.includes("event = 'buy_open'"))).toBe(true);
     expect(body.chat).toEqual({ opens: 9, people: 7, messages: 12, leads: 2 });
     expect(body.daily[29].visitors).toBe(17);
     expect(body.daily[0].visitors).toBe(0);

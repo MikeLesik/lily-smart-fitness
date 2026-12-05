@@ -256,6 +256,7 @@
       ['Зашли на сайт', f.visitors],
       ['Открыли страницу программы', f.program],
       ['Смотрели превью', f.preview],
+      ['Нажали «Купить»', f.buy || 0],
       ['Начали оплату', f.checkout],
       ['Оплатили', f.bought],
     ];
@@ -277,12 +278,13 @@
     var rest = list.slice(7);
     if (rest.length) {
       top.push(rest.reduce(function (t, s) {
-        t.visitors += s.visitors; t.program += s.program; t.checkout += s.checkout; t.bought += s.bought;
+        t.visitors += s.visitors; t.program += s.program; t.buy += s.buy || 0; t.checkout += s.checkout; t.bought += s.bought;
         return t;
-      }, { source: 'другие: ' + rest.length, visitors: 0, program: 0, preview: 0, checkout: 0, bought: 0 }));
+      }, { source: 'другие: ' + rest.length, visitors: 0, program: 0, preview: 0, buy: 0, checkout: 0, bought: 0 }));
     }
     return '<h3 class="adm-h3">Откуда приходят</h3><ul class="adm-rows">' + top.map(function (s) {
       var sub = ['программу смотрели ' + s.program];
+      if (s.buy) sub.push('нажали «Купить» ' + s.buy);
       if (s.checkout) sub.push('начали оплату ' + s.checkout);
       if (s.bought) sub.push('купили ' + s.bought);
       return '<li class="adm-row">' +

@@ -77,11 +77,11 @@ function analytics(days = 30, withPosthog = true) {
   return {
     ...base,
     visitors: { total: 50, previous: 40 },
-    funnel: { visitors: 50, program: 19, preview: 7, checkout: 4, bought: 1 },
+    funnel: { visitors: 50, program: 19, preview: 7, buy: 6, checkout: 4, bought: 1 },
     sources: [
-      { source: 'instagram', visitors: 30, program: 12, preview: 6, checkout: 3, bought: 1 },
-      { source: 'direct', visitors: 15, program: 5, preview: 1, checkout: 1, bought: 0 },
-      { source: 'l.facebook.com', visitors: 5, program: 2, preview: 0, checkout: 0, bought: 0 },
+      { source: 'instagram', visitors: 30, program: 12, preview: 6, buy: 5, checkout: 3, bought: 1 },
+      { source: 'direct', visitors: 15, program: 5, preview: 1, buy: 1, checkout: 1, bought: 0 },
+      { source: 'l.facebook.com', visitors: 5, program: 2, preview: 0, buy: 0, checkout: 0, bought: 0 },
     ],
     chat: { opens: 9, people: 7, messages: 12, leads: 2 },
   };
@@ -208,10 +208,12 @@ describe('админка: аналитика', () => {
       'Зашли на сайт',
       'Открыли страницу программы',
       'Смотрели превью',
+      'Нажали «Купить»',
       'Начали оплату',
       'Оплатили',
     ]);
-    expect(text(steps[4].querySelector('.adm-step-n'))).toBe('1 2%');
+    expect(text(steps[3].querySelector('.adm-step-n'))).toBe('6 12%');
+    expect(text(steps[5].querySelector('.adm-step-n'))).toBe('1 2%');
     // Полоса от числа зашедших: ширина ставится из скрипта, не атрибутом style в разметке
     const fills = $$('#analytics .adm-fill') as unknown as { style: { width: string } }[];
     expect(fills[0].style.width).toBe('100.0%');
@@ -219,7 +221,7 @@ describe('админка: аналитика', () => {
 
     const sources = $$('#analytics .adm-rows .adm-row');
     expect(sources.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Instagram', 'Напрямую или из закладок', 'l.facebook.com']);
-    expect(text(sources[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 12 · начали оплату 3 · купили 1');
+    expect(text(sources[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 12 · нажали «Купить» 5 · начали оплату 3 · купили 1');
     expect(tile(sources[0].querySelector('.adm-row-side'))).toBe('30 60%');
 
     expect(text($('#analytics'))).toContain('Открывали 9 раз (7 человек), вопросов помощнику 12, передали Лиле 2.');

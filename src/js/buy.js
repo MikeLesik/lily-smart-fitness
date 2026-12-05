@@ -991,6 +991,8 @@
     var el = e.target.closest && e.target.closest('[data-buy]');
     if (!el) return;
     e.preventDefault();
+    // Шаг «Нажали Купить» в пути к покупке (админка, «Аналитика»): до него «Начали оплату» считалось только при переходе к оплате
+    if (window.track) window.track('buy_open', { slug: el.getAttribute('data-buy') });
     start(el.getAttribute('data-buy'), {
       title: el.getAttribute('data-buy-title') || '',
       price: el.getAttribute('data-buy-price') || ''

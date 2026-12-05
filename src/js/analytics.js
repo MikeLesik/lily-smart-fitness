@@ -14,7 +14,8 @@
    page_view, lead_submit, login_code_sent, login_success,
    preview_play, checkout_start, video_start, video_complete,
    и события окна «Задать вопрос» (js/chat.js): chat_open,
-   chat_message, chat_lead, chat_buy_click (без текста вопросов).
+   chat_message, chat_lead, chat_buy_click (без текста вопросов),
+   и buy_open: нажали «Купить», открылось окно покупки (js/buy.js).
    purchase отправляет сервер из вебхука Stripe.
    ============================================ */
 
@@ -23,7 +24,7 @@
 
   var ALLOWED = [
     'page_view', 'lead_submit', 'login_code_sent', 'login_success', 'preview_play', 'checkout_start', 'video_start', 'video_complete',
-    'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click'
+    'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click', 'buy_open'
   ];
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
   var STORE_KEY = 'lily_utm';

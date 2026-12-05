@@ -285,6 +285,9 @@ describe('оплата картой: кошельков нет', () => {
     await pay();
     expect(cardRequests(server)[0].body).toMatchObject({ scope: 'glutes', email: 'anna@example.com', locale: 'ru' });
     expect(assign).toHaveBeenCalledWith(PAGE_URL);
+    // Сначала «Нажали Купить» (открылось окно), потом «Начали оплату»
+    expect(track.mock.calls.map((c) => c[0])).toEqual(['buy_open', 'checkout_start']);
+    expect(track).toHaveBeenCalledWith('buy_open', { slug: 'glutes' });
     expect(track).toHaveBeenCalledWith('checkout_start', { slug: 'glutes', method: 'card' });
   });
 
