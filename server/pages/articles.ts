@@ -47,6 +47,26 @@ function plain(a: Article): string {
   return [a.lead, ...a.blocks.map((b) => ('h2' in b ? b.h2 : 'p' in b ? b.p : ('ul' in b ? b.ul : b.ol).map((x) => x.join(' ')).join(' ')))].join(' ');
 }
 
+/** Фото статьи с подписью: на телефоне уменьшенная копия, рядом webp. */
+function figure(a: Article): string {
+  const img = a.image;
+  if (!img) return '';
+  return (
+    `<figure class="art-figure">` +
+    picture({
+      src: img.src,
+      phoneSrc: img.phone,
+      alt: img.alt,
+      width: img.width,
+      height: img.height,
+      className: 'art-img',
+      pictureClass: 'art-photo',
+    }) +
+    `<figcaption class="prg-meta art-caption">${esc(img.caption)}</figcaption>` +
+    `</figure>`
+  );
+}
+
 function cta(): string {
   return (
     `<section class="prg-section rcp-cta art-cta" aria-labelledby="art-cta-title">` +
@@ -116,6 +136,7 @@ export function renderArticlePage(a: Article): string {
     `<time datetime="${esc(a.date)}">${esc(date)}</time></p>` +
     `</div>` +
     `<p class="art-lead">${esc(a.lead)}</p>` +
+    figure(a) +
     `</header>` +
     `<div class="prg-section art-body">${a.blocks.map(block).join('')}</div>` +
     cta() +
@@ -128,7 +149,9 @@ export function renderArticlePage(a: Article): string {
     description: a.description,
     path: href(a),
     ogType: 'article',
-    image: { url: `${SITE}/assets/images/og-image.jpg`, width: 1200, height: 630, alt: a.title },
+    image: a.image
+      ? { url: `${SITE}${a.image.src}`, width: a.image.width, height: a.image.height, alt: a.image.alt }
+      : { url: `${SITE}/assets/images/og-image.jpg`, width: 1200, height: 630, alt: a.title },
     structuredData: {
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -141,7 +164,7 @@ export function renderArticlePage(a: Article): string {
       inLanguage: 'ru',
       url,
       mainEntityOfPage: url,
-      image: [`${SITE}/assets/images/og-image.jpg`],
+      image: [a.image ? `${SITE}${a.image.src}` : `${SITE}/assets/images/og-image.jpg`],
       wordCount: plain(a).split(/\s+/).filter(Boolean).length,
     },
     current: 'articles',
