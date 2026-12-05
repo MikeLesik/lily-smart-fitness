@@ -68,6 +68,9 @@ describe('главная: заголовок «Обо мне» и «Рецепт
     expect(ru).toContain('<h2 class="section-title">Я&nbsp;сама прошла путь от&nbsp;боли до&nbsp;сильного тела</h2>');
     expect(ru).toContain('<a href="/recipes/" class="nav-link">Рецепты</a>');
     expect(ru).toContain('<a href="/recipes/" class="mobile-nav-link">Рецепты</a>');
+    // «Статьи» (05.12.2026, Михаил не нашёл раздел ни в меню, ни в шапке): только по-русски
+    expect(ru).toContain('<a href="/articles/" class="nav-link">Статьи</a>');
+    expect(ru).toContain('<a href="/articles/" class="mobile-nav-link">Статьи</a>');
   });
 
   it('EN', () => {
@@ -76,5 +79,6 @@ describe('главная: заголовок «Обо мне» и «Рецепт
     expect(en).toContain('<h2 class="section-title">I went from pain to&nbsp;a&nbsp;strong body myself</h2>');
     expect(en).toContain('<a href="/en/recipes/" class="nav-link">Recipes</a>');
     expect(en).toContain('<a href="/en/recipes/" class="mobile-nav-link">Recipes</a>');
+    expect(en).not.toContain('/articles/');
   });
 });

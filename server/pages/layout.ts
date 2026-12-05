@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 16,
   fonts: 1,
   buyCss: 9,
-  programsCss: 19,
+  programsCss: 20,
   moreJs: 1,
   buyJs: 12,
   programJs: 4,
@@ -17,6 +17,7 @@ export const ASSET_VERSIONS = {
   chatCss: 5,
   chatJs: 3,
   waitlistJs: 1,
+  navJs: 1,
 };
 
 export interface DocumentOptions {
@@ -47,18 +48,34 @@ export function pageUrl(lang: Lang, path: string): string {
   return `${SITE}${STRINGS[lang].prefix}${path}`;
 }
 
+/**
+ * Светлая шапка. На широком экране разделы стоят ссылками; на телефоне (до 600 px) ссылки не помещаются
+ * (с 05.12.2026 их четыре: Программы, Рецепты, Статьи, Войти), поэтому разделы уходят в меню под кнопкой
+ * (details, без JS работает; js/nav.js закрывает его по Esc и по нажатию мимо), а «Войти» остаётся в шапке.
+ */
 function header(lang: Lang, current: DocumentOptions['current']): string {
   const t = STRINGS[lang];
   const p = t.prefix;
-  const here = current === 'programs' ? ' aria-current="page"' : '';
-  const hereRecipes = current === 'recipes' ? ' aria-current="page"' : '';
+  const here = (c: DocumentOptions['current']) => (current === c ? ' aria-current="page"' : '');
+  const programs = { href: `${p}/programs/`, text: t.navPrograms, here: here('programs') };
+  const free = { href: `${p}/free/`, text: t.navFree, here: '' };
+  const recipes = { href: `${p}/recipes/`, text: t.navRecipes, here: here('recipes') };
+  // Статьи есть только по-русски
+  const articles = lang === 'ru' ? [{ href: '/articles/', text: 'Статьи', here: here('articles') }] : [];
+  const link = (l: { href: string; text: string; here: string }, cls: string) =>
+    `<a href="${l.href}" class="${cls}"${l.here}>${esc(l.text)}</a>`;
   return (
     `<header class="cab-header prg-header">` +
     `<a href="${p}/" class="cab-logo" aria-label="${esc(t.logoLabel)}"><img src="/assets/images/favicon.png" alt="" width="28" height="28"><span>LILY</span></a>` +
     `<nav class="cab-nav prg-nav" aria-label="${esc(t.navLabel)}">` +
-    `<a href="${p}/programs/" class="cab-nav-link"${here}>${esc(t.navPrograms)}</a>` +
-    `<a href="${p}/recipes/" class="cab-nav-link"${hereRecipes}>${esc(t.navRecipes)}</a>` +
+    [programs, recipes, ...articles].map((l) => link(l, 'cab-nav-link prg-nav-wide')).join('') +
     `<a href="${p}/login/" class="cab-nav-link" data-nav-login>${esc(t.navLogin)}</a>` +
+    `<details class="prg-menu">` +
+    `<summary class="prg-menu-btn" aria-label="${esc(t.navMenu)}"><span></span><span></span><span></span></summary>` +
+    `<div class="prg-menu-panel">` +
+    [programs, free, recipes, ...articles].map((l) => link(l, 'cab-nav-link prg-menu-link')).join('') +
+    `</div>` +
+    `</details>` +
     `</nav>` +
     `</header>`
   );
@@ -141,6 +158,7 @@ ${footer(o.lang, o.path, o.telegramText, o.ruOnly)}
 <script src="/js/buy.js?v=${v.buyJs}" defer></script>
 <script src="/js/chat.js?v=${v.chatJs}" defer></script>
 <script src="/js/more.js?v=${v.moreJs}" defer></script>
+<script src="/js/nav.js?v=${v.navJs}" defer></script>
 ${o.withPlayer ? `<script src="/js/program.js?v=${v.programJs}" defer></script>` : ''}
 ${o.withWaitlist ? `<script src="/js/waitlist.js?v=${v.waitlistJs}" defer></script>` : ''}
 </body>

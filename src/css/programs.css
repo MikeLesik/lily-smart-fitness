@@ -22,7 +22,12 @@ html {
   margin: 0 auto;
 }
 
+.prg-header {
+  position: relative;
+}
+
 .prg-nav {
+  align-items: center;
   gap: 1rem;
 }
 
@@ -30,23 +35,92 @@ html {
   white-space: nowrap;
 }
 
-/* Узкий телефон: в шапке три ссылки (Программы, Рецепты, Войти), слово LILY у логотипа прячем, знак остаётся */
-@media (max-width: 419px) {
-  .prg-header .cab-logo span {
+/* Меню разделов: только на телефоне (до 600 px), с 600 px разделы стоят ссылками в шапке */
+.prg-menu {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .prg-nav .prg-nav-wide {
     display: none;
   }
 
-  /* без слова LILY знак остаётся ссылкой на главную: место для пальца 44 px */
-  .prg-header .cab-logo {
-    min-width: 44px;
-  }
-
   .prg-nav {
-    gap: 0.75rem;
+    gap: 0.25rem;
   }
 
-  .prg-nav .cab-nav-link {
-    letter-spacing: 0.08em;
+  .prg-menu {
+    display: block;
+  }
+}
+
+/* Кнопка меню: зона 44×44, три линии 24×18, как бургер на главной */
+.prg-menu-btn {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 13px 10px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.prg-menu-btn::-webkit-details-marker {
+  display: none;
+}
+
+.prg-menu-btn span {
+  display: block;
+  height: 1.5px;
+  background-color: var(--warm-black);
+  transition: transform 0.3s var(--ease-out), opacity 0.3s var(--ease-out);
+  transform-origin: center;
+}
+
+.prg-menu[open] .prg-menu-btn span:nth-child(1) {
+  transform: translateY(8.25px) rotate(45deg);
+}
+
+.prg-menu[open] .prg-menu-btn span:nth-child(2) {
+  opacity: 0;
+}
+
+.prg-menu[open] .prg-menu-btn span:nth-child(3) {
+  transform: translateY(-8.25px) rotate(-45deg);
+}
+
+/* Разделы под шапкой во всю ширину, над страницей и липкой полосой покупки */
+.prg-menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem var(--container-padding) 0.75rem;
+  background-color: var(--cream);
+  border-bottom: 1px solid rgba(196, 162, 101, 0.45);
+}
+
+.prg-menu-link {
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+}
+
+.prg-menu-link:first-child {
+  border-top: 0;
+}
+
+.prg-menu-link[aria-current] {
+  text-underline-offset: 0.35rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prg-menu-btn span {
+    transition: none;
   }
 }
 

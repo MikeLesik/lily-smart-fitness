@@ -114,6 +114,7 @@
 .mobile-overlay.open .mobile-nav-link:nth-child(6) { transition-delay: 0.26s; }
 .mobile-overlay.open .mobile-nav-link:nth-child(7) { transition-delay: 0.3s; }
 .mobile-overlay.open .mobile-nav-link:nth-child(8) { transition-delay: 0.34s; }
+.mobile-overlay.open .mobile-nav-link:nth-child(9) { transition-delay: 0.38s; }
 
 /* --- Mobile Sticky CTA --- */
 /* Спрятанная панель ещё и невидима: Safari на iPhone рисует страницу под своей плавающей строкой адреса,

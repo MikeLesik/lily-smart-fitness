@@ -35,6 +35,10 @@ describe('статьи', () => {
     expect(html).not.toContain('hreflang="en" href="https://lily.coach/en/articles/');
     // переключатель языка ведёт на английскую главную, а не на несуществующую страницу
     expect(html).toContain('href="/en/" hreflang="en"');
+    // раздел виден в шапке (с 600 px) и в меню под кнопкой на телефоне, отмечен как текущий
+    expect(html).toContain('<a href="/articles/" class="cab-nav-link prg-nav-wide" aria-current="page">Статьи</a>');
+    expect(html).toContain('<a href="/articles/" class="cab-nav-link prg-menu-link" aria-current="page">Статьи</a>');
+    expect(html).toContain('<summary class="prg-menu-btn" aria-label="Меню">');
   });
 
   it('/articles/<slug>/: заголовок, ответ первым абзацем, разделы, автор и разметка Article', async () => {
