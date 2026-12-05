@@ -247,8 +247,9 @@
     return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
   }
 
-  /** Посетители против прошлого такого же периода. */
+  /** Посетители против прошлого такого же периода. before null: прошлый период раньше, чем начали считать посетителей. */
   function change(now, before, days) {
+    if (before === null || before === undefined) return 'сравнить пока не с чем';
     if (!before) return now ? 'раньше заходов не было' : 'заходов нет';
     var p = Math.round(((now - before) / before) * 100);
     return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + '% к прошлым ' + days + ' ' + plural(days, ['дню', 'дням', 'дням']);
@@ -338,7 +339,10 @@
     var x = chartDays[i];
     if (!x) return;
     var parts = [];
-    if (chartMode === 'visitors') parts.push((x.visitors || 0) + ' ' + plural(x.visitors || 0, ['посетитель', 'посетителя', 'посетителей']));
+    if (chartMode === 'visitors') {
+      parts.push(x.visitors === null ? 'посетителей тогда не считали'
+        : x.visitors + ' ' + plural(x.visitors, ['посетитель', 'посетителя', 'посетителей']));
+    }
     parts.push(x.sales ? x.sales + ' ' + plural(x.sales, ['продажа', 'продажи', 'продаж']) + ' ' + money(x.sum, 'eur') : 'продаж нет');
     var out = document.getElementById('readout');
     if (out) out.innerHTML = '<b>' + esc(dayLabel(x.day)) + '</b>: ' + esc(parts.join(' · '));
@@ -366,6 +370,15 @@
     showDay(chartDays.length - 1);
   }
 
+  /** Период начинается раньше, чем сайт стал узнавать повторные заходы: строка, с какого дня считаются посетители. */
+  function sinceNote(d) {
+    if (!d.visitorsSince || d.from > d.visitorsSince) return '';
+    var p = d.visitorsSince.split('-');
+    var date = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return '<p class="adm-hint adm-since">Посетителей считаем ' + (+p[2] === 2 ? 'со ' : 'с ') + esc(date) +
+      ': раньше сайт не узнавал человека, зашедшего снова на другой день, и считал его заново.</p>';
+  }
+
   function renderAnalytics(d) {
     var days = d.days;
     var head = '';
@@ -382,7 +395,7 @@
       stat('Открыли программу', String(f.program), pct(f.program, f.visitors) + ' посетителей') +
       stat('Начали оплату', String(f.checkout), pct(f.checkout, f.visitors) + ' посетителей') +
       stat('Продажи', String(d.sales.count), d.sales.count ? money(d.sales.sum, 'eur') : 'продаж нет') +
-    '</div>';
+    '</div>' + sinceNote(d);
     var c = d.chat;
     var chat = '<h3 class="adm-h3">Окно «Задать вопрос»</h3>' +
       '<p class="adm-hint adm-empty">' + (c.opens

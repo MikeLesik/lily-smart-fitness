@@ -2,7 +2,7 @@
 // PostHog подменён: проверяем, что уходит в него (ключ, проект, запросы) и как ответ раскладывается для админки.
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate, NOT_PEOPLE } from '../functions/api/admin/analytics';
+import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate, NOT_PEOPLE, VISITORS_SINCE } from '../functions/api/admin/analytics';
 import { resetPosthogCache } from '../server/posthog-query';
 import { call, freshEmail, loginAs } from './helpers';
 
@@ -15,7 +15,8 @@ interface Body {
   from: string;
   sales: { count: number; sum: number };
   daily: { day: string; visitors: number | null; sales: number; sum: number }[];
-  visitors?: { total: number; previous: number };
+  visitorsSince: string;
+  visitors?: { total: number; previous: number | null };
   funnel?: { visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number };
   sources?: { source: string; visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number }[];
   chat?: { opens: number; people: number; messages: number; leads: number };
@@ -31,7 +32,14 @@ let restore: (() => void) | null = null;
 afterEach(() => {
   restore?.();
   restore = null;
+  vi.useRealTimers();
 });
+
+/** Сдвиг «сейчас» (только Date): посетители считаются с VISITORS_SINCE, поэтому проверки периода идут на заданной дате. */
+function at(iso: string): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(iso));
+}
 beforeEach(() => resetPosthogCache());
 
 /** Подменяет eu.posthog.com: список проектов и ответы на запросы по их имени. fail: код ответа на запросы. */
@@ -106,6 +114,7 @@ describe('GET /api/admin/analytics', () => {
   });
 
   it('с ключом: проект по публичному ключу сайта, воронка и источники, посетители по дням, чат', async () => {
+    at('2027-03-15T12:00:00Z');
     const sent = mockPosthog();
     const { cookie } = await loginAs('boss@example.com');
     const body = await read(cookie, 30);
@@ -132,6 +141,22 @@ describe('GET /api/admin/analytics', () => {
     expect(body.chat).toEqual({ opens: 9, people: 7, messages: 12, leads: 2 });
     expect(body.daily[29].visitors).toBe(17);
     expect(body.daily[0].visitors).toBe(0);
+  });
+
+  it('посетители только с VISITORS_SINCE: раньше дни без числа, сравнения нет, запросы с этой минуты', async () => {
+    at('2026-12-05T15:00:00Z');
+    const sent = mockPosthog();
+    const { cookie } = await loginAs('boss@example.com');
+    const body = await read(cookie, 7);
+
+    expect(body.visitorsSince).toBe('2026-12-02');
+    expect(VISITORS_SINCE).toBe(Date.UTC(2026, 11, 2, 12, 52) / 1000);
+    expect(body.daily.map((d) => d.day)).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(body.daily.map((d) => d.visitors)).toEqual([null, null, null, 0, 0, 0, 17]);
+    expect(body.visitors).toEqual({ total: 50, previous: null });
+    const queries = sent.filter((q) => q.path === '/api/projects/4242/query/').map((q) => q.json.query.query as string);
+    expect(queries).toHaveLength(3);
+    expect(queries.every((q) => q.includes(`timestamp >= fromUnixTimestamp(${VISITORS_SINCE})`))).toBe(true);
   });
 
   it('период только 7, 30 или 90 дней; номер проекта из настроек без поиска', async () => {

@@ -11,8 +11,11 @@ import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-qu
  *   configured: есть ли ключ чтения PostHog (POSTHOG_API_KEY); error: 'posthog', если PostHog не ответил;
  *   days, from: первый день периода (по Мадриду, включительно);
  *   sales: { count, sum } — оплаченные заказы периода из базы сайта (без возвратов), sum в центах;
+ *   visitorsSince: 'ГГГГ-ММ-ДД' — день, с которого считаются посетители (VISITORS_SINCE);
  *   daily: [{ day: 'ГГГГ-ММ-ДД', visitors: число | null, sales, sum }] — каждый день периода, последний = сегодня;
- *   visitors: { total, previous } — уникальные посетители за период и за такой же период до него;
+ *     visitors null: PostHog не настроен или день до visitorsSince;
+ *   visitors: { total, previous } — уникальные посетители за период и за такой же период до него
+ *     (previous null, если прошлый период начинается раньше VISITORS_SINCE: сравнивать не с чем);
  *   funnel: { visitors, program, preview, buy, checkout, bought } — люди, дошедшие до шага (в любом порядке за период);
  *     buy: нажали «Купить» (событие buy_open, с 05.12.2026; раньше его не было, за прошлые дни 0);
  *   sources: [{ source, visitors, program, preview, buy, checkout, bought }] — откуда пришли (по первому заходу в периоде);
@@ -66,6 +69,14 @@ const SOURCE = `multiIf(
  * Синтаксис RE2 (HogQL match), сверяется в тестах обычным RegExp.
  */
 export const NOT_PEOPLE = 'claude/|bot[/;]|crawler|spider|headless|lighthouse|facebookexternalhit|meta-(webindexer|external)';
+
+/**
+ * С этой минуты гостя узнают по номеру его браузера (analytics.js, lily_vid): на lily.coach первое событие с номером
+ * 02.12.2026 в 12:52 UTC (13:52 по Мадриду). До неё гость получал новый номер каждый день, и «посетители» были посещениями,
+ * а не людьми. Михаил 05.12.2026: «посещения до включения персонализации… убери, чтобы статистика была точная».
+ * Посетители, путь к покупке, источники и чат считаются только с этой минуты; продажи из базы сайта как раньше.
+ */
+export const VISITORS_SINCE = Date.UTC(2026, 11, 2, 12, 52) / 1000;
 
 /** Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера), без роботов и Claude. */
 function base(from: number): string {
@@ -168,14 +179,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     sales.sum += o.amount;
   }
 
-  const result = { configured: posthogReadable(env), days, from: first, sales, daily };
+  // Посетителей считаем только с VISITORS_SINCE: дни до неё без числа (null), сравнение с прошлым периодом, только если он весь после неё
+  const visitorsSince = madridDate(VISITORS_SINCE);
+  const vFrom = Math.max(from, VISITORS_SINCE);
+  const comparable = prevFrom >= VISITORS_SINCE;
+  const result = { configured: posthogReadable(env), days, from: first, visitorsSince, sales, daily };
   if (!result.configured) return json(result);
 
   try {
     const [funnelRows, dailyRows, extraRows] = await Promise.all([
-      hogql(env, 'lily admin: funnel by source', funnelQuery(from)),
-      hogql(env, 'lily admin: visitors by day', dailyQuery(from)),
-      hogql(env, 'lily admin: previous period and chat', extraQuery(from, prevFrom)),
+      hogql(env, 'lily admin: funnel by source', funnelQuery(vFrom)),
+      hogql(env, 'lily admin: visitors by day', dailyQuery(vFrom)),
+      hogql(env, 'lily admin: previous period and chat', extraQuery(vFrom, Math.max(prevFrom, VISITORS_SINCE))),
     ]);
 
     const sources: Source[] = funnelRows.map((r) => ({
@@ -199,7 +214,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       { visitors: 0, program: 0, preview: 0, buy: 0, checkout: 0, bought: 0 },
     );
 
-    for (const d of daily) d.visitors = 0;
+    for (const d of daily) d.visitors = d.day >= visitorsSince ? 0 : null;
     for (const r of dailyRows) {
       const d = byDay.get(String(r[0]));
       if (d) d.visitors = num(r[1]);
@@ -208,7 +223,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const e = extraRows[0] ?? [];
     return json({
       ...result,
-      visitors: { total: funnel.visitors, previous: num(e[0]) },
+      visitors: { total: funnel.visitors, previous: comparable ? num(e[0]) : null },
       funnel,
       sources,
       chat: { opens: num(e[1]), people: num(e[2]), messages: num(e[3]), leads: num(e[4]) },

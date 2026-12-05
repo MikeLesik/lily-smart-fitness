@@ -254,6 +254,26 @@ describe('админка: аналитика', () => {
     expect(tile($('#analytics .adm-stat'))).toBe('Посетители 50 +25% к прошлым 7 дням');
   });
 
+  it('период раньше начала счёта посетителей: строка «считаем со 2 декабря», сравнения нет, ранние дни без числа', async () => {
+    const d = analytics(30);
+    const since = d.daily[26].day;
+    const body = {
+      ...d,
+      visitorsSince: since,
+      daily: d.daily.map((x) => (x.day < since ? { ...x, visitors: null } : x)),
+      visitors: { total: 50, previous: null },
+    };
+    const s = server().on('GET /api/admin/analytics?days=30', { body });
+    await boot(s);
+    expect(since).toBe('2026-12-02');
+    expect(tile($('#analytics .adm-stat'))).toBe('Посетители 50 сравнить пока не с чем');
+    expect(text($('#analytics .adm-since'))).toBe(
+      'Посетителей считаем со 2 декабря: раньше сайт не узнавал человека, зашедшего снова на другой день, и считал его заново.',
+    );
+    $('#analytics [data-i="3"]')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    expect(text($('#readout'))).toBe('9 нояб: посетителей тогда не считали · продаж нет');
+  });
+
   it('без ключа PostHog: объяснение и продажи по дням', async () => {
     const s = server().on('GET /api/admin/analytics?days=30', { body: analytics(30, false) });
     await boot(s);
