@@ -1776,6 +1776,40 @@ a.prg-item:hover .prg-item-title {
   text-wrap: pretty;
 }
 
+/* Фото статьи в карточке: на телефоне сверху, кадр 5:4 (лист с датой и живот остаются в кадре), с 768 px слева целиком */
+.art-card-photo {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.art-card-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+  object-position: 50% 40%;
+  border-radius: var(--radius-md);
+}
+
+@media (min-width: 768px) {
+  .art-card-link--photo {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    column-gap: 1.75rem;
+    align-items: start;
+  }
+
+  .art-card-link--photo .art-card-photo {
+    grid-row: 1 / span 4;
+    margin-bottom: 0;
+  }
+
+  .art-card-link--photo .art-card-img {
+    aspect-ratio: auto;
+  }
+}
+
 .art-card-link:hover .art-card-title,
 .art-card-link:focus-visible .art-card-title {
   color: var(--olive);

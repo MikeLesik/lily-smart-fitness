@@ -32,6 +32,9 @@ describe('статьи', () => {
     const html = await res.text();
     expect(html).toContain('<h1 class="prg-title prg-title--index" id="art-index-title">Статьи</h1>');
     expect(html).toContain(`href="/articles/${first.slug}/"`);
+    // в карточке фото статьи (уменьшенная копия), alt пустой: имя ссылке даёт заголовок
+    expect(html).toContain('<a class="art-card-link art-card-link--photo" href="/articles/zhivot-posle-rodov/"><picture class="art-card-photo">');
+    expect(html).toContain('<img class="art-card-img" src="/assets/images/articles/zhivot-posle-rodov-720.jpg?v=1" alt="" width="720" height="778"');
     expect(html).not.toContain('hreflang="en" href="https://lily.coach/en/articles/');
     // переключатель языка ведёт на английскую главную, а не на несуществующую страницу
     expect(html).toContain('href="/en/" hreflang="en"');

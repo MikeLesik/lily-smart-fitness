@@ -80,13 +80,30 @@ function cta(): string {
   );
 }
 
+/** Фото статьи в карточке списка: уменьшенная копия, без подписи; alt пустой, имя ссылке даёт заголовок. */
+function cardPhoto(a: Article): string {
+  const img = a.image;
+  if (!img) return '';
+  const src = img.phone ?? img.src;
+  const scale = img.phone ? 720 / img.width : 1;
+  return picture({
+    src,
+    alt: '',
+    width: Math.round(img.width * scale),
+    height: Math.round(img.height * scale),
+    className: 'art-card-img',
+    pictureClass: 'art-card-photo',
+  });
+}
+
 /** /articles/: список статей, новые сверху. */
 export function renderArticlesIndex(): string {
   const list = articles
     .map(
       (a) =>
         `<li class="art-card">` +
-        `<a class="art-card-link" href="${href(a)}">` +
+        `<a class="art-card-link${a.image ? ' art-card-link--photo' : ''}" href="${href(a)}">` +
+        cardPhoto(a) +
         `<span class="prg-meta art-card-date">${esc(dayMonthYear(a.date, 'ru'))}</span>` +
         `<span class="art-card-title">${esc(a.title)}</span>` +
         `<span class="art-card-text">${esc(a.description)}</span>` +
