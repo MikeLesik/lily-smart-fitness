@@ -42,6 +42,31 @@
   padding: 1.25rem;
 }
 
+/* Телефон: окно снизу, как у чата, кнопки оплаты под большим пальцем (с 05.12.2026, задача «удобно на телефоне»).
+   Когда в окне поле email (гостья без кошелька или после «Оплатить картой»), окно стоит наверху: снизу его закрыла бы
+   клавиатура. Наверх оно встаёт, как только поле показано, а не при нажатии на поле: иначе окно сдвинулось бы
+   под пальцем, нажатие пришлось бы на затемнение и закрыло окно. */
+@media (max-width: 599px) {
+  .buy-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100svh - 1rem);
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 2px 2px 0 0;
+  }
+
+  .buy-dialog .buy-inner {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .buy-dialog:has(.buy-email:not([hidden])) {
+    margin: 0.5rem 0 auto;
+    border-width: 0 0 1px;
+    border-radius: 0 0 2px 2px;
+  }
+}
+
 .buy-dialog [hidden] {
   display: none;
 }

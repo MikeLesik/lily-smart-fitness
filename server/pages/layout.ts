@@ -5,16 +5,16 @@ import { SITE, STRINGS, telegramLink, type Lang } from './i18n';
 export const ASSET_VERSIONS = {
   variables: 4,
   reset: 3,
-  components: 13,
+  components: 14,
   cabinet: 15,
   fonts: 1,
-  buyCss: 8,
-  programsCss: 14,
+  buyCss: 9,
+  programsCss: 15,
   moreJs: 1,
   buyJs: 11,
   programJs: 4,
   analyticsJs: 3,
-  chatCss: 4,
+  chatCss: 5,
   chatJs: 3,
 };
 

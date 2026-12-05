@@ -560,7 +560,8 @@ textarea.chat-field {
   box-shadow: 0 6px 20px rgba(26, 23, 20, 0.16);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: bottom var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: bottom var(--transition-fast), width var(--transition-fast), height var(--transition-fast), transform var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .chat-launcher img {
@@ -585,13 +586,44 @@ body:has(.cab-player) .chat-launcher {
   display: none;
 }
 
+/* Телефон, пока видна липкая панель (главная: .sticky-cta, программа: .prg-sticky): кнопка не висит над контентом,
+   а встаёт в саму панель справа, 48 px (с 05.12.2026, задача «удобно на телефоне»). Панель отдаёт ей место справа.
+   До 05.12.2026 кнопка поднималась над панелью и закрывала плюсы в FAQ и края карточек. */
 @media (max-width: 767.98px) {
+  body:has(.chat-launcher) .sticky-cta,
+  body:has(.chat-launcher) .prg-sticky {
+    padding-right: calc(var(--container-padding) + 3.5rem);
+  }
+
+  /* «Купить» в панели программы уже, чтобы название программы не обрезалось на 360 px */
+  body:has(.chat-launcher) .prg-sticky .btn-primary {
+    min-width: 0;
+    width: auto;
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
+  }
+
+  body:has(.sticky-cta.visible) .chat-launcher,
+  body:has(.prg-sticky.is-shown) .chat-launcher {
+    z-index: 101;
+    right: var(--container-padding);
+    width: 3rem;
+    height: 3rem;
+    box-shadow: none;
+  }
+
+  body:has(.sticky-cta.visible) .chat-launcher img,
+  body:has(.prg-sticky.is-shown) .chat-launcher img {
+    width: 1.5rem;
+  }
+
+  /* по центру панели: у главной 64 px (поля 8), у программы 70 px (поля 10) */
   body:has(.sticky-cta.visible) .chat-launcher {
-    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   body:has(.prg-sticky.is-shown) .chat-launcher {
-    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(0.6875rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

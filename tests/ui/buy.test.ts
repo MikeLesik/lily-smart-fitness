@@ -1040,3 +1040,14 @@ describe('фокус при открытии окна', () => {
     expect(doc.activeElement).toBe($('.buy-title'));
   });
 });
+
+// 05.12.2026, «удобно на телефоне»: окно покупки снизу, с полем email наверху (не по фокусу, а по показу поля)
+describe('окно покупки на телефоне', () => {
+  it('снизу, а с полем email наверху', () => {
+    const css = read('src/css/buy.css');
+    const phone = css.slice(css.indexOf('@media (max-width: 599px)'));
+    expect(phone).toMatch(/\.buy-dialog \{[^}]*margin: auto 0 0;/);
+    expect(phone).toMatch(/\.buy-dialog:has\(\.buy-email:not\(\[hidden\]\)\) \{[^}]*margin: 0\.5rem 0 auto;/);
+    expect(phone).not.toContain(':focus) {');
+  });
+});

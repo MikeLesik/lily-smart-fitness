@@ -633,7 +633,9 @@
 
 .testimonial-more,
 .about-more {
-  min-height: 36px;
+  /* палец попадает в 44 px, а место в вёрстке прежние 36: поле по 4 px сверху и снизу съедено отрицательным отступом */
+  min-height: 44px;
+  margin: -4px 0;
   padding: 0;
   border: 0;
   background: none;

@@ -563,3 +563,12 @@ describe('подключение на страницах', () => {
     expect(dict).not.toContain('—');
   });
 });
+
+// 05.12.2026, «удобно на телефоне»: кнопка чата встаёт в липкую панель, а не висит над контентом
+describe('кнопка чата и липкие панели на телефоне', () => {
+  it('панели отдают место справа, кнопка 48 px в панели', () => {
+    const css = read('src/css/chat.css');
+    expect(css).toMatch(/body:has\(\.chat-launcher\) \.sticky-cta,\s*body:has\(\.chat-launcher\) \.prg-sticky \{\s*padding-right: calc\(var\(--container-padding\) \+ 3\.5rem\);/);
+    expect(css).toMatch(/body:has\(\.sticky-cta\.visible\) \.chat-launcher,\s*body:has\(\.prg-sticky\.is-shown\) \.chat-launcher \{[^}]*width: 3rem;/);
+  });
+});

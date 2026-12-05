@@ -36,6 +36,11 @@ html {
     display: none;
   }
 
+  /* без слова LILY знак остаётся ссылкой на главную: место для пальца 44 px */
+  .prg-header .cab-logo {
+    min-width: 44px;
+  }
+
   .prg-nav {
     gap: 0.75rem;
   }
