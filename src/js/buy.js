@@ -43,6 +43,7 @@
       account: 'Открыть кабинет',
       navAccount: 'Кабинет',
       open: 'Открыть',
+      ownedTitle: 'Программа уже в твоём кабинете',
       errors: {
         invalid_email: 'Проверь email: кажется, в нём опечатка.',
         already_owned: 'Эта программа уже есть в твоём кабинете.',
@@ -80,6 +81,7 @@
       account: 'Open my account',
       navAccount: 'Account',
       open: 'Open',
+      ownedTitle: 'This program is in your account',
       errors: {
         invalid_email: 'Please check your email address.',
         already_owned: 'This program is already in your account.',
@@ -203,12 +205,52 @@
     });
   }
 
+  /**
+   * Программа «Скоро» (продажа закрыта), а у вошедшей доступ к ней уже есть (купила раньше или выдан вручную):
+   * вместо «Скоро» и листа ожидания ссылка «Открыть» в кабинет. [data-wait] это «Скоро» на карточке
+   * (класс ссылки в data-owned-class), form[data-waitlist] это лист ожидания на странице программы.
+   */
+  function openLink(scope, className, title) {
+    var a = document.createElement('a');
+    a.className = className;
+    a.href = accountUrl(scope);
+    a.setAttribute('data-owned', scope);
+    a.textContent = T.open;
+    if (title) a.setAttribute('aria-label', T.open + ': ' + title);
+    return a;
+  }
+
+  function markOwnedSoon(me) {
+    document.querySelectorAll('[data-wait]').forEach(function (el) {
+      var scope = el.getAttribute('data-wait');
+      if (!isOwned(me, scope)) return;
+      el.replaceWith(openLink(scope, el.getAttribute('data-owned-class') || 'btn-primary', el.getAttribute('data-wait-title')));
+    });
+    document.querySelectorAll('form[data-waitlist]').forEach(function (form) {
+      var scope = form.getAttribute('data-waitlist');
+      if (!isOwned(me, scope)) return;
+      var box = form.parentNode;
+      var heading = box && box.querySelector('h2');
+      if (heading) heading.textContent = T.ownedTitle;
+      // «Открыть» первой в ряду кнопок под формой («Написать Лиле», «Задать вопрос»), с тем же отступом между ними
+      var actions = box && box.querySelector('.prg-actions');
+      var link = openLink(scope, 'btn-primary', '');
+      if (actions) {
+        actions.insertBefore(link, actions.firstChild);
+        form.remove();
+      } else {
+        form.replaceWith(link);
+      }
+    });
+  }
+
   /** Карточки программ и кабинет рисуются после загрузки страницы: следим за новыми кнопками «Купить». */
   function watchOwned(me) {
     if (!me || !me.user || !(me.entitlements || []).length) return;
     markOwned(me);
+    markOwnedSoon(me);
     if (window.MutationObserver && document.body) {
-      new MutationObserver(function () { markOwned(me); }).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver(function () { markOwned(me); markOwnedSoon(me); }).observe(document.body, { childList: true, subtree: true });
     }
   }
 

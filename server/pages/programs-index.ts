@@ -20,7 +20,8 @@ function card(cat: CatalogCategory, lang: Lang, index: number): string {
     (soon ? '' : `<span>${esc(countMeta(cat, lang))}</span>`) +
     (cat.accessDays || cat.accessUntil ? `<span>${esc(accessText(cat, lang))}</span>` : '');
   const primary = soon
-    ? `<p class="prg-soon">${esc(t.soon)}</p>`
+    ? // доступ уже есть (купила раньше или выдан вручную): buy.js поставит здесь «Открыть»
+      `<p class="prg-soon" data-wait="${esc(cat.slug)}" data-wait-title="${esc(title)}" data-owned-class="btn-primary">${esc(t.soon)}</p>`
     : `<a class="btn-primary" href="${href}#buy" data-buy="${esc(cat.slug)}" data-buy-title="${esc(title)}" data-buy-price="${esc(price)}">` +
       `${esc(t.buyShort)}<span class="visually-hidden"> «${esc(title)}», ${esc(price)}</span></a>`;
   return (

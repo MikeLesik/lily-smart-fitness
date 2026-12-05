@@ -432,6 +432,9 @@
 
     var action = item.comingSoon && !opts.bundle
       ? '<a class="program-card-soon program-card-wait" href="' + escapeHtml(href) + '#wait"' +
+          // доступ к программе уже есть: buy.js поставит здесь «Открыть» (кнопкой, как у купленной)
+          ' data-wait="' + escapeHtml(item.slug) + '" data-wait-title="' + escapeHtml(title) + '"' +
+          ' data-owned-class="btn-primary program-card-buy"' +
           ' aria-label="' + escapeHtml(T.soon + ': ' + title + ', ' + T.wait) + '">' + escapeHtml(T.soon) +
           '<span class="program-card-term">' + escapeHtml(T.wait) + '</span>' +
         '</a>'

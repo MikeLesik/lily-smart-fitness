@@ -237,7 +237,9 @@ describe('/programs/ «скоро»', () => {
     const html = await text(call(indexRu, { path: '/programs/', env: env404 }));
     expect(html).not.toContain('data-buy=');
     expect(html).not.toContain('Купить');
-    expect(html.match(/<p class="prg-soon[^"]*">Скоро<\/p>/g)).toHaveLength(4); // три программы и набор
+    // три программы и набор; у программ метка data-wait (у кого доступ уже есть, buy.js поставит «Открыть»)
+    expect(html.match(/<p class="prg-soon[^"]*"[^>]*>Скоро<\/p>/g)).toHaveLength(4);
+    expect(html.match(/<p class="prg-soon" data-wait="/g)).toHaveLength(3);
     for (const c of ['yagodicy', 'zaryadka']) expect(html).toContain(`href="/programs/${c}/"`);
     expect(html).toContain('€39');
     expect(html).toContain('€25');
