@@ -668,6 +668,42 @@ a.cab-video:hover .cab-video-title {
   aspect-ratio: 16 / 9;
 }
 
+/* Телефон, горизонтальная программа: миниатюра, название и мета в строку, описание ниже на всю ширину
+   (с 05.12.2026, задача «удобно на телефоне»: в узкой колонке рядом с миниатюрой описание шло по 6–7 строк) */
+@media (max-width: 599px) {
+  .cab-video--cover:has(.cab-video-cover--wide) {
+    display: grid;
+    grid-template-columns: 6.75rem minmax(0, 1fr) auto;
+    column-gap: 0.875rem;
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .cab-video--cover:has(.cab-video-cover--wide) .cab-video-body {
+    display: contents;
+  }
+
+  .cab-video--cover:has(.cab-video-cover--wide) .cab-video-cover {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+
+  .cab-video--cover:has(.cab-video-cover--wide) .cab-video-body > :not(.cab-video-about) {
+    grid-column: 2;
+  }
+
+  .cab-video--cover:has(.cab-video-cover--wide) .cab-video-about {
+    grid-column: 1 / -1;
+    margin-top: 0.625rem;
+  }
+
+  .cab-video--cover:has(.cab-video-cover--wide) .cab-video-state {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+
 .cab-video--cover .cab-video-state {
   align-self: center;
 }

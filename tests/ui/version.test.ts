@@ -29,3 +29,12 @@ describe('версия account.js', () => {
     expect(CABINET_CLIENT_VERSION).toBe(VERSION);
   });
 });
+
+// 05.12.2026: в кабинете раздел рецептов уже не «скоро заполнится»
+describe('кабинет: строка о рецептах', () => {
+  it('без «скоро»', () => {
+    const js = read('src/js/account.js');
+    expect(js).not.toContain('скоро заполнится');
+    expect(js).not.toContain('recipes is coming soon');
+  });
+});

@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=20 на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 21;
+  var VERSION = 22;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -30,7 +30,7 @@
       programsTitle: 'Мои программы',
       moreSection: 'Ещё программы',
       recipesSection: 'Рецепты',
-      recipesSoon: 'Бесплатный раздел с рецептами Лили скоро заполнится.',
+      recipesSoon: 'Простые блюда Лили: завтраки, обеды и ужины, закуски и десерты. Раздел бесплатный.',
       recipesLink: 'Открыть раздел',
       workoutForms: ['тренировка', 'тренировки', 'тренировок'],
       programForms: ['программа', 'программы', 'программ'],
@@ -136,7 +136,7 @@
       programsTitle: 'My programs',
       moreSection: 'More programs',
       recipesSection: 'Recipes',
-      recipesSoon: 'A free section with Lily\u2019s recipes is coming soon.',
+      recipesSoon: 'Lily\u2019s simple dishes: breakfasts, lunch and dinner, snacks and desserts. The section is free.',
       recipesLink: 'Open the section',
       workoutForms: ['workout', 'workouts'],
       programForms: ['program', 'programs'],
@@ -813,7 +813,7 @@
         (bundle && !bundle.comingSoon && !hasAll && lockedPaid > 1 ? bundleRow(bundle) : '') +
         '</ul>';
     }
-    // Бесплатный раздел рецептов: отдельная страница /recipes/, пока с заглушкой
+    // Бесплатный раздел рецептов: отдельная страница /recipes/ (с 05.12.2026 наполнен)
     html += '<h2 class="cab-section-title">' + esc(t.recipesSection) + '</h2>' +
       '<p class="cab-text">' + esc(t.recipesSoon) + ' <a class="cab-inline-link" href="' + BASE + '/recipes/">' + esc(t.recipesLink) + '</a></p>';
     app.innerHTML = html;

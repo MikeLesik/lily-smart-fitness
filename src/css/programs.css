@@ -551,6 +551,44 @@ a.prg-item:hover .prg-item-title {
   letter-spacing: 0.12em;
 }
 
+/* Телефон, горизонтальные обложки (с 05.12.2026, задача «удобно на телефоне»): кнопка «Превью» лежит на обложке
+   тёмной меткой, как в блоке превью, а не под описанием. Раньше у карточек без превью (дыхание, разминка) под текстом
+   оставалась пустая полоса: лента брала высоту по карточке с кнопкой и самым длинным описанием.
+   Описание здесь до 5 строк по той же причине. */
+@media (max-width: 767px) {
+  .prg-eps--wide .prg-ep-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    display: grid;
+    place-items: end start;
+    aspect-ratio: 16 / 9;
+    margin: 0;
+    padding: 0.625rem;
+    pointer-events: none;
+  }
+
+  .prg-eps--wide .prg-ep-play.cab-secondary {
+    width: auto;
+    padding: 0 0.875rem;
+    border: 0;
+    color: var(--white);
+    background: rgba(26, 23, 20, 0.8);
+    pointer-events: auto;
+  }
+
+  .prg-eps--wide .prg-ep-play.cab-secondary:hover {
+    color: var(--white);
+    background: var(--warm-black);
+  }
+
+  .prg-eps--wide .prg-ep-desc {
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+  }
+}
+
 /* ============================================
    Цена
    ============================================ */
