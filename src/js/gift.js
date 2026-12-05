@@ -126,15 +126,14 @@
     return (EN ? t.en : t.ru) || t.ru || '';
   }
 
-  /** «3 февраля 2027» из даты «2027-02-03» или секунд Unix. */
+  /** «3 февраля 2027» из даты «2027-02-03» или секунд Unix (момент показываем днём по часам зрительницы, как кабинет). */
   function dateText(value) {
-    var d;
-    if (typeof value === 'number') d = new Date(value * 1000);
-    else {
-      var p = String(value).split('-');
-      d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
+    if (typeof value === 'number') {
+      var d = new Date(value * 1000);
+      return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
     }
-    return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+    var p = String(value).split('-');
+    return Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1] + ' ' + Number(p[0]);
   }
 
   function termText(term) {
@@ -176,6 +175,16 @@
       })
       .catch(function () {});
 
+    var release = function () {
+      busy = false;
+      pay.disabled = false;
+      updateLabel();
+    };
+    // Вернулась со страницы Stripe кнопкой «Назад»: браузер достаёт страницу из памяти с нажатой кнопкой
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) release();
+    });
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (busy) return;
@@ -199,9 +208,7 @@
           window.location.assign(r.data.url);
           return;
         }
-        busy = false;
-        pay.disabled = false;
-        updateLabel();
+        release();
         var code = r.data.error;
         if (code === 'invalid_email') {
           email.setAttribute('aria-invalid', 'true');
@@ -295,7 +302,12 @@
     input.addEventListener('input', function () { input.removeAttribute('aria-invalid'); });
 
     // Ссылка из сертификата: /gift/#LILY-XXXX-XXXX
-    var hash = decodeURIComponent((window.location.hash || '').slice(1));
+    var hash = '';
+    try {
+      hash = decodeURIComponent((window.location.hash || '').slice(1));
+    } catch (e) {
+      hash = '';
+    }
     if (/^LILY-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(hash)) {
       input.value = hash.toUpperCase();
       if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#redeem');

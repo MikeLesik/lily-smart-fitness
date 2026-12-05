@@ -9,14 +9,18 @@ import { onRequest as giftPageRu } from '../functions/gift/index';
 import { onRequest as giftPageEn } from '../functions/en/gift/index';
 import { onRequest as certificateRu } from '../functions/gift/certificate/index';
 import { onRequestGet as usersGet } from '../functions/api/admin/users';
-import { normalizeGiftCode, newGiftCode } from '../server/gifts';
+import { giftValidUntil, normalizeGiftCode, newGiftCode } from '../server/gifts';
+import { accessExpiresAt, catalog, setCatalogForTests, type Catalog } from '../server/catalog';
 import { call, freshEmail, grant, loginAs } from './helpers';
 import { checkoutSession, mockStripe, stripeEvent, stripeSignature } from './stripe-mock';
+
+const fixture: Catalog = structuredClone(catalog);
 
 let restore: (() => void) | null = null;
 afterEach(() => {
   restore?.();
   restore = null;
+  setCatalogForTests(fixture);
 });
 
 function offlineStripe() {
@@ -92,7 +96,9 @@ describe('POST /api/checkout: подарок', () => {
     expect(s.get('payment_intent_data[metadata][kind]')).toBe('gift');
     expect(s.get('customer_email')).toBe(email);
     expect(s.get('cancel_url')).toBe('https://cabinet.lily-smart-fitness.pages.dev/gift/?program=postpartum');
-    expect(s.get('custom_text[submit][message]')).toContain('подарок');
+    expect(s.get('custom_text[submit][message]')).toBe(
+      'Это подарок. После оплаты на почту придёт сертификат с кодом. Доступ на 30 дней начнётся, когда код активируют.',
+    );
     // Подарок платят только на странице Stripe: сессии для кошелька в окне нет
     expect(s.get('ui_mode')).toBeNull();
   });
@@ -167,6 +173,19 @@ describe('оплата подарка', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toMatch(/^\/en\/gift\/certificate\/\?t=[A-Za-z0-9_-]+&paid=1$/);
     expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('ссылка возврата после возврата денег ведёт на сертификат (он покажет «отменён»), а не в кабинет', async () => {
+    const { session } = await paidGift();
+    offlineStripe();
+    await deliver(stripeEvent('charge.refunded', { id: 'ch_g5', object: 'charge', payment_intent: session.payment_intent, amount: 5900, amount_refunded: 5900, refunded: true }));
+    restore?.();
+    const m = mockStripe([(c) => (c.method === 'GET' && c.path === `/v1/checkout/sessions/${session.id}` ? { body: session } : undefined)]);
+    restore = m.restore;
+    const res = await call(complete, { path: `/api/checkout/complete?session_id=${session.id}` });
+    expect(res.headers.get('location')).toMatch(/^\/gift\/certificate\/\?t=/);
+    const page = await call(certificateRu, { path: res.headers.get('location')! });
+    expect(await page.text()).toContain('Подарок отменён');
   });
 
   it('кабинет покупательницы: заказ помечен подарком и несёт ключ сертификата', async () => {
@@ -273,6 +292,55 @@ describe('POST /api/gift/redeem', () => {
     expect((await entitlementsOf(friend.userId))[0].status).toBe('revoked');
   });
 
+  it('возврат после активации: повторный ввод кода отвечает «отменён», а не «уже в кабинете»', async () => {
+    const { session, gift } = await paidGift();
+    const friend = await loginAs(freshEmail('again-after-refund'));
+    expect((await call(redeem, { body: { code: gift.code }, cookie: friend.cookie })).status).toBe(200);
+    offlineStripe();
+    await deliver(stripeEvent('charge.refunded', { id: 'ch_g3', object: 'charge', payment_intent: session.payment_intent, amount: 5900, amount_refunded: 5900, refunded: true }));
+    const res = await call(redeem, { body: { code: gift.code }, cookie: friend.cookie });
+    expect(res.status).toBe(410);
+    expect((await res.json<{ error: string }>()).error).toBe('cancelled');
+  });
+
+  it('возврат отменяет код в той же транзакции, что и права: активация после него права не даёт', async () => {
+    const { session, gift } = await paidGift();
+    offlineStripe();
+    await deliver(stripeEvent('charge.refunded', { id: 'ch_g4', object: 'charge', payment_intent: session.payment_intent, amount: 5900, amount_refunded: 5900, refunded: true }));
+    const row = await env.DB.prepare('SELECT status FROM gifts WHERE id = ?').bind(gift.id).first<{ status: string }>();
+    expect(row!.status).toBe('cancelled');
+    // Активация, которая прочитала код до возврата и пишет после него: её запрос кода уже не находит активным
+    const friend = await loginAs(freshEmail('late-redeem'));
+    const [claim] = await env.DB.batch([
+      env.DB.prepare("UPDATE gifts SET status = 'redeemed', redeemed_by = ?1, redeemed_at = 1 WHERE id = ?2 AND status = 'active'").bind(friend.userId, gift.id),
+    ]);
+    expect(claim.meta.changes).toBe(0);
+    expect(await entitlementsOf(friend.userId)).toEqual([]);
+  });
+
+  it('программа с доступом до даты: код действует не дольше доступа, после даты не тратится', async () => {
+    const next = structuredClone(fixture);
+    const c = next.categories.find((x) => x.slug === 'postpartum')!;
+    delete c.accessDays;
+    c.accessUntil = '2099-01-31';
+    setCatalogForTests(next);
+    const paidAt = Math.floor(Date.UTC(2098, 11, 20) / 1000);
+    expect(giftValidUntil('postpartum', paidAt)).toBe(accessExpiresAt('postpartum', paidAt));
+    expect(giftValidUntil('yagodicy', paidAt)).toBe(paidAt + 365 * 86400);
+
+    // Дата конца доступа уже прошла, а код по сроку ещё годится (куплен до правки срока): право не выдаём, код цел
+    const { gift } = await paidGift();
+    c.accessUntil = '2020-01-31';
+    setCatalogForTests(next);
+    const friend = await loginAs(freshEmail('after-until'));
+    const res = await call(redeem, { body: { code: gift.code }, cookie: friend.cookie });
+    expect(res.status).toBe(410);
+    expect((await res.json<{ error: string }>()).error).toBe('expired');
+    expect(await entitlementsOf(friend.userId)).toEqual([]);
+    const row = await env.DB.prepare('SELECT status FROM gifts WHERE id = ?').bind(gift.id).first<{ status: string }>();
+    expect(row!.status).toBe('active');
+  });
+
   it('перебор кодов упирается в лимит с одного адреса', async () => {
     const ip = '198.51.100.77';
     let last = 0;
@@ -310,6 +378,9 @@ describe('страницы подарка', () => {
     const html = await res.text();
     expect(html).toContain(gift.code);
     expect(html).toContain('data-gift-print');
+    // «Переслать» и «Как получить» ведут на тот же сайт, где выдан код (на предпросмотре не на lily.coach)
+    expect(html).toContain(`https://cabinet.lily-smart-fitness.pages.dev/gift/#${gift.code}`);
+    expect(html).toContain('открой cabinet.lily-smart-fitness.pages.dev/gift,');
   });
 
   it('неизвестный ключ сертификата → 404', async () => {

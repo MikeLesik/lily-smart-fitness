@@ -18,7 +18,7 @@ export const ASSET_VERSIONS = {
   chatJs: 3,
   waitlistJs: 1,
   navJs: 1,
-  giftJs: 1,
+  giftJs: 2,
 };
 
 export interface DocumentOptions {

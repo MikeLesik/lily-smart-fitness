@@ -180,7 +180,7 @@ export function giftCertificatePage(lang: Lang): PagesFunction<PagesEnv> {
     if (url.pathname !== base) return redirect(request, base, 301);
     const gift = await giftByToken(env, url.searchParams.get('t') ?? '');
     if (!gift) return notFoundPage(request, env, lang);
-    const html = renderGiftCertificate(gift, lang, { paid: url.searchParams.get('paid') === '1' });
+    const html = renderGiftCertificate(gift, lang, { paid: url.searchParams.get('paid') === '1', origin: url.origin });
     return new Response(request.method === 'HEAD' ? null : html, {
       headers: {
         'content-type': 'text/html; charset=utf-8',

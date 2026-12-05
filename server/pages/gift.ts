@@ -46,7 +46,7 @@ const T = {
     certKicker: 'Подарочный сертификат',
     certSub: 'Домашние тренировки с Лилей Лесик',
     certCodeLabel: 'Код подарка',
-    certHow: 'Как получить: открой lily.coach/gift, введи код и войди по своей почте.',
+    certHow: 'Как получить: открой {url}, введи код и войди по своей почте.',
     certUntil: 'Активировать до {date}.',
     statusPaid: 'Оплата прошла. Копия сертификата у тебя на почте.',
     statusActive: 'Код ещё не активирован.',
@@ -90,7 +90,7 @@ const T = {
     certKicker: 'Gift certificate',
     certSub: 'Home workouts with Lily Lesik',
     certCodeLabel: 'Gift code',
-    certHow: 'How to get it: open lily.coach/en/gift, enter the code and sign in with your email.',
+    certHow: 'How to get it: open {url}, enter the code and sign in with your email.',
     certUntil: 'Activate by {date}.',
     statusPaid: 'Payment received. A copy of the certificate is in your inbox.',
     statusActive: 'The code has not been activated yet.',
@@ -211,7 +211,7 @@ export function renderGiftPage(lang: Lang, program?: string | null): string {
 export function renderGiftCertificate(
   gift: Gift & { order_status: string },
   lang: Lang,
-  opts: { paid?: boolean; now?: number } = {},
+  opts: { paid?: boolean; now?: number; /** Адрес сайта, где выдан код (предпросмотр или lily.coach): на нём код и активируют. */ origin?: string } = {},
 ): string {
   const g = T[lang];
   const prefix = STRINGS[lang].prefix;
@@ -233,7 +233,9 @@ export function renderGiftCertificate(
           ? g.statusPaid
           : g.statusActive;
 
-  const redeemUrl = `${SITE}${prefix}/gift/#${gift.code}`;
+  const origin = opts.origin ?? SITE;
+  const redeemUrl = `${origin}${prefix}/gift/#${gift.code}`;
+  const howUrl = `${origin.replace(/^https?:\/\//, '')}${prefix}/gift`;
   const share = fmt(g.shareText, { title, code: gift.code, url: redeemUrl });
   const body =
     `<section class="gift-cert-page" aria-label="${esc(g.certKicker)}">` +
@@ -245,7 +247,7 @@ export function renderGiftCertificate(
     `<p class="gift-cert-sub">${esc(g.certSub)}</p>` +
     (cat ? `<p class="gift-cert-meta">${esc(giftMeta(cat, lang))}</p>` : '') +
     `<div class="gift-cert-code"><span class="gift-cert-code-label">${esc(g.certCodeLabel)}</span><strong class="gift-cert-code-value">${esc(gift.code)}</strong></div>` +
-    `<p class="gift-cert-how">${esc(g.certHow)} ${esc(fmt(g.certUntil, { date: formatDate(gift.valid_until, lang) }))}</p>` +
+    `<p class="gift-cert-how">${esc(fmt(g.certHow, { url: howUrl }))} ${esc(fmt(g.certUntil, { date: formatDate(gift.valid_until, lang) }))}</p>` +
     `</article>` +
     (usable
       ? `<div class="prg-actions gift-cert-actions">` +
