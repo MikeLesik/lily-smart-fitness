@@ -20,6 +20,7 @@ const ru = {
   navFree: 'Бесплатный урок',
   navRecipes: 'Рецепты',
   navLogin: 'Войти',
+  navMenu: 'Меню',
 
   workoutForms: ['тренировка', 'тренировки', 'тренировок'],
   programForms: ['программа', 'программы', 'программ'],
@@ -214,6 +215,7 @@ const en: Strings = {
   navFree: 'Free lesson',
   navRecipes: 'Recipes',
   navLogin: 'Sign in',
+  navMenu: 'Menu',
 
   workoutForms: ['workout', 'workouts', 'workouts'],
   programForms: ['program', 'programs', 'programs'],
