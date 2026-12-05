@@ -402,7 +402,7 @@ describe('уведомления в Telegram', () => {
     expect(hello[0].json.chat_id).toBe('111');
 
     const second = await (await call(telegramGet, { cookie: boss.cookie, env: TG })).json<any>();
-    expect(second.chats).toEqual([{ chatId: '111', title: 'Лиля Лесик (@LilyLesik)', purchases: true, alerts: false, questions: true }]);
+    expect(second.chats).toEqual([{ chatId: '111', title: 'Лиля Лесик (@LilyLesik)', purchases: true, alerts: false, questions: true, chat: true }]);
     expect(second.candidates.map((c: any) => c.chatId)).toEqual(['222']);
 
     expect((await call(telegramPost, { cookie: boss.cookie, env: TG, body: { action: 'set', chatId: '111', purchases: true, alerts: true } })).status).toBe(200);

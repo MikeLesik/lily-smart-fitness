@@ -25,13 +25,14 @@ async function runSetup(env: AdminEnv, origin: string): Promise<SetupResult> {
 
 /**
  * Уведомления в Telegram, только для админов.
- * GET → { configured, bot: { username, name } | null, chats: [{ chatId, title, purchases, alerts, questions }], candidates: [{ chatId, title, username }], setup?, error? }.
+ * GET → { configured, bot: { username, name } | null, chats: [{ chatId, title, purchases, alerts, questions, chat }], candidates: [{ chatId, title, username }], setup?, error? }.
  *   candidates: кто нажал у бота «Старт» (вебхук) и ещё не подключён.
  *   На боевом сайте (APP_ENV production) GET сам настраивает бота, если вебхук ещё не на этот сайт: setup = итог настройки.
  *   В других средах только по кнопке: один ключ на две среды перетягивал бы вебхук.
  * POST { action: 'setup' } → { ok, setup }: вебхук, имя, описание, команды, кнопка «Админка» и фото бота заново.
- * POST { action: 'add' | 'set' | 'remove' | 'test', chatId, purchases?, alerts?, questions? } → { ok: true }.
- *   questions: вопросы из чата-помощника; не задан = как purchases.
+ * POST { action: 'add' | 'set' | 'remove' | 'test', chatId, purchases?, alerts?, questions?, chat? } → { ok: true }.
+ *   questions: вопросы, переданные Лиле из окна чата; не задан = как purchases.
+ *   chat: разговоры с чатом-помощником (вопрос и начало ответа); не задан = как questions.
  *   add: чат должен быть среди candidates; ему уходит приветствие. 400 unknown_chat, 502 telegram_error, 503 not_configured.
  */
 export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) => {
@@ -44,6 +45,7 @@ export const onRequestGet: PagesFunction<AdminEnv> = async ({ request, env }) =>
     purchases: c.purchases === 1,
     alerts: c.alerts === 1,
     questions: c.questions === 1,
+    chat: c.chat === 1,
   }));
   // Секрет записан, но ключа бота в нём нет (вставили не то): говорим прямо, чтобы ключ записали заново
   if (botTokenMalformed(env)) return json({ configured: true, bot: null, chats, candidates: [], error: 'ключ бота записан неверно, запиши его заново' });
@@ -65,7 +67,7 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
   if (admin instanceof Response) return admin;
   if (!telegramConfigured(env)) return json({ error: 'not_configured' }, 503);
 
-  const body = await readJson<{ action: string; chatId: string; purchases: boolean; alerts: boolean; questions: boolean }>(request);
+  const body = await readJson<{ action: string; chatId: string; purchases: boolean; alerts: boolean; questions: boolean; chat: boolean }>(request);
   if (body.action === 'setup') {
     try {
       return json({ ok: true, setup: await runSetup(env, new URL(request.url).origin) });
@@ -86,14 +88,16 @@ export const onRequestPost: PagesFunction<AdminEnv> = async ({ request, env }) =
       const alerts = body.alerts === true;
       await sendMessage(env, chatId, 'Готово. Сюда будут приходить уведомления lily.coach.');
       const questions = typeof body.questions === 'boolean' ? body.questions : purchases;
-      await saveChat(env, chatId, candidate.username ? `${candidate.title} (@${candidate.username})` : candidate.title, purchases, alerts, questions);
+      const chat = typeof body.chat === 'boolean' ? body.chat : questions;
+      await saveChat(env, chatId, candidate.username ? `${candidate.title} (@${candidate.username})` : candidate.title, purchases, alerts, questions, chat);
       return json({ ok: true });
     }
     if (!known) return json({ error: 'unknown_chat' }, 400);
     if (body.action === 'set') {
       // Старая админка в кеше браузера вопросов не присылает: тогда оставляем, как было
       const questions = typeof body.questions === 'boolean' ? body.questions : known.questions === 1;
-      await saveChat(env, chatId, known.title, body.purchases === true, body.alerts === true, questions);
+      const chat = typeof body.chat === 'boolean' ? body.chat : known.chat === 1;
+      await saveChat(env, chatId, known.title, body.purchases === true, body.alerts === true, questions, chat);
       return json({ ok: true });
     }
     if (body.action === 'remove') {

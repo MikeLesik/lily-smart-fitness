@@ -583,3 +583,85 @@ describe('вопрос Лиле', () => {
     expect((await chats())[0]).toMatchObject({ purchases: false, alerts: true, questions: false });
   });
 });
+
+describe('пересылка разговора в Telegram (галочка «Чат», с 05.12.2026)', () => {
+  const sent = (calls: NetCall[]) => calls.filter((c) => c.host === 'api.telegram.org' && c.path.endsWith('/sendMessage'));
+
+  it('вопрос и ответ уходят только чатам с «Чат»; без почты и номера посетителя', async () => {
+    await saveChat(E, '111', 'Михаил', false, false, false, true);
+    await saveChat(E, '222', 'Лиля', true, false, true, false);
+    const calls = mockNet({
+      'api.anthropic.com': () => claudeStream(['Тренировка идёт ', '25 минут, плюс разминка.']),
+      'api.telegram.org': telegramOk,
+    });
+    const visitor = freshVisitor();
+    const got = await events(await ask({ message: 'Сколько длится тренировка?', visitor }, { env: TG }));
+    expect(got.at(-1)).toMatchObject({ type: 'done' });
+
+    const tg = sent(calls);
+    expect(tg).toHaveLength(1);
+    expect(tg[0].json.chat_id).toBe('111');
+    const text: string = tg[0].json.text;
+    expect(text.split('\n')[0]).toBe('[test] Вопрос помощнику');
+    expect(text).toMatch(/главная · гостья · собеседница [0-9a-f]{4}/);
+    expect(text).toContain('Сколько длится тренировка?');
+    expect(text).toContain('Помощник: Тренировка идёт 25 минут, плюс разминка.');
+    expect(text).not.toContain(visitor);
+  });
+
+  it('метка собеседницы одна на все её вопросы; вошедшая видна с покупками, почта не уходит', async () => {
+    await saveChat(E, '111', 'Михаил', false, false, false, true);
+    const calls = mockNet({ 'api.anthropic.com': () => claudeStream(['Да.']), 'api.telegram.org': telegramOk });
+    const visitor = freshVisitor();
+    await events(await ask({ message: 'Первый', visitor }, { env: TG }));
+    await events(await ask({ message: 'Второй', visitor }, { env: TG }));
+    const tags = sent(calls).map((c) => /собеседница ([0-9a-f]{4})/.exec(c.json.text)?.[1]);
+    expect(tags).toHaveLength(2);
+    expect(tags[0]).toBe(tags[1]);
+
+    const buyer = await loginAs();
+    await grant(buyer.userId, 'postpartum');
+    await events(await ask({ message: 'Где мои тренировки?', page: 'account' }, { cookie: buyer.cookie, env: TG }));
+    const last: string = sent(calls).at(-1)!.json.text;
+    const title = catalog.categories.find((c) => c.slug === 'postpartum')!.title.ru;
+    expect(last).toContain(`кабинет · вошла, куплено: ${title}`);
+    expect(last).not.toContain(buyer.email);
+  });
+
+  it('помощник не ответил сам: так и написано; длинный ответ обрезан', async () => {
+    await saveChat(E, '111', 'Михаил', false, false, false, true);
+    const calls = mockNet({ 'api.anthropic.com': () => claudeStream([], 'refusal'), 'api.telegram.org': telegramOk });
+    await events(await ask({ message: 'Поставь диагноз' }, { env: TG }));
+    expect(sent(calls)[0].json.text).toContain('Помощник не ответил сам и предложил написать Лиле.');
+
+    restoreNet?.();
+    const long = 'слово '.repeat(400);
+    const calls2 = mockNet({ 'api.anthropic.com': () => claudeStream([long]), 'api.telegram.org': telegramOk });
+    await events(await ask({ message: 'Расскажи всё' }, { env: TG }));
+    const answer = sent(calls2)[0].json.text.split('Помощник: ')[1] as string;
+    expect(answer.length).toBeLessThanOrEqual(701);
+    expect(answer.endsWith('…')).toBe(true);
+  });
+
+  it('никто не отметил «Чат»: в Telegram ничего не уходит, ответ как обычно', async () => {
+    await saveChat(E, '222', 'Лиля', true, false, true, false);
+    const calls = mockNet({ 'api.anthropic.com': () => claudeStream(['Привет!']), 'api.telegram.org': telegramOk });
+    const got = await events(await ask({ message: 'Привет' }, { env: TG }));
+    expect(got.at(-1)).toMatchObject({ type: 'done', text: 'Привет!' });
+    expect(sent(calls)).toHaveLength(0);
+  });
+
+  it('админка: галочка «Чат» видна и сохраняется; без неё в запросе остаётся как была', async () => {
+    mockNet({ 'api.telegram.org': telegramOk });
+    await saveChat(E, '111', 'Михаил', true, true, true, true);
+    const { cookie } = await loginAs('boss@example.com');
+    const get = async () => (await (await call(telegramGet, { cookie, env: TG, path: '/api/admin/telegram' })).json<any>()).chats[0];
+    expect((await get()).chat).toBe(true);
+
+    await call(telegramPost, { cookie, env: TG, path: '/api/admin/telegram', body: { action: 'set', chatId: '111', purchases: true, alerts: true, questions: true, chat: false } });
+    expect((await get()).chat).toBe(false);
+    // Старая админка в кеше не присылает chat: значение не трогаем
+    await call(telegramPost, { cookie, env: TG, path: '/api/admin/telegram', body: { action: 'set', chatId: '111', purchases: true, alerts: false, questions: true } });
+    expect(await get()).toMatchObject({ alerts: false, chat: false });
+  });
+});

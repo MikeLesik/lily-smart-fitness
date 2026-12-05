@@ -23,6 +23,7 @@ import {
   type ChatEvent,
 } from '../../../server/chat';
 import { chatSuggestions } from '../../../server/chat-suggestions';
+import { forwardChat, type ForwardOutcome } from '../../../server/chat-forward';
 
 const DAY = 24 * 60 * 60;
 /** Номер посетителя из браузера (analytics.js) или номер вкладки, который chat.js заводит сам. */
@@ -64,7 +65,8 @@ function sse(event: ChatEvent): Uint8Array {
  *   { type: 'delta', text }, в конце { type: 'done', text, actions } или { type: 'fallback', text, actions, reason }.
  * Ошибки до начала ответа обычным JSON: 400 empty | too_long, 429 limit (scope: visitor | site), 503 not_configured | busy,
  * 502 upstream.
- * Переписка на сервере не хранится и в лог не пишется: историю присылает браузер.
+ * Переписка на сервере не хранится и в лог не пишется: историю присылает браузер. С 05.12.2026 вопрос и начало ответа
+ * уходят в Telegram тем, у кого в админке стоит галочка «Чат» (server/chat-forward.ts).
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   if (!chatConfigured(env)) return json({ error: 'not_configured' }, 503);
@@ -108,20 +110,35 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   }
 
   const events = chatEvents(upstream, ctx);
+  // Разговор уходит в Telegram (галочка «Чат» у получателя) один раз: после ответа или когда окно закрыли раньше
+  let forwarded = false;
+  const forward = (outcome: ForwardOutcome, answer = ''): Promise<unknown> => {
+    if (forwarded) return Promise.resolve();
+    forwarded = true;
+    return forwardChat(env, visitor, { question: message, answer, outcome, ctx });
+  };
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         const next = await events.next();
-        if (next.done) controller.close();
-        else controller.enqueue(sse(next.value));
+        if (next.done) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(sse(next.value));
+        // Окно уже получило конец ответа; пересылка идёт до закрытия потока, ответ этим не задерживается
+        if (next.value.type === 'done' || next.value.type === 'fallback') await forward(next.value.type, next.value.text);
       } catch (err) {
         console.warn('[chat] stream failed', String(err));
-        controller.enqueue(sse(fallbackEvent(ctx.lang, 'stream_error')));
+        const fb = fallbackEvent(ctx.lang, 'stream_error');
+        controller.enqueue(sse(fb));
+        await forward('fallback', fb.text);
         controller.close();
       }
     },
     // Окно закрыли, не дождавшись ответа: бросаем и чтение Claude
     async cancel() {
+      waitUntil(forward('closed'));
       await events.return(undefined);
     },
   });

@@ -95,7 +95,7 @@ describe('вебхук бота', () => {
     await saveChat(E, '111', 'Лиля', true, false, true);
     const body = await (await update({ message: { chat: lily, text: 'привет' } })).json<any>();
     expect(body.text).toContain('Этот чат подключён');
-    expect(body.text).toContain('Сюда приходят: покупки, вопросы с сайта.');
+    expect(body.text).toContain('Сюда приходят: покупки, вопросы с сайта, разговоры с помощником.');
   });
 
   it('группа: на обычные сообщения бот молчит, на /start отвечает; добавление в группу запоминается', async () => {

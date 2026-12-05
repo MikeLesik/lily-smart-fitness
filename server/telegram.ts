@@ -17,7 +17,7 @@ const API = 'https://api.telegram.org';
 
 export class TelegramError extends Error {}
 
-export type NotifyKind = 'purchases' | 'alerts' | 'questions';
+export type NotifyKind = 'purchases' | 'alerts' | 'questions' | 'chat';
 
 export interface NotifyChat {
   chat_id: string;
@@ -26,6 +26,8 @@ export interface NotifyChat {
   alerts: number;
   /** Вопросы из чата-помощника, которые посетительница передала Лиле. */
   questions: number;
+  /** Разговоры с чатом-помощником: вопрос и начало ответа (с 05.12.2026). */
+  chat: number;
   created_at: number;
 }
 
@@ -72,11 +74,11 @@ export function sendMessage(env: Env, chatId: string, text: string): Promise<unk
 }
 
 export async function listChats(env: Env): Promise<NotifyChat[]> {
-  const { results } = await env.DB.prepare('SELECT chat_id, title, purchases, alerts, questions, created_at FROM notify_chats ORDER BY created_at').all<NotifyChat>();
+  const { results } = await env.DB.prepare('SELECT chat_id, title, purchases, alerts, questions, chat, created_at FROM notify_chats ORDER BY created_at').all<NotifyChat>();
   return results;
 }
 
-/** questions не задан: вопросы с сайта получает тот, кто получает покупки. */
+/** questions не задан: вопросы с сайта получает тот, кто получает покупки; chat не задан: как questions. */
 export async function saveChat(
   env: Env,
   chatId: string,
@@ -84,12 +86,13 @@ export async function saveChat(
   purchases: boolean,
   alerts: boolean,
   questions: boolean = purchases,
+  chat: boolean = questions,
 ): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO notify_chats (chat_id, title, purchases, alerts, questions, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-     ON CONFLICT(chat_id) DO UPDATE SET title = ?2, purchases = ?3, alerts = ?4, questions = ?5`,
+    `INSERT INTO notify_chats (chat_id, title, purchases, alerts, questions, chat, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+     ON CONFLICT(chat_id) DO UPDATE SET title = ?2, purchases = ?3, alerts = ?4, questions = ?5, chat = ?6`,
   )
-    .bind(chatId, title.slice(0, 120), purchases ? 1 : 0, alerts ? 1 : 0, questions ? 1 : 0, nowSec())
+    .bind(chatId, title.slice(0, 120), purchases ? 1 : 0, alerts ? 1 : 0, questions ? 1 : 0, chat ? 1 : 0, nowSec())
     .run();
 }
 
@@ -224,7 +227,12 @@ export async function statusText(env: Env, chatId: string): Promise<string> {
       'После этого здесь появится сообщение «Готово».'
     );
   }
-  const kinds = [chat.purchases ? 'покупки' : '', chat.questions ? 'вопросы с сайта' : '', chat.alerts ? 'сбои на сайте' : ''].filter(Boolean);
+  const kinds = [
+    chat.purchases ? 'покупки' : '',
+    chat.questions ? 'вопросы с сайта' : '',
+    chat.chat ? 'разговоры с помощником' : '',
+    chat.alerts ? 'сбои на сайте' : '',
+  ].filter(Boolean);
   return (
     'Этот чат подключён к уведомлениям lily.coach.\n' +
     (kinds.length ? `Сюда приходят: ${kinds.join(', ')}.` : 'Сейчас сюда ничего не приходит: все виды уведомлений выключены.') +

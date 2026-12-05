@@ -501,6 +501,7 @@
         '<div class="adm-tg-row">' +
           '<label class="adm-check"><input type="checkbox" data-tg-flag="purchases" data-chat="' + esc(c.chatId) + '"' + (c.purchases ? ' checked' : '') + '> Покупки</label>' +
           '<label class="adm-check"><input type="checkbox" data-tg-flag="questions" data-chat="' + esc(c.chatId) + '"' + (c.questions ? ' checked' : '') + '> Вопросы</label>' +
+          '<label class="adm-check"><input type="checkbox" data-tg-flag="chat" data-chat="' + esc(c.chatId) + '"' + (c.chat ? ' checked' : '') + '> Чат</label>' +
           '<label class="adm-check"><input type="checkbox" data-tg-flag="alerts" data-chat="' + esc(c.chatId) + '"' + (c.alerts ? ' checked' : '') + '> Сбои</label>' +
           '<span class="adm-tg-tools">' +
             '<button type="button" class="adm-link" data-tg="test" data-chat="' + esc(c.chatId) + '">Проверить</button>' +
@@ -517,7 +518,7 @@
       '</li>';
     }).join('');
     return '<p class="adm-status">Бот <a class="cab-inline-link" href="' + link + '" target="_blank" rel="noopener">@' + esc(d.bot.username) + '</a> на связи.</p>' +
-      '<p class="adm-hint">Пишет о новых покупках и возвратах («Покупки»), о вопросах, которые посетительницы передали Лиле с сайта («Вопросы»), и о неполадках («Сбои»). ' +
+      '<p class="adm-hint">Пишет о новых покупках и возвратах («Покупки»), о вопросах, которые посетительницы передали Лиле с сайта («Вопросы»), о каждом вопросе AI-помощнику с началом его ответа («Чат») и о неполадках («Сбои»). ' +
       'Чтобы получать сообщения, открой бота и нажми «Старт»: бот ответит, а чат появится ниже. Кнопка «Админка» в боте открывает эту страницу прямо в Telegram.</p>' +
       '<h3 class="adm-h3">Получают уведомления</h3>' +
       (chats ? '<div class="adm-tg-chats">' + chats + '</div>' : '<p class="adm-hint adm-empty">Пока никто не подключён.</p>') +
@@ -589,7 +590,7 @@
     document.querySelectorAll('[data-tg-flag][data-chat="' + chatId + '"]').forEach(function (el) {
       flags[el.getAttribute('data-tg-flag')] = el.checked;
     });
-    telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true, questions: flags.questions === true }, 'Сохранено.');
+    telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true, questions: flags.questions === true, chat: flags.chat === true }, 'Сохранено.');
   }
 
   /* ---------- Люди: доступы и заказы ---------- */

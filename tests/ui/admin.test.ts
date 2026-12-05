@@ -43,7 +43,7 @@ const QUESTIONS = [
 const TELEGRAM = {
   configured: true,
   bot: { username: 'lily_coach_bot', name: 'Lily' },
-  chats: [{ chatId: '111', title: 'Лиля', purchases: true, alerts: false, questions: true }],
+  chats: [{ chatId: '111', title: 'Лиля', purchases: true, alerts: false, questions: true, chat: true }],
   candidates: [],
 };
 
@@ -300,11 +300,11 @@ describe('админка: вопросы с сайта', () => {
     expect(text($('#questions'))).toContain('Пока никто не передавал вопросов');
   });
 
-  it('получатели в Telegram: третья галочка «Вопросы» уходит на сервер вместе с остальными', async () => {
+  it('получатели в Telegram: галочки «Вопросы» и «Чат» уходят на сервер вместе с остальными', async () => {
     const s = server();
     await boot(s);
     const boxes = $$('#tg [data-tg-flag]');
-    expect(boxes.map((b) => b.getAttribute('data-tg-flag'))).toEqual(['purchases', 'questions', 'alerts']);
+    expect(boxes.map((b) => b.getAttribute('data-tg-flag'))).toEqual(['purchases', 'questions', 'chat', 'alerts']);
     const questions = boxes[1] as unknown as { checked: boolean };
     expect(questions.checked).toBe(true);
     questions.checked = false;
@@ -316,6 +316,7 @@ describe('админка: вопросы с сайта', () => {
       purchases: true,
       alerts: false,
       questions: false,
+      chat: true,
     });
   });
 });

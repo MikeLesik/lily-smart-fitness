@@ -42,7 +42,7 @@ export interface LeadInput {
   userId: string | null;
 }
 
-const PAGE_NAMES: Record<ChatPage, string> = {
+export const PAGE_NAMES: Record<ChatPage, string> = {
   home: 'главная',
   program: 'страница программы',
   programs: 'список программ',
