@@ -82,6 +82,7 @@ function analytics(days = 30, withPosthog = true) {
       { source: 'instagram', visitors: 30, program: 12, preview: 6, buy: 5, checkout: 3, bought: 1 },
       { source: 'direct', visitors: 15, program: 5, preview: 1, buy: 1, checkout: 1, bought: 0 },
       { source: 'l.facebook.com', visitors: 5, program: 2, preview: 0, buy: 0, checkout: 0, bought: 0 },
+      { source: 'meta_ads', visitors: 4, program: 3, preview: 1, buy: 0, checkout: 0, bought: 0 },
     ],
     chat: { opens: 9, people: 7, messages: 12, leads: 2 },
   };
@@ -279,7 +280,7 @@ describe('админка: аналитика', () => {
     expect(fills[1].style.width).toBe('38.0%');
 
     const sources = $$('#analytics .adm-rows .adm-row');
-    expect(sources.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Instagram', 'Напрямую или из закладок', 'l.facebook.com']);
+    expect(sources.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Instagram', 'Напрямую или из закладок', 'l.facebook.com', 'Реклама Meta']);
     expect(text(sources[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 12 · нажали «Купить» 5 · начали оплату 3 · купили 1');
     expect(tile(sources[0].querySelector('.adm-row-side'))).toBe('30 60%');
 
