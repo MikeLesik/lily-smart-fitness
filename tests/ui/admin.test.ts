@@ -1,6 +1,6 @@
 // Админка src/js/admin.js в браузерной среде (вид с 05.12.2026): сводка сверху, блок «Вопросы с сайта» (то, что передали Лиле
-// из окна «Задать вопрос»), люди, третья галочка «Вопросы» у получателей в Telegram. Сервер подменён; сами маршруты
-// проверяют tests/chat.test.ts и tests/admin-summary.test.ts.
+// из окна «Задать вопрос»), люди, третья галочка «Вопросы» у получателей в Telegram, раздел «Письма» (с 06.12.2026).
+// Сервер подменён; сами маршруты проверяют tests/chat.test.ts, tests/admin-summary.test.ts и tests/admin-emails.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { $, $$, click, doc, FakeServer, flush, read, setup, text, win } from './harness';
 
@@ -89,6 +89,31 @@ function analytics(days = 30, withPosthog = true) {
 
 const NO_UTM = { utm_source: null, utm_medium: null, utm_campaign: null };
 
+/** Как отдаёт functions/api/admin/emails.ts (два письма из семи). */
+const EMAILS = {
+  state: 'off',
+  consent: 3,
+  unsubscribed: 1,
+  sentToday: 0,
+  dayLimit: 50,
+  letters: [
+    {
+      key: 'lead-1',
+      kind: 'marketing',
+      subject: { ru: 'Твой бесплатный урок ждёт в кабинете', en: 'Your free lesson is waiting in your account' },
+      sent: 4,
+      lastSentAt: Date.UTC(2026, 11, 5, 12) / 1000,
+    },
+    {
+      key: 'start-nudge',
+      kind: 'service',
+      subject: { ru: 'С чего начать программу «Круглые ягодицы»', en: 'Where to start with “Round glutes”' },
+      sent: 0,
+      lastSentAt: null,
+    },
+  ],
+};
+
 /** Как отдаёт functions/api/admin/users.ts. */
 const USERS = [
   {
@@ -120,7 +145,8 @@ function server(questions: unknown[] = QUESTIONS, users: unknown[] = []): FakeSe
     .on('POST /api/admin/telegram', { body: { ok: true } })
     .on('GET /api/admin/questions', { body: { questions } })
     .on('POST /api/admin/questions', { body: { ok: true } })
-    .on('GET /api/admin/waitlist', { body: { programs: [] } });
+    .on('GET /api/admin/waitlist', { body: { programs: [] } })
+    .on('GET /api/admin/emails', { body: EMAILS });
 }
 
 /** Тело страницы админки без её тегов script и запуск admin.js. */
@@ -138,7 +164,7 @@ async function boot(s: FakeServer): Promise<void> {
 describe('админка: сводка и разделы', () => {
   it('разделы по порядку и навигация к ним', async () => {
     await boot(server());
-    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'waitlist', 'export']);
+    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'emails', 'waitlist', 'export']);
     expect($$('.adm-nav a').map((a) => a.getAttribute('href'))).toEqual([
       '#summary',
       '#analytics',
@@ -146,8 +172,10 @@ describe('админка: сводка и разделы', () => {
       '#people',
       '#grant',
       '#telegram',
+      '#emails',
       '#export',
     ]);
+    expect(text($('.adm-nav a[href="#emails"]'))).toBe('Письма');
   });
 
   it('сводка: продажи суммой в евро, как на сайте, вопросы ссылкой на раздел, последние покупки с возвратом', async () => {
@@ -412,5 +440,99 @@ describe('админка: лист ожидания', () => {
   it('никто не оставлял почту: объяснение, где форма', async () => {
     await boot(server());
     expect(text($('#waitlist'))).toContain('Пока никто не оставлял почту');
+  });
+});
+
+describe('админка: письма', () => {
+  const POST = (s: FakeServer) => s.calls.filter((c) => c.method === 'POST' && c.path === '/api/admin/emails').map((c) => c.body);
+
+  it('цепочка выключена: строка состояния, счётчики, письма с темой, видом и сколько ушло', async () => {
+    await boot(server());
+    expect(text($('#emails .adm-status'))).toBe('Цепочка выключена: письма никому не уходят.');
+    expect(text($('#emails-body > .adm-hint'))).toBe('Согласий 3 · отписались 1 · сегодня ушло 0 из 50');
+    const rows = $$('#emails .adm-mail');
+    expect(rows).toHaveLength(2);
+    expect(text(rows[0].querySelector('.adm-row-title'))).toBe('Твой бесплатный урок ждёт в кабинете');
+    expect(text(rows[0].querySelector('.adm-row-sub'))).toBe('советы · через день после бесплатного урока · последнее 5 дек');
+    expect(text(rows[0].querySelector('.adm-row-side'))).toBe('4ушло');
+    expect(text(rows[1].querySelector('.adm-row-sub'))).toBe('служебное · через 3 дня после покупки, если не начала');
+    expect(text(rows[1].querySelector('.adm-row-side'))).toBe('0ушло');
+    expect(rows.map((r) => Array.from(r.querySelectorAll('button')).map((b) => text(b)))).toEqual([
+      ['Текст', 'Отправить мне пробное'],
+      ['Текст', 'Отправить мне пробное'],
+    ]);
+  });
+
+  it('цепочка включена', async () => {
+    await boot(server().on('GET /api/admin/emails', { body: { ...EMAILS, state: 'on', sentToday: 7 } }));
+    expect(text($('#emails .adm-status'))).toBe('Цепочка включена: письма уходят сами.');
+    expect(text($('#emails-body > .adm-hint'))).toContain('сегодня ушло 7 из 50');
+  });
+
+  it('«Текст» показывает текстовую версию под строкой, без фрейма; второе нажатие прячет', async () => {
+    const letter = { subject: 'Твой бесплатный урок ждёт в кабинете', text: 'Привет!\n\n<b>Урок</b> ждёт: https://lily.coach/account/' };
+    const s = server().on('GET /api/admin/emails?letter=lead-1&lang=ru', { body: letter });
+    await boot(s);
+    const btn = $('#emails [data-mail-text="lead-1"]');
+    const box = $('#mail-text-lead-1');
+    expect(btn?.getAttribute('aria-controls')).toBe('mail-text-lead-1');
+    expect(box?.hasAttribute('hidden')).toBe(true);
+
+    await click(btn);
+    expect(box?.hasAttribute('hidden')).toBe(false);
+    expect(btn?.getAttribute('aria-expanded')).toBe('true');
+    expect(box?.textContent).toBe(`Тема: ${letter.subject}\n\n${letter.text}`);
+    // Текст как текст: разметка из письма не исполняется, фрейма нет
+    expect(box?.querySelector('b')).toBeNull();
+    expect($$('#emails iframe')).toHaveLength(0);
+
+    await click(btn);
+    expect(box?.hasAttribute('hidden')).toBe(true);
+    expect(btn?.getAttribute('aria-expanded')).toBe('false');
+    expect(s.count('GET /api/admin/emails?letter=lead-1&lang=ru')).toBe(1);
+  });
+
+  it('язык English: темы, текст и пробное письмо по-английски', async () => {
+    const s = server()
+      .on('GET /api/admin/emails?letter=lead-1&lang=en', { body: { subject: 'Your free lesson is waiting in your account', text: 'Hi!' } })
+      .on('POST /api/admin/emails', { body: { ok: true, to: 'boss@example.com' } });
+    await boot(s);
+    expect($('#emails [data-mail-lang="ru"]')?.getAttribute('aria-pressed')).toBe('true');
+    await click($('#emails [data-mail-lang="en"]'));
+    expect($('#emails [data-mail-lang="en"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($('#emails [data-mail-lang="ru"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(text($('#emails .adm-mail .adm-row-title'))).toBe('Your free lesson is waiting in your account');
+
+    await click($('#emails [data-mail-text="lead-1"]'));
+    expect($('#mail-text-lead-1')?.textContent).toBe('Тема: Your free lesson is waiting in your account\n\nHi!');
+
+    await click($('#emails [data-mail-test="start-nudge"]'));
+    expect(POST(s)).toEqual([{ letter: 'start-nudge', lang: 'en' }]);
+    expect(text($('#mail-msg-start-nudge'))).toBe('Пробное письмо «Where to start with “Round glutes”» ушло на boss@example.com.');
+  });
+
+  it('«Отправить мне пробное»: шлёт письмо и язык, строка с почтой под этим письмом', async () => {
+    const s = server().on('POST /api/admin/emails', { body: { ok: true, to: 'boss@example.com' } });
+    await boot(s);
+    await click($('#emails [data-mail-test="lead-1"]'));
+    expect(POST(s)).toEqual([{ letter: 'lead-1', lang: 'ru' }]);
+    expect(text($('#mail-msg-lead-1'))).toBe('Пробное письмо «Твой бесплатный урок ждёт в кабинете» ушло на boss@example.com.');
+    expect($('#mail-msg-start-nudge')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('пробных больше 20 за час или почта не приняла: понятная строка', async () => {
+    await boot(server().on('POST /api/admin/emails', { status: 429, body: { error: 'limit' } }));
+    await click($('#emails [data-mail-test="lead-1"]'));
+    expect(text($('#mail-msg-lead-1'))).toBe('Пробных писем было больше 20 за час. Подожди немного и попробуй снова.');
+
+    await boot(server().on('POST /api/admin/emails', { status: 502, body: { error: 'email_failed' } }));
+    await click($('#emails [data-mail-test="lead-1"]'));
+    expect(text($('#mail-msg-lead-1'))).toBe('Почта не приняла письмо. Попробуй ещё раз позже.');
+  });
+
+  it('раздел не загрузился: строка об этом, остальные разделы работают', async () => {
+    await boot(server().on('GET /api/admin/emails', { status: 500, body: { error: 'server_error' } }));
+    expect(text($('#emails'))).toContain('Не получилось загрузить письма');
+    expect($$('#questions .adm-q')).toHaveLength(2);
   });
 });

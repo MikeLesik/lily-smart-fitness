@@ -922,6 +922,35 @@ a.cab-video:hover .cab-video-title {
   color: var(--text-muted);
 }
 
+/* Галочка «Письма от Лили» в профиле: вся строка нажимается, 44 px; пояснение под текстом, не под квадратом */
+.cab-consent {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  font-size: var(--text-base);
+  line-height: 1.35;
+  color: var(--warm-black);
+  cursor: pointer;
+}
+
+.cab-consent input {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--olive);
+  cursor: pointer;
+}
+
+.cab-consent-note {
+  padding-left: 2rem;
+}
+
+.cab-consent-note[hidden] {
+  display: none;
+}
+
 .cab-section-title + .cab-list {
   margin-top: 0.5rem;
 }

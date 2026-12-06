@@ -7,9 +7,11 @@
    Под сводкой «Аналитика»: посетители, путь к покупке, столбики по дням,
    откуда пришли, окно чата (/api/admin/analytics, данные из PostHog).
    API: /api/admin/summary, /api/admin/analytics, /api/admin/users, /api/admin/grant, /api/admin/revoke,
-        /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/admin/waitlist, /api/catalog.
+        /api/admin/export, /api/admin/telegram, /api/admin/questions, /api/admin/waitlist, /api/admin/emails, /api/catalog.
    «Вопросы с сайта»: то, что посетительницы передали Лиле из окна
    «Задать вопрос» (js/chat.js), с отметкой «Отвечено».
+   «Письма» (с 06.12.2026): письма-цепочки (server/email-chains.ts), включена ли цепочка, счётчики,
+   текст каждого письма и пробное письмо себе на почту.
    ============================================ */
 
 (function () {
@@ -24,6 +26,9 @@
   var analyticsSeq = 0;
   var chartDays = [];
   var chartMode = 'visitors';
+  /** Раздел «Письма»: ответ /api/admin/emails и язык, на котором показываем темы, текст и шлём пробное. */
+  var mails = null;
+  var mailLang = 'ru';
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -116,6 +121,7 @@
         '<a href="#people">Люди</a>' +
         '<a href="#grant">Выдать доступ</a>' +
         '<a href="#telegram">Telegram</a>' +
+        '<a href="#emails">Письма</a>' +
         '<a href="#export">Выгрузка</a>' +
       '</nav>' +
 
@@ -150,6 +156,9 @@
         '<div id="tg" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>' +
         '<p class="adm-msg" id="tg-msg" role="status" hidden></p>') +
 
+      card('emails', 'Письма', 'Письма, которые сайт шлёт сам: советы после бесплатного урока (только с согласия) и служебные купившим. Тексты черновые, до Лили. Пробное письмо придёт тебе на почту с пометкой [проба].',
+        '<div id="emails-body"><p class="adm-hint">Загружаем…</p></div>') +
+
       card('waitlist', 'Лист ожидания', 'Кто оставил почту у программы «Скоро». Когда программу можно купить, отправь им одно письмо о старте.',
         '<div id="waitlist-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>' +
         '<p class="adm-msg" id="waitlist-msg" role="status" hidden></p>') +
@@ -170,12 +179,14 @@
     document.getElementById('waitlist-body').addEventListener('click', onWaitlistClick);
     document.getElementById('tg').addEventListener('change', onTelegramChange);
     document.getElementById('questions-body').addEventListener('click', onQuestionClick);
+    document.getElementById('emails-body').addEventListener('click', onEmailsClick);
     document.querySelector('#analytics .adm-seg').addEventListener('click', onPeriodClick);
     loadSummary();
     loadAnalytics();
     loadTelegram();
     loadQuestions();
     loadWaitlist();
+    loadEmails();
   }
 
   /* ---------- Сводка: продажи, вопросы, новые люди, последние покупки ---------- */
@@ -669,6 +680,133 @@
       flags[el.getAttribute('data-tg-flag')] = el.checked;
     });
     telegramAction({ action: 'set', chatId: chatId, purchases: flags.purchases === true, alerts: flags.alerts === true, questions: flags.questions === true, chat: flags.chat === true }, 'Сохранено.');
+  }
+
+  /* ---------- Письма: цепочки (server/email-chains.ts), текст каждого письма, пробное себе на почту ---------- */
+
+  var MAIL_KIND = { marketing: 'советы', service: 'служебное' };
+  /** Когда уходит письмо: правила в server/email-chains.ts (LEAD_DAYS, NUDGE_AFTER, ENDING_BEFORE). */
+  var MAIL_WHEN = {
+    'lead-1': 'через день после бесплатного урока',
+    'lead-2': 'на 3-й день после урока',
+    'lead-3': 'на 5-й день после урока',
+    'lead-4': 'на 8-й день после урока',
+    'start-nudge': 'через 3 дня после покупки, если не начала',
+    'new-workout': 'когда выходит новая тренировка',
+    'access-ending': 'за 7 дней до конца доступа'
+  };
+  var MAIL_LANGS = [['ru', 'Русский'], ['en', 'English']];
+
+  function renderEmails(d) {
+    var status = d.state === 'on' ? 'Цепочка включена: письма уходят сами.' : 'Цепочка выключена: письма никому не уходят.';
+    var counts = 'Согласий ' + d.consent + ' · отписались ' + d.unsubscribed + ' · сегодня ушло ' + d.sentToday + ' из ' + d.dayLimit;
+    var langs = '<div class="adm-seg adm-mail-langs" role="group" aria-label="Язык письма">' + MAIL_LANGS.map(function (l) {
+      return '<button type="button" class="adm-seg-btn" data-mail-lang="' + l[0] + '" aria-pressed="' + (l[0] === mailLang ? 'true' : 'false') + '">' + l[1] + '</button>';
+    }).join('') + '</div>';
+    var rows = d.letters.map(function (l) {
+      var key = esc(l.key);
+      var sub = (MAIL_KIND[l.kind] || l.kind) + ' · ' + (MAIL_WHEN[l.key] || l.key) + (l.lastSentAt ? ' · последнее ' + shortDate(l.lastSentAt) : '');
+      return '<li class="adm-mail">' +
+        '<div class="adm-mail-head">' +
+          '<span class="adm-row-main"><span class="adm-row-title">' + esc(l.subject[mailLang]) + '</span>' +
+            '<span class="adm-row-sub">' + esc(sub) + '</span></span>' +
+          '<span class="adm-row-side"><span class="adm-row-title">' + l.sent + '</span><span class="adm-row-sub">ушло</span></span>' +
+        '</div>' +
+        '<div class="adm-mail-tools">' +
+          '<button type="button" class="adm-link" data-mail-text="' + key + '" aria-expanded="false" aria-controls="mail-text-' + key + '">Текст</button>' +
+          '<button type="button" class="adm-link" data-mail-test="' + key + '">Отправить мне пробное</button>' +
+        '</div>' +
+        '<p class="adm-msg" id="mail-msg-' + key + '" role="status" hidden></p>' +
+        '<div class="adm-mail-text" id="mail-text-' + key + '" hidden></div>' +
+      '</li>';
+    }).join('');
+    return '<p class="adm-status">' + esc(status) + '</p>' +
+      '<p class="adm-hint">' + esc(counts) + '</p>' +
+      langs +
+      '<ul class="adm-mails">' + rows + '</ul>';
+  }
+
+  function showEmails() {
+    document.getElementById('emails-body').innerHTML = mails
+      ? renderEmails(mails)
+      : '<p class="adm-hint">Не получилось загрузить письма. Обнови страницу.</p>';
+  }
+
+  function loadEmails() {
+    api('/api/admin/emails').then(function (res) {
+      mails = res.ok ? res.data : null;
+      showEmails();
+    });
+  }
+
+  function mailMessage(key, text) {
+    var msg = document.getElementById('mail-msg-' + key);
+    if (!msg) return;
+    msg.textContent = text || '';
+    msg.hidden = !text;
+  }
+
+  /** «Текст»: текстовая версия письма под строкой (тема, абзацы, ссылки), второе нажатие прячет. */
+  function toggleMailText(btn) {
+    var key = btn.getAttribute('data-mail-text');
+    var box = document.getElementById('mail-text-' + key);
+    if (!box.hidden) {
+      box.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    var lang = mailLang;
+    btn.disabled = true;
+    api('/api/admin/emails?letter=' + encodeURIComponent(key) + '&lang=' + lang).then(function (res) {
+      btn.disabled = false;
+      // Пока ждали ответ, сменили язык: список уже перерисован
+      if (lang !== mailLang || !box.isConnected) return;
+      box.textContent = res.ok
+        ? 'Тема: ' + res.data.subject + '\n\n' + res.data.text
+        : 'Не получилось загрузить текст. Попробуй ещё раз.';
+      box.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+    });
+  }
+
+  /** Пробное письмо: только на почту админа, сервер адрес из запроса не берёт. */
+  function sendTestMail(btn) {
+    var key = btn.getAttribute('data-mail-test');
+    var lang = mailLang;
+    var letter = (mails && mails.letters || []).find(function (l) { return l.key === key; });
+    btn.disabled = true;
+    mailMessage(key, '');
+    api('/api/admin/emails', { letter: key, lang: lang }).then(function (res) {
+      btn.disabled = false;
+      if (res.ok) {
+        mailMessage(key, 'Пробное письмо' + (letter ? ' «' + letter.subject[lang] + '»' : '') + ' ушло на ' + res.data.to + '.');
+      } else if (res.status === 429) {
+        mailMessage(key, 'Пробных писем было больше 20 за час. Подожди немного и попробуй снова.');
+      } else if (res.data.error === 'email_failed') {
+        mailMessage(key, 'Почта не приняла письмо. Попробуй ещё раз позже.');
+      } else {
+        mailMessage(key, 'Не получилось отправить (' + (res.data.error || res.status) + ').');
+      }
+    });
+  }
+
+  function onEmailsClick(e) {
+    var lang = e.target.closest('[data-mail-lang]');
+    if (lang) {
+      mailLang = lang.getAttribute('data-mail-lang');
+      showEmails();
+      // Список перерисован: фокус остаётся на выбранном языке
+      var pressed = document.querySelector('[data-mail-lang="' + mailLang + '"]');
+      if (pressed) pressed.focus();
+      return;
+    }
+    var text = e.target.closest('[data-mail-text]');
+    if (text) {
+      toggleMailText(text);
+      return;
+    }
+    var test = e.target.closest('[data-mail-test]');
+    if (test) sendTestMail(test);
   }
 
   /* ---------- Люди: доступы и заказы ---------- */

@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 24;
+  var VERSION = 25;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -82,6 +82,9 @@
       loadingVideo: 'Загружаем видео…',
       profileTitle: 'Профиль',
       email: 'Email',
+      consentLabel: 'Письма от Лили: советы и новости программ',
+      consentNote: 'Код входа и письмо о покупке приходят всегда',
+      consentFailed: 'Не получилось сохранить. Проверь интернет и попробуй ещё раз.',
       purchases: 'Доступы',
       noPurchases: 'Покупок пока нет.',
       noPurchasesFree: 'Покупок пока нет. Начни с бесплатного урока.',
@@ -191,6 +194,9 @@
       loadingVideo: 'Loading the video…',
       profileTitle: 'Profile',
       email: 'Email',
+      consentLabel: 'Emails from Lily: tips and program news',
+      consentNote: 'Your sign-in code and purchase email always arrive',
+      consentFailed: 'Could not save. Check your internet connection and try again.',
       purchases: 'Access',
       noPurchases: 'No purchases yet.',
       noPurchasesFree: 'No purchases yet. Start with the free lesson.',
@@ -273,6 +279,8 @@
   var catalogRaw = '';
   // На экране «Ты открыла видео на другом устройстве»: тихое обновление этот экран не трогает
   var takenElsewhere = false;
+  // Галочка «Письма от Лили» сохраняется: пока сервер не ответил, вторым нажатием её не переключить
+  var consentSaving = false;
   // ?paid=<scope> после возврата из Stripe: показываем подтверждение один раз
   var paidScope = new URLSearchParams(location.search).get('paid');
   if (paidScope) {
@@ -1357,7 +1365,7 @@
     app.innerHTML =
       '<h1 class="cab-title">' + esc(t.profileTitle) + '</h1>' +
       '<ul class="cab-list"><li><span class="cab-list-label">' + esc(t.email) + '</span>' +
-        '<span class="cab-list-value">' + esc(state.user.email) + '</span></li></ul>' +
+        '<span class="cab-list-value">' + esc(state.user.email) + '</span></li>' + consentRow() + '</ul>' +
       '<h2 class="cab-section-title">' + esc(t.purchases) + '</h2>' +
       purchases +
       (orders.length ? '<h2 class="cab-section-title">' + esc(t.orders) + '</h2><ul class="cab-list">' + orders.join('') + '</ul>' : '') +
@@ -1366,6 +1374,45 @@
       '</div>' +
       '<div class="cab-logout"><button type="button" class="cab-link" data-action="logout">' + esc(t.logout) + '</button></div>' +
       '<p class="cab-text cab-logout-error" id="logout-error" role="alert" hidden></p>';
+  }
+
+  /**
+   * Галочка «Письма от Лили» (с 06.12.2026): согласие на письма после бесплатного урока и новости программ.
+   * Служебные письма купившим (с чего начать, новая тренировка, доступ заканчивается) от неё не зависят, их выключает
+   * только отписка из письма. Ответ сервера без marketingConsent (до 06.12.2026): строки нет.
+   */
+  function consentRow() {
+    if (!state.user || typeof state.user.marketingConsent !== 'boolean') return '';
+    return '<li class="cab-consent-row">' +
+      '<label class="cab-consent"><input type="checkbox" id="consent" data-consent aria-describedby="consent-note"' +
+        (state.user.marketingConsent ? ' checked' : '') + '><span>' + esc(t.consentLabel) + '</span></label>' +
+      '<span class="cab-list-note cab-consent-note" id="consent-note">' + esc(t.consentNote) + '</span>' +
+      '<span class="cab-list-note cab-consent-note" id="consent-error" role="alert" hidden></span>' +
+    '</li>';
+  }
+
+  /** Сохраняет галочку: POST /api/consent. Не сохранилось: галочка возвращается, под ней строка об ошибке. */
+  function saveConsent(box) {
+    var wanted = box.checked;
+    var note = document.getElementById('consent-error');
+    if (note) note.hidden = true;
+    consentSaving = true;
+    box.setAttribute('aria-busy', 'true');
+    api('/api/consent', { consent: wanted }).then(function (res) {
+      consentSaving = false;
+      box.removeAttribute('aria-busy');
+      if (res.status === 401) return toLogin();
+      if (res.ok && typeof res.data.marketingConsent === 'boolean') {
+        state.user.marketingConsent = res.data.marketingConsent;
+        box.checked = res.data.marketingConsent;
+        return;
+      }
+      box.checked = !wanted;
+      if (note) {
+        note.textContent = t.consentFailed;
+        note.hidden = false;
+      }
+    });
   }
 
   /* ---------- чек ---------- */
@@ -1521,6 +1568,11 @@
   }
 
   app.addEventListener('click', function (e) {
+    // Галочка писем ещё сохраняется: второе нажатие не переключает её
+    if (consentSaving && e.target.closest('[data-consent]')) {
+      e.preventDefault();
+      return;
+    }
     var el = e.target.closest('[data-action]');
     if (!el) return;
     var action = el.getAttribute('data-action');
@@ -1543,6 +1595,11 @@
         location.replace(BASE + '/login/');
       }).catch(function () { el.disabled = false; });
     }
+  });
+
+  app.addEventListener('change', function (e) {
+    var box = e.target.closest ? e.target.closest('[data-consent]') : null;
+    if (box) saveConsent(box);
   });
 
   /* ---------- данные: первая загрузка и тихое обновление ---------- */
