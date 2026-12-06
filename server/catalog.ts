@@ -162,6 +162,16 @@ export function isMainVideo(video: CatalogVideo): boolean {
   return !video.preview && !video.warmup && !video.intro;
 }
 
+/**
+ * У программы английские субтитры: они есть у всех готовых видео, кроме превью (превью идут под музыку, без речи).
+ * По этому правилу английская страница пишет «with English subtitles», а помощник и llms.txt говорят о субтитрах.
+ * Нет ни одного готового видео: false.
+ */
+export function hasEnglishSubtitles(category: CatalogCategory): boolean {
+  const spoken = category.videos.filter((v) => !v.preview && isVideoReady(v));
+  return spoken.length > 0 && spoken.every((v) => v.captions?.includes('en') ?? false);
+}
+
 /** Видео готово: загружено в Stream (есть providerVideoId) и известна длительность. */
 export function isVideoReady(video: CatalogVideo): boolean {
   return Boolean(video.providerVideoId) && typeof video.durationSec === 'number' && video.durationSec > 0;

@@ -2,6 +2,7 @@ import {
   availableBundles,
   bundleCategories,
   coverSmall,
+  hasEnglishSubtitles,
   isBundleComingSoon,
   isComingSoon,
   isMainVideo,
@@ -553,6 +554,8 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
   const gift =
     `<p class="prg-pay-note"><a href="${t.prefix}/gift/?program=${encodeURIComponent(cat.slug)}" data-gift-link>${esc(t.giftLink)}</a>${esc(t.giftTail)}</p>`;
   const bundleTitle = deal ? loc(deal.bundle.title, lang) || t.bundleTitle : '';
+  // Язык видео: строка только на английской странице, с субтитрами или без
+  const language = hasEnglishSubtitles(cat) ? t.videoLanguageSubtitles : t.videoLanguage;
   return (
     `<section class="prg-section prg-buy" id="buy" aria-labelledby="prg-buy-title">` +
     `<div class="prg-buy-box">` +
@@ -564,7 +567,11 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
           : t.buyTitle,
     )}</h2>` +
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
-    `<ul class="prg-list prg-list--compact">${[...t.buyPoints, ...(upcomingCount(cat) ? [buyPointRolling(cat, lang)] : [])]
+    `<ul class="prg-list prg-list--compact">${[
+      ...t.buyPoints,
+      ...(language ? [language] : []),
+      ...(upcomingCount(cat) ? [buyPointRolling(cat, lang)] : []),
+    ]
       .map((p) => `<li>${esc(p)}</li>`)
       .join('')}</ul>` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}${askLink(lang, title, 'cab-secondary')}</div>` +
