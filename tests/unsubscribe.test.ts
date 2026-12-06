@@ -139,6 +139,23 @@ describe('POST /api/unsubscribe', () => {
     expect(await state(s.id)).toEqual({ marketing_consent: 0, unsubscribed_at: 123 });
   });
 
+  it('форма со страницы с Origin: null отписывает (страница без передачи адреса, браузер шлёт null)', async () => {
+    // Страница /unsubscribe/ идёт с referrer-policy: no-referrer (ключ в адресе не уходит дальше),
+    // при такой политике браузер ставит у POST формы Origin: null. Нашлось в браузере 06.12.2026: было 403.
+    const s = await subscriber();
+    const res = await apiPost('/api/unsubscribe', form({ u: s.u, t: s.t, lang: 'ru' }), { origin: 'null' });
+    expect(res.status).toBe(303);
+    expect((await state(s.id))!.marketing_consent).toBe(0);
+  });
+
+  it('Origin: null пропускается только для отписки, остальные адреса API его не принимают', async () => {
+    const request = new Request(`${SITE}/api/leads`, { method: 'POST', headers: { origin: 'null', 'content-type': 'application/json' }, body: '{}' });
+    const ctx: any = { request, env: E, params: {}, data: {}, functionPath: '', waitUntil() {}, passThroughOnException() {} };
+    ctx.next = async () => new Response('reached handler');
+    const res = await apiMiddleware(ctx);
+    expect(res.status).toBe(403);
+  });
+
   it('с чужого сайта форма не проходит (общая проверка Origin)', async () => {
     const s = await subscriber();
     const res = await apiPost('/api/unsubscribe', form({ u: s.u, t: s.t }), { origin: 'https://evil.example' });
