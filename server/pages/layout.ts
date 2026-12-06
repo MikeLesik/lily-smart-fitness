@@ -113,6 +113,18 @@ function footer(lang: Lang, path: string, telegramText: string, ruOnly = false):
 }
 
 /** Полная HTML-страница: head с SEO, светлая шапка, контент, подвал, скрипты. */
+/**
+ * Описание для поиска и соцсетей: не длиннее 160 знаков (Bing считает длинное ошибкой, Google обрезает сам).
+ * Длинное обрезается по границе слова с многоточием; полный текст остаётся в разметке страницы.
+ */
+export function metaDescription(text: string, max = 160): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?·-]+$/, '') + '…';
+}
+
 export function renderDocument(o: DocumentOptions): string {
   const t = STRINGS[o.lang];
   const v = ASSET_VERSIONS;
@@ -125,7 +137,7 @@ export function renderDocument(o: DocumentOptions): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>${esc(o.title)}</title>
-<meta name="description" content="${esc(o.description)}">
+<meta name="description" content="${esc(metaDescription(o.description))}">
 <link rel="canonical" href="${esc(canonical)}">
 ${o.ruOnly ? '' : `<link rel="alternate" hreflang="ru" href="${esc(ru)}">
 <link rel="alternate" hreflang="en" href="${esc(en)}">
@@ -134,7 +146,7 @@ ${o.ruOnly ? '' : `<link rel="alternate" hreflang="ru" href="${esc(ru)}">
 <meta property="og:site_name" content="Lily">
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:title" content="${esc(o.title)}">
-<meta property="og:description" content="${esc(o.description)}">
+<meta property="og:description" content="${esc(metaDescription(o.description))}">
 <meta property="og:locale" content="${t.ogLocale}">
 <meta property="og:locale:alternate" content="${t.ogLocaleAlt}">
 <meta property="og:image" content="${esc(o.image.url)}">

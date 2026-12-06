@@ -340,7 +340,7 @@ const en: Strings = {
 
   indexTitle: 'Video programs',
   indexDocTitle: 'Video programs by Lily Lesik · Lily',
-  indexDescription: 'Home workout programs by Lily Lesik, at your own pace. One-time card payment, sign in with your email, no password. Each program page shows how long access lasts.',
+  indexDescription: 'Home workout programs by Lily Lesik, at your own pace. One-time card payment, sign in by email, no password. Each program page shows how long access lasts.',
   indexLead: 'Train at home with Lily, at your own pace. Pay once, each program shows how long access lasts.',
   programsLabel: 'Programs',
   bundleTitle: 'All programs',

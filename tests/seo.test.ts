@@ -6,6 +6,12 @@ import { onRequestGet as llms } from '../functions/llms.txt';
 import { isComingSoon, paidCategories } from '../server/catalog';
 import { recipes } from '../server/recipes';
 import { formatPrice } from '../server/pages/i18n';
+import { metaDescription } from '../server/pages/layout';
+import { renderRecipePage } from '../server/pages/recipes';
+import { renderArticlePage } from '../server/pages/articles';
+import { articles } from '../server/articles';
+import { renderProgramPage } from '../server/pages/program';
+import { renderProgramsIndex } from '../server/pages/programs-index';
 import { call } from './helpers';
 
 async function through(url: string, method = 'GET'): Promise<Response> {
@@ -55,5 +61,40 @@ describe('/llms.txt', () => {
     expect(text).not.toContain('—');
     // Цены сопровождения решает Лиля: здесь только ссылка на главную
     expect(text).not.toMatch(/€(229|439|559)/);
+  });
+});
+
+describe('описание страницы для поиска', () => {
+  const metaOf = (html: string, attr: string) =>
+    ((html.match(new RegExp(`<meta ${attr}="([^"]*)"`)) || [])[1] ?? '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+
+  it('длинное описание обрезается до 160 знаков по границе слова, короткое не меняется', () => {
+    expect(metaDescription('Короткое описание страницы.')).toBe('Короткое описание страницы.');
+    const long = 'слово '.repeat(40).trim();
+    const cut = metaDescription(long);
+    expect(cut.length).toBeLessThanOrEqual(160);
+    expect(cut.endsWith('слово…')).toBe(true);
+  });
+
+  it('на всех страницах рецептов, статей и программ description и og:description не длиннее 160 знаков', () => {
+    const pages = [
+      ...recipes.flatMap((r) => [renderRecipePage(r, 'ru'), renderRecipePage(r, 'en')]),
+      ...articles.map((a) => renderArticlePage(a)),
+      ...paidCategories().flatMap((c) => [renderProgramPage(c, 'ru'), renderProgramPage(c, 'en')]),
+      renderProgramsIndex('ru'),
+      renderProgramsIndex('en'),
+    ];
+    for (const html of pages) {
+      const desc = metaOf(html, 'name="description" content');
+      const og = metaOf(html, 'property="og:description" content');
+      expect(desc.length, desc).toBeGreaterThanOrEqual(25);
+      expect(desc.length, desc).toBeLessThanOrEqual(160);
+      expect(og).toBe(desc);
+    }
   });
 });
