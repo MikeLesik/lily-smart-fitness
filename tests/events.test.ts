@@ -140,6 +140,17 @@ describe('POST /api/events', () => {
     });
   });
 
+  it('из сети Meta (проверки ссылок и рекламы) событие уходит с отметкой robot: meta, из других сетей без неё', async () => {
+    const sent = posthogMock();
+    await call(events, { env: PH, cf: { asn: 32934 }, body: { event: 'page_view', props: { path: '/programs/', referrer: 'https://www.facebook.com/' } } });
+    await call(events, { env: PH, cf: { asn: 3352 }, body: { event: 'page_view', props: { path: '/programs/' } } });
+    await call(events, { env: PH, body: { event: 'page_view', props: { path: '/' } } });
+    expect(sent).toHaveLength(3);
+    expect(sent[0].properties.robot).toBe('meta');
+    expect(sent[1].properties.robot).toBeUndefined();
+    expect(sent[2].properties.robot).toBeUndefined();
+  });
+
   it('только события из плана; лишние свойства отбрасываются', async () => {
     const sent = posthogMock();
     expect((await call(events, { env: PH, body: { event: 'purchase', props: {} } })).status).toBe(400);

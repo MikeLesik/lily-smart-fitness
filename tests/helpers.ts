@@ -29,6 +29,8 @@ export interface CallOptions {
   headers?: Record<string, string>;
   /** Тело как есть (для вебхука Stripe, где важна точная строка). */
   rawBody?: string;
+  /** Сведения Cloudflare о запросе (request.cf), например сеть отправителя: { asn }. */
+  cf?: Record<string, unknown>;
 }
 
 export async function call(handler: Handler, opts: CallOptions = {}): Promise<Response> {
@@ -42,7 +44,8 @@ export async function call(handler: Handler, opts: CallOptions = {}): Promise<Re
     method,
     headers,
     body: method === 'GET' ? undefined : opts.rawBody ?? JSON.stringify(opts.body ?? {}),
-  });
+    ...(opts.cf ? { cf: opts.cf } : {}),
+  } as RequestInit);
   // Работа «после ответа» (письмо, Telegram, аналитика) в тестах дожидается: её результат проверяют тесты.
   const background: Promise<unknown>[] = [];
   const res = await handler({

@@ -28,6 +28,12 @@ const EVENTS: Record<string, string> = {
 /** kind: 'gift' у checkout_start со страницы подарка (js/gift.js). */
 const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign', 'kind'] as const;
 
+/**
+ * Сеть Meta (Facebook, Inc., AS32934). Оттуда сайт открывают проверки ссылок и рекламы Facebook и Instagram, не люди:
+ * событие уходит с отметкой robot = 'meta', «Аналитика» в админке таких не считает (с 06.12.2026).
+ */
+const META_ASN = 32934;
+
 /** Номер посетителя из браузера (analytics.js: 16 случайных байт в hex, хранится до 13 месяцев). */
 const VISITOR = /^[a-f0-9]{32}$/;
 const CABINET = /^\/(?:en\/)?account\/?$/;
@@ -82,6 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const ua = request.headers.get('user-agent');
   if (ua) props.$raw_user_agent = ua.slice(0, 400);
   props.$ip = ip;
+  if (request.cf?.asn === META_ASN) props.robot = 'meta';
 
   const visitor = typeof raw.vid === 'string' && VISITOR.test(raw.vid) ? raw.vid : null;
   if (visitor) props.visitor = visitor;
