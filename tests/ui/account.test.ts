@@ -1,7 +1,7 @@
-// Экраны кабинета: гость, открытая и закрытая программа, вид видео (kind).
+// Экраны кабинета: гость, открытая и закрытая программа, вид видео (kind), галочка писем в профиле.
 import { describe, expect, it } from 'vitest';
-import { $, $$, app, boot, FakeServer, fakeStream, go, setup, text } from './harness';
-import { catalog, glutes, GLUTES_UNTIL, GUEST, me, owns, postpartum, video, withoutKind, type FxCatalog } from './fixtures';
+import { $, $$, app, boot, click, FakeServer, fakeStream, go, setup, text } from './harness';
+import { catalog, glutes, GLUTES_UNTIL, GUEST, me, owns, postpartum, USER, video, withoutKind, type FxCatalog } from './fixtures';
 
 const spies = setup();
 
@@ -329,5 +329,77 @@ describe('английские субтитры', () => {
 
   it('у видео без субтитров английский кабинет ничего не добавляет', async () => {
     expect(await frameSrc(catalog(), 'en', 'glutes-breathing')).not.toContain('defaultTextTrack');
+  });
+});
+
+describe('профиль: галочка «Письма от Лили»', () => {
+  const withConsent = (on: boolean) => me({ user: { ...USER, marketingConsent: on } });
+
+  function box(): { checked: boolean; getAttribute(name: string): string | null } {
+    const el = $('#consent') as unknown as { checked: boolean; getAttribute(name: string): string | null } | null;
+    expect(el, 'галочка на экране').not.toBeNull();
+    return el!;
+  }
+
+  function consentCalls(server: FakeServer): unknown[] {
+    return server.calls.filter((c) => c.method === 'POST' && c.path === '/api/consent').map((c) => c.body);
+  }
+
+  it('строка с галочкой и пояснением; состояние из /api/me', async () => {
+    await boot(FakeServer.with(withConsent(true), catalog()), { hash: '#/profile' });
+    expect(text($('.cab-consent'))).toBe('Письма от Лили: советы и новости программ');
+    expect(text($('#consent-note'))).toBe('Код входа и письмо о покупке приходят всегда');
+    expect(box().checked).toBe(true);
+    expect(box().getAttribute('aria-describedby')).toBe('consent-note');
+    expect($('#consent-error')?.hasAttribute('hidden')).toBe(true);
+
+    await boot(FakeServer.with(withConsent(false), catalog()), { hash: '#/profile' });
+    expect(box().checked).toBe(false);
+  });
+
+  it('английский кабинет', async () => {
+    await boot(FakeServer.with(withConsent(false), catalog()), { lang: 'en', hash: '#/profile' });
+    expect(text($('.cab-consent'))).toBe('Emails from Lily: tips and program news');
+    expect(text($('#consent-note'))).toBe('Your sign-in code and purchase email always arrive');
+  });
+
+  it('нажатие шлёт POST /api/consent; галочка стоит так, как ответил сервер', async () => {
+    const server = FakeServer.with(withConsent(false), catalog()).on('POST /api/consent', (body) => ({
+      body: { ok: true, marketingConsent: (body as { consent: boolean }).consent },
+    }));
+    await boot(server, { hash: '#/profile' });
+    await click($('#consent'));
+    expect(consentCalls(server)).toEqual([{ consent: true }]);
+    expect(box().checked).toBe(true);
+
+    await click($('#consent'));
+    expect(consentCalls(server)).toEqual([{ consent: true }, { consent: false }]);
+    expect(box().checked).toBe(false);
+    expect($('#consent-error')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('сервер не сохранил или нет связи: галочка возвращается, под ней строка об ошибке', async () => {
+    for (const answer of [{ status: 500, body: { error: 'server_error' } }, 'network' as const]) {
+      const server = FakeServer.with(withConsent(true), catalog()).on('POST /api/consent', answer);
+      await boot(server, { hash: '#/profile' });
+      await click($('#consent'));
+      expect(consentCalls(server)).toEqual([{ consent: false }]);
+      expect(box().checked).toBe(true);
+      expect($('#consent-error')?.hasAttribute('hidden')).toBe(false);
+      expect(text($('#consent-error'))).toBe('Не получилось сохранить. Проверь интернет и попробуй ещё раз.');
+    }
+  });
+
+  it('сессия закончилась: уходит на вход', async () => {
+    const server = FakeServer.with(withConsent(false), catalog()).on('POST /api/consent', { status: 401, body: { error: 'login_required' } });
+    await boot(server, { hash: '#/profile' });
+    await click($('#consent'));
+    expect(spies.replace).toHaveBeenCalledWith('/login/?next=' + encodeURIComponent('/account/#/profile'));
+  });
+
+  it('ответ сервера без marketingConsent (до 06.12.2026): строки нет, профиль на месте', async () => {
+    await boot(FakeServer.with(me(), catalog()), { hash: '#/profile' });
+    expect($('#consent')).toBeNull();
+    expect(text(app())).toContain('anna@example.com');
   });
 });
