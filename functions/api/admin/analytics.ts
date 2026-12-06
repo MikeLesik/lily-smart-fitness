@@ -19,6 +19,8 @@ import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-qu
  *   funnel: { visitors, program, preview, buy, checkout, bought } — люди, дошедшие до шага (в любом порядке за период);
  *     buy: нажали «Купить» (событие buy_open, с 05.12.2026; раньше его не было, за прошлые дни 0);
  *   sources: [{ source, visitors, program, preview, buy, checkout, bought }] — откуда пришли (по первому заходу в периоде);
+ *   countries: [{ country, visitors, program, preview, buy, checkout, bought }] — из каких стран (с 06.12.2026, Михаил:
+ *     «надо сделать, чтобы видно»): двухбуквенный код страны первого захода в периоде, '' = не определена;
  *   chat: { opens, people, messages, leads } — окно «Задать вопрос».
  * }
  * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом,
@@ -63,6 +65,13 @@ const SOURCE = `multiIf(
 )`;
 
 /**
+ * Страна посетителя: PostHog определяет её сам по адресу, который сайт передаёт с событием ($ip в functions/api/events.ts),
+ * и кладёт в $geoip_country_code. У событий с сервера (purchase из вебхука) адреса посетителя нет, поэтому страна берётся
+ * только по первому заходу на страницу. С VPN это страна сервера VPN.
+ */
+const COUNTRY = `upper(ifNull(toString(properties.$geoip_country_code), ''))`;
+
+/**
  * Строка браузера, которая не человек (с 05.12.2026, Михаил: «убери» наши проверки из статистики):
  * встроенный браузер приложения Claude (Claude/…), поисковые и рекламные роботы (bingbot/, AhrefsBot/, Googlebot/,
  * сборщики Meta), безголовый Chrome. «bot» только с / или ; после него: у телефонов Cubot в строке «CUBOT_».
@@ -92,7 +101,8 @@ function base(from: number): string {
 
 const PROGRAM_PAGE = `match(ifNull(toString(properties.$pathname), ''), '^/(en/)?programs/[^/]+/?$')`;
 
-export function funnelQuery(from: number): string {
+/** Путь к покупке по людям, в разрезе источника (by = 'source') или страны первого захода (by = 'country'). */
+export function funnelQuery(from: number, by: 'source' | 'country' = 'source'): string {
   return `SELECT source, count() AS visitors, countIf(program) AS program, countIf(preview) AS preview,
       countIf(buy) AS buy, countIf(checkout) AS checkout, countIf(bought) AS bought
     FROM (
@@ -105,7 +115,7 @@ export function funnelQuery(from: number): string {
         countIf(event = 'checkout_start') > 0 AS checkout,
         countIf(event = 'purchase') > 0 AS bought
       FROM (
-        SELECT person_id, event, timestamp, properties, ${SOURCE} AS src
+        SELECT person_id, event, timestamp, properties, ${by === 'country' ? COUNTRY : SOURCE} AS src
         FROM events
         WHERE ${base(from)} AND event IN ('$pageview', 'preview_play', 'buy_open', 'checkout_start', 'purchase')
       )
@@ -142,8 +152,7 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-interface Source {
-  source: string;
+interface Steps {
   visitors: number;
   program: number;
   preview: number;
@@ -151,6 +160,18 @@ interface Source {
   checkout: number;
   bought: number;
 }
+interface Source extends Steps {
+  source: string;
+}
+
+const steps = (r: unknown[]): Steps => ({
+  visitors: num(r[1]),
+  program: num(r[2]),
+  preview: num(r[3]),
+  buy: num(r[4]),
+  checkout: num(r[5]),
+  bought: num(r[6]),
+});
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const admin = await requireAdmin(env, request);
@@ -187,21 +208,16 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!result.configured) return json(result);
 
   try {
-    const [funnelRows, dailyRows, extraRows] = await Promise.all([
+    const [funnelRows, countryRows, dailyRows, extraRows] = await Promise.all([
       hogql(env, 'lily admin: funnel by source', funnelQuery(vFrom)),
+      hogql(env, 'lily admin: countries', funnelQuery(vFrom, 'country')),
       hogql(env, 'lily admin: visitors by day', dailyQuery(vFrom)),
       hogql(env, 'lily admin: previous period and chat', extraQuery(vFrom, Math.max(prevFrom, VISITORS_SINCE))),
     ]);
 
-    const sources: Source[] = funnelRows.map((r) => ({
-      source: String(r[0] ?? '') || 'direct',
-      visitors: num(r[1]),
-      program: num(r[2]),
-      preview: num(r[3]),
-      buy: num(r[4]),
-      checkout: num(r[5]),
-      bought: num(r[6]),
-    }));
+    const sources: Source[] = funnelRows.map((r) => ({ source: String(r[0] ?? '') || 'direct', ...steps(r) }));
+    // Код страны только из двух латинских букв: всё остальное считаем «не определена»
+    const countries = countryRows.map((r) => ({ country: /^[A-Z]{2}$/.test(String(r[0] ?? '')) ? String(r[0]) : '', ...steps(r) }));
     const funnel = sources.reduce(
       (t, s) => ({
         visitors: t.visitors + s.visitors,
@@ -226,6 +242,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       visitors: { total: funnel.visitors, previous: comparable ? num(e[0]) : null },
       funnel,
       sources,
+      countries,
       chat: { opens: num(e[1]), people: num(e[2]), messages: num(e[3]), leads: num(e[4]) },
     });
   } catch (err) {

@@ -84,6 +84,11 @@ function analytics(days = 30, withPosthog = true) {
       { source: 'l.facebook.com', visitors: 5, program: 2, preview: 0, buy: 0, checkout: 0, bought: 0 },
       { source: 'meta_ads', visitors: 4, program: 3, preview: 1, buy: 0, checkout: 0, bought: 0 },
     ],
+    countries: [
+      { country: 'ES', visitors: 28, program: 11, preview: 4, buy: 4, checkout: 2, bought: 1 },
+      { country: 'DE', visitors: 14, program: 6, preview: 3, buy: 2, checkout: 2, bought: 0 },
+      { country: '', visitors: 8, program: 2, preview: 0, buy: 0, checkout: 0, bought: 0 },
+    ],
     chat: { opens: 9, people: 7, messages: 12, leads: 2 },
   };
 }
@@ -279,10 +284,17 @@ describe('админка: аналитика', () => {
     expect(fills[0].style.width).toBe('100.0%');
     expect(fills[1].style.width).toBe('38.0%');
 
-    const sources = $$('#analytics .adm-rows .adm-row');
+    const sources = $$('#analytics [data-rows="sources"] .adm-row');
     expect(sources.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Instagram', 'Напрямую или из закладок', 'l.facebook.com', 'Реклама Meta']);
     expect(text(sources[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 12 · нажали «Купить» 5 · начали оплату 3 · купили 1');
     expect(tile(sources[0].querySelector('.adm-row-side'))).toBe('30 60%');
+
+    // Из каких стран: название по-русски, пустой код = не определена
+    const countryRows = $$('#analytics [data-rows="countries"] .adm-row');
+    expect(countryRows.map((r) => text(r.querySelector('.adm-row-main .adm-row-title')))).toEqual(['Испания', 'Германия', 'Страна не определена']);
+    expect(text(countryRows[0].querySelector('.adm-row-sub'))).toBe('программу смотрели 11 · нажали «Купить» 4 · начали оплату 2 · купили 1');
+    expect(tile(countryRows[0].querySelector('.adm-row-side'))).toBe('28 56%');
+    expect(text($('#analytics'))).toContain('Из каких стран');
 
     expect(text($('#analytics'))).toContain('Открывали 9 раз (7 человек), вопросов помощнику 12, передали Лиле 2.');
   });

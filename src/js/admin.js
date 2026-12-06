@@ -300,28 +300,52 @@
       '<p class="adm-hint">Каждый человек считается один раз, проценты от зашедших. Точное число продаж в сводке.</p>';
   }
 
-  function renderSources(list, total) {
-    if (!list.length) return '';
-    var top = list.slice(0, 7);
+  /** Название страны по двухбуквенному коду: «ES» → «Испания». Пустой код: страна не определена. */
+  var REGION = (function () {
+    try { return new Intl.DisplayNames(['ru'], { type: 'region' }); } catch (e) { return null; }
+  })();
+  function countryName(code) {
+    if (!code) return 'Страна не определена';
+    try { return (REGION && REGION.of(code)) || code; } catch (e) { return code; }
+  }
+
+  /** Строки «кто пришёл и докуда дошёл»: первые семь, остальные одной строкой «другие». key: поле с названием, name: как его показать. */
+  function renderRows(title, kind, list, total, key, name, hint) {
+    if (!list || !list.length) return '';
+    var top = list.slice(0, 7).map(function (s) { return { title: name(s[key]), s: s }; });
     var rest = list.slice(7);
     if (rest.length) {
-      top.push(rest.reduce(function (t, s) {
-        t.visitors += s.visitors; t.program += s.program; t.buy += s.buy || 0; t.checkout += s.checkout; t.bought += s.bought;
-        return t;
-      }, { source: 'другие: ' + rest.length, visitors: 0, program: 0, preview: 0, buy: 0, checkout: 0, bought: 0 }));
+      top.push({
+        title: 'другие: ' + rest.length,
+        s: rest.reduce(function (t, s) {
+          t.visitors += s.visitors; t.program += s.program; t.buy += s.buy || 0; t.checkout += s.checkout; t.bought += s.bought;
+          return t;
+        }, { visitors: 0, program: 0, preview: 0, buy: 0, checkout: 0, bought: 0 }),
+      });
     }
-    return '<h3 class="adm-h3">Откуда приходят</h3><ul class="adm-rows">' + top.map(function (s) {
+    return '<h3 class="adm-h3">' + title + '</h3><ul class="adm-rows" data-rows="' + kind + '">' + top.map(function (row) {
+      var s = row.s;
       var sub = ['программу смотрели ' + s.program];
       if (s.buy) sub.push('нажали «Купить» ' + s.buy);
       if (s.checkout) sub.push('начали оплату ' + s.checkout);
       if (s.bought) sub.push('купили ' + s.bought);
       return '<li class="adm-row">' +
-        '<span class="adm-row-main"><span class="adm-row-title">' + esc(sourceName(s.source)) + '</span>' +
+        '<span class="adm-row-main"><span class="adm-row-title">' + esc(row.title) + '</span>' +
           '<span class="adm-row-sub">' + esc(sub.join(' · ')) + '</span></span>' +
         '<span class="adm-row-side"><span class="adm-row-title">' + s.visitors + '</span>' +
           '<span class="adm-row-sub">' + pct(s.visitors, total) + '</span></span>' +
       '</li>';
-    }).join('') + '</ul>';
+    }).join('') + '</ul>' + (hint ? '<p class="adm-hint">' + hint + '</p>' : '');
+  }
+
+  function renderSources(list, total) {
+    return renderRows('Откуда приходят', 'sources', list, total, 'source', sourceName);
+  }
+
+  /** Из каких стран (с 06.12.2026): страна первого захода за период, её определяет PostHog по адресу посетителя. */
+  function renderCountries(list, total) {
+    return renderRows('Из каких стран', 'countries', list, total, 'country', countryName,
+      'Страна первого захода за период. С VPN видна страна его сервера.');
   }
 
   /** Столбики по дням: посетители (или продажи, пока нет PostHog), золотая метка под днём с продажей. */
@@ -422,7 +446,7 @@
         ? 'Открывали ' + c.opens + ' ' + plural(c.opens, ['раз', 'раза', 'раз']) + ' (' + c.people + ' ' + plural(c.people, PEOPLE) + '), ' +
           'вопросов помощнику ' + c.messages + ', передали Лиле ' + c.leads + '.'
         : 'За период окно не открывали.') + '</p>';
-    return head + stats + renderFunnel(f) + renderChart(d) + renderSources(d.sources, f.visitors) + chat;
+    return head + stats + renderFunnel(f) + renderChart(d) + renderSources(d.sources, f.visitors) + renderCountries(d.countries, f.visitors) + chat;
   }
 
   function loadAnalytics() {
