@@ -34,7 +34,7 @@
       "paragraphs": [
         "You left your email on lily.coach, and the free lesson “{lesson}” is waiting for you in your account.",
         "In the lesson Lily explains why this happens and what to do about it. While you watch, notice what sounds like your own story: it makes it easier to see where to start.",
-        "You can sign in from any device: enter your email and we will send you a code. No password needed. The lesson is in Russian."
+        "You can sign in from any device: enter your email and we will send you a code. No password needed. The lesson is in Russian with English subtitles."
       ],
       "button": {
         "text": "Open the lesson",
@@ -94,7 +94,7 @@
         "If you would like to keep training after the lesson, here is what is inside “{program}”.",
         "It has {count}, {open}. One workout takes {length}.",
         "What you need: {equipment}.",
-        "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian."
+        "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian with English subtitles."
       ],
       "button": {
         "text": "Watch the preview",
