@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 23;
+  var VERSION = 24;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -1268,6 +1268,8 @@
       if (resumable(v)) params.push('startTime=' + state.progress[v.id].seconds + 's');
       // Обложка тренировки как постер плеера (полная, 1080)
       if (v.cover) params.push('poster=' + encodeURIComponent(location.origin + v.cover));
+      // Английский кабинет: английские субтитры включены сразу, если они есть у видео (видео на русском)
+      if (locale === 'en' && v.captions && v.captions.indexOf('en') !== -1) params.push('defaultTextTrack=en');
       if (params.length) url += (url.indexOf('?') === -1 ? '?' : '&') + params.join('&');
       var iframe = document.createElement('iframe');
       iframe.src = url;

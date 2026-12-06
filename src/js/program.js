@@ -44,6 +44,9 @@
   function withParams(url) {
     var poster = box.getAttribute('data-poster');
     var params = 'autoplay=true' + (poster ? '&poster=' + encodeURIComponent(location.origin + poster) : '');
+    // Английская страница: английские субтитры включены сразу у превью, где они есть (data-captioned: id через пробел)
+    var captioned = (box.getAttribute('data-captioned') || '').split(' ');
+    if (document.documentElement.lang === 'en' && captioned.indexOf(box.getAttribute('data-preview')) !== -1) params += '&defaultTextTrack=en';
     return url + (url.indexOf('?') === -1 ? '?' : '&') + params;
   }
 
