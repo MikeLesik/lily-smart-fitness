@@ -463,6 +463,8 @@ describe('язык, подвал, тексты', () => {
         for (const part of [r.subject, r.text, r.html]) expect(part, `${letter} ${locale}`).not.toMatch(/[{}]/);
         expect(r.text).toContain('utm_source=email&utm_medium=chain');
         expect(r.html).toContain('#C4A265');
+        // Строки «почему пришло письмо» в подвале нет (Михаил 06.12.2026: «Это из писем удали»)
+        for (const part of [r.text, r.html]) expect(part, `${letter} ${locale}`).not.toMatch(/получила это письмо|getting this email/);
       }
     }
   });
