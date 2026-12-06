@@ -100,6 +100,12 @@ export function previewVideo(cat: CatalogCategory): ReadyVideo | null {
   return (cat.videos.find((v) => v.preview && isVideoReady(v)) as ReadyVideo | undefined) ?? null;
 }
 
+/** Превью программы с английскими субтитрами: атрибут для program.js (включает дорожку на английской странице). */
+function captionedAttr(cat: CatalogCategory): string {
+  const ids = cat.videos.filter((v) => v.previewOf && v.captions?.includes('en')).map((v) => v.id);
+  return ids.length ? ` data-captioned="${esc(ids.join(' '))}"` : '';
+}
+
 /** Основное видео, к которому относится превью (previewOf), иначе null. */
 function mainOf(cat: CatalogCategory, preview: CatalogVideo): CatalogVideo | null {
   return preview.previewOf ? (cat.videos.find((v) => v.id === preview.previewOf && isMainVideo(v)) ?? null) : null;
@@ -266,6 +272,7 @@ function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): 
     `</div>` +
     `<div class="prg-player${poster.isCover ? ' prg-player--card' : ''}${cat.landscape ? ' prg-player--wide' : ''}" data-preview="${esc(preview.id)}" data-poster="${esc(poster.src)}"` +
     ` data-frame-title="${esc(previewFrameTitle(cat, preview, lang))}"` +
+    captionedAttr(cat) +
     ` data-msg-loading="${esc(t.previewLoading)}" data-msg-unavailable="${esc(t.previewUnavailable)}" data-msg-network="${esc(t.previewNetwork)}">` +
     (poster.isCover
       ? coverImg(poster.src, '', 'prg-player-poster', cat.landscape ? PLAYER_SIZES_WIDE : PLAYER_SIZES, Boolean(cat.landscape))

@@ -302,3 +302,32 @@ describe('программа снята с продажи (comingSoon при г�
     expect($('[data-buy="postpartum"]')).toBeNull();
   });
 });
+
+describe('английские субтитры', () => {
+  /** Каталог, где у вступительного видео «Круглых ягодиц» есть английские субтитры. */
+  function captioned(): FxCatalog {
+    const cat = glutes();
+    cat.videos.find((v) => v.id === 'glutes-breathing')!.captions = ['en'];
+    return catalog({ categories: [cat] });
+  }
+
+  async function frameSrc(cat: FxCatalog, lang: 'ru' | 'en', id: string): Promise<string> {
+    fakeStream();
+    await boot(FakeServer.with(OWNER, cat).playable(id), { lang, hash: '#/v/' + id });
+    const src = $('#player iframe')?.getAttribute('src');
+    expect(src, 'плеер на экране').toBeTruthy();
+    return src!;
+  }
+
+  it('английский кабинет включает английскую дорожку у видео с субтитрами', async () => {
+    expect(await frameSrc(captioned(), 'en', 'glutes-breathing')).toContain('defaultTextTrack=en');
+  });
+
+  it('русский кабинет дорожку не включает: субтитры остаются кнопкой плеера', async () => {
+    expect(await frameSrc(captioned(), 'ru', 'glutes-breathing')).not.toContain('defaultTextTrack');
+  });
+
+  it('у видео без субтитров английский кабинет ничего не добавляет', async () => {
+    expect(await frameSrc(catalog(), 'en', 'glutes-breathing')).not.toContain('defaultTextTrack');
+  });
+});

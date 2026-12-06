@@ -21,6 +21,8 @@ export interface FxVideo {
   warmup: boolean;
   intro: boolean;
   cover: string | null;
+  /** Языки субтитров; в ответе сервера до 06.12.2026 поля нет. */
+  captions?: string[];
   ready: boolean;
 }
 

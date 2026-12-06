@@ -71,7 +71,8 @@
           "intro": true,
           "cover": "/assets/images/programs/glutes/breathing.jpg",
           "provider": "stream",
-          "providerVideoId": "270fffb6326d6e2b47d6d43d1c463dc4"
+          "providerVideoId": "270fffb6326d6e2b47d6d43d1c463dc4",
+          "captions": ["en"]
         },
         {
           "id": "glutes-warmup",
@@ -685,7 +686,8 @@
           "preview": false,
           "cover": "/assets/images/programs/free/01.jpg",
           "provider": "stream",
-          "providerVideoId": "205e7496399395380a9e87ecc70e6f6f"
+          "providerVideoId": "205e7496399395380a9e87ecc70e6f6f",
+          "captions": ["en"]
         }
       ]
     }

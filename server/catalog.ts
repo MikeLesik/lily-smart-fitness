@@ -44,6 +44,11 @@ export interface CatalogVideo {
    * В кабинете стоит над кнопкой «Начать».
    */
   intro?: boolean;
+  /**
+   * Языки субтитров, загруженных в Stream к этому видео (["en"]). Ставит scripts/captions.mjs вручную после загрузки.
+   * На английских страницах плеер включает английскую дорожку сам (defaultTextTrack=en). Нет поля = субтитров нет.
+   */
+  captions?: string[];
 }
 
 export interface LocalizedList {
@@ -184,7 +189,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 23;
+export const CABINET_CLIENT_VERSION = 24;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -316,6 +321,7 @@ export function publicCatalog() {
         warmup: Boolean(v.warmup),
         intro: Boolean(v.intro),
         cover: v.cover ?? null,
+        captions: v.captions ?? [],
         ready: isVideoReady(v),
       })),
     })),

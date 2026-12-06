@@ -6,3 +6,6 @@ node_modules/
 .claude/settings.local.json
 # Резервные копии базы (npm run db:backup): в них почты клиентов
 backups/
+
+# Субтитры к видео (scripts/captions.mjs): текст платных тренировок, в репозиторий не идёт
+captions/
