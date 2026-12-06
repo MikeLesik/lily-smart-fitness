@@ -533,6 +533,8 @@ function withUtm(url: string, letter: LetterKey): string {
   return `${base}${base.includes('?') ? '&' : '?'}${utm}${tail}`;
 }
 
+const UNSUB_STYLE = 'padding-top:16px;font-size:12px;line-height:1.5;color:#746A61;';
+
 /** Тема, текст и HTML письма. Вёрстка как у «Доступ открыт» (server/email.ts). Неизвестная подстановка остаётся как есть. */
 export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Record<string, string>, origin: string, unsubscribeUrl: string): Rendered {
   const t = TEXTS[letter][locale];
@@ -545,15 +547,16 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
 
   const text =
     `${paragraphs.join('\n\n')}\n\n${t.button.text}: ${href}\n\n` +
-    `${c.unsubscribe}: ${unsubscribeUrl}\n\n${c.help} ${TELEGRAM}\n`;
+    `${c.help} ${TELEGRAM}\n\n${c.unsubscribe}: ${unsubscribeUrl}\n`;
   const html = letterShell(
     locale,
     [
       titleRow(esc(subject)),
       ...paragraphs.map((p, i) => row(`padding-top:${i === 0 ? 16 : 12}px;${TEXT_STYLE}`, esc(p))),
       buttonRow(esc(href), esc(t.button.text)),
-      row(SMALL_STYLE, `<a href="${esc(unsubscribeUrl)}" style="color:#6B7B5E;">${esc(c.unsubscribe)}</a>`),
       helpRow(esc(c.help)),
+      // Отписка мелко в самом низу (Михаил 06.12.2026: «Мелким внизу оставь»)
+      row(UNSUB_STYLE, `<a href="${esc(unsubscribeUrl)}" style="color:#746A61;">${esc(c.unsubscribe)}</a>`),
     ],
     esc(preheader),
   );
