@@ -93,7 +93,8 @@
           "warmup": true,
           "cover": "/assets/images/programs/glutes/warmup.jpg",
           "provider": "stream",
-          "providerVideoId": "ae8d21310680c7a089435c5263392c61"
+          "providerVideoId": "ae8d21310680c7a089435c5263392c61",
+          "captions": ["en"]
         },
         {
           "id": "glutes-01-preview",
@@ -126,7 +127,8 @@
           "preview": false,
           "cover": "/assets/images/programs/glutes/01.jpg",
           "provider": "stream",
-          "providerVideoId": "b47de753bad6d81acb33b50632611b10"
+          "providerVideoId": "b47de753bad6d81acb33b50632611b10",
+          "captions": ["en"]
         },
         {
           "id": "glutes-02-preview",
@@ -159,7 +161,8 @@
           "preview": false,
           "cover": "/assets/images/programs/glutes/02.jpg",
           "provider": "stream",
-          "providerVideoId": "a5612441407621e394a12ee34a46fe77"
+          "providerVideoId": "a5612441407621e394a12ee34a46fe77",
+          "captions": ["en"]
         },
         {
           "id": "glutes-03-preview",
@@ -192,7 +195,8 @@
           "preview": false,
           "cover": "/assets/images/programs/glutes/03.jpg",
           "provider": "stream",
-          "providerVideoId": "c7f93b97ead9dabcba00c4796b61b52d"
+          "providerVideoId": "c7f93b97ead9dabcba00c4796b61b52d",
+          "captions": ["en"]
         },
         {
           "id": "glutes-04",
@@ -347,7 +351,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/01.jpg",
           "provider": "stream",
-          "providerVideoId": "f5697be2ef729e0b41c47b869b9793c2"
+          "providerVideoId": "f5697be2ef729e0b41c47b869b9793c2",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-02-preview",
@@ -380,7 +385,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/02.jpg",
           "provider": "stream",
-          "providerVideoId": "0f10cf27ce3affa4e1f70c5624a6d2b4"
+          "providerVideoId": "0f10cf27ce3affa4e1f70c5624a6d2b4",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-03-preview",
@@ -413,7 +419,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/03.jpg",
           "provider": "stream",
-          "providerVideoId": "a8ce7200185b00630d6e23436da90d4a"
+          "providerVideoId": "a8ce7200185b00630d6e23436da90d4a",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-04-preview",
@@ -446,7 +453,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/04.jpg",
           "provider": "stream",
-          "providerVideoId": "ff18e59bdabb40cdcf9b00a5f8e6aa91"
+          "providerVideoId": "ff18e59bdabb40cdcf9b00a5f8e6aa91",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-05-preview",
@@ -479,7 +487,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/05.jpg",
           "provider": "stream",
-          "providerVideoId": "78dfed456f1c739e2e2919b8e39d2847"
+          "providerVideoId": "78dfed456f1c739e2e2919b8e39d2847",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-06-preview",
@@ -512,7 +521,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/06.jpg",
           "provider": "stream",
-          "providerVideoId": "8f1134de55af575b2864897a5d464a21"
+          "providerVideoId": "8f1134de55af575b2864897a5d464a21",
+          "captions": ["en"]
         },
         {
           "id": "postpartum-07-preview",
@@ -545,7 +555,8 @@
           "preview": false,
           "cover": "/assets/images/programs/postpartum/07.jpg",
           "provider": "stream",
-          "providerVideoId": "6f87ecb33b927c3dab0f2d6372b40794"
+          "providerVideoId": "6f87ecb33b927c3dab0f2d6372b40794",
+          "captions": ["en"]
         }
       ]
     },

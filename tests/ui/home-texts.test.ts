@@ -32,8 +32,8 @@ describe('английская главная', () => {
     for (const t of texts) expect(t, t).not.toMatch(/[а-яё]/i);
   });
 
-  it('под программами сказано, что видео на русском', () => {
-    expect(plain(read('src/en/index.html'))).toContain('The workout videos are in Russian.');
+  it('под программами сказано, что видео на русском с английскими субтитрами', () => {
+    expect(plain(read('src/en/index.html'))).toContain('The videos are in Russian with English subtitles.');
   });
 });
 
