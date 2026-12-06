@@ -199,6 +199,21 @@ const ru = {
   recipeAuthor: 'Лиля Лесик',
   recipeTelegramText: 'Привет, Лиля! У меня вопрос.',
 
+  // Отписка от писем-цепочек (/unsubscribe/, server/pages/unsubscribe.ts)
+  unsubDocTitle: 'Отписка от писем · Lily',
+  unsubDescription: 'Отписка от писем Лили Лесик.',
+  unsubTitle: 'Отписаться от писем',
+  unsubText: 'Нажми «Отписаться», и письма от Лили на адрес {email} больше не будут приходить.',
+  unsubButton: 'Отписаться',
+  unsubNote: 'Код входа и письмо о покупке будут приходить как раньше.',
+  unsubDoneTitle: 'Готово',
+  unsubDoneText: 'Ты отписалась от писем Лили. Код входа и письмо о покупке приходить будут.',
+  unsubHome: 'На главную',
+  unsubBadTitle: 'Ссылка не подошла',
+  unsubBadText: 'Возможно, она скопирована не целиком. Напиши Лиле в Telegram, и мы отпишем тебя вручную.',
+  unsubBadLink: 'Написать в Telegram',
+  unsubTelegramText: 'Привет, Лиля! Хочу отписаться от писем lily.coach.',
+
   // Подвал
   footerLegal: 'Документы',
   terms: 'Оферта',
@@ -381,6 +396,20 @@ const en: Strings = {
   recipeChannel: 'Lily’s Telegram channel',
   recipeAuthor: 'Lily Lesik',
   recipeTelegramText: 'Hi Lily! I have a question.',
+
+  unsubDocTitle: 'Unsubscribe · Lily',
+  unsubDescription: 'Unsubscribe from Lily Lesik’s emails.',
+  unsubTitle: 'Unsubscribe from emails',
+  unsubText: 'Press “Unsubscribe” and emails from Lily to {email} will stop.',
+  unsubButton: 'Unsubscribe',
+  unsubNote: 'Sign-in codes and purchase emails will still arrive.',
+  unsubDoneTitle: 'Done',
+  unsubDoneText: 'You have unsubscribed from Lily’s emails. Sign-in codes and purchase emails will still arrive.',
+  unsubHome: 'Home',
+  unsubBadTitle: 'This link does not work',
+  unsubBadText: 'It may not have been copied in full. Message Lily on Telegram and we will unsubscribe you by hand.',
+  unsubBadLink: 'Message on Telegram',
+  unsubTelegramText: 'Hi Lily! I would like to unsubscribe from the lily.coach emails.',
 
   footerLegal: 'Legal',
   terms: 'Terms',

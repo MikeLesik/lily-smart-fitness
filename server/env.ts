@@ -40,6 +40,12 @@ export interface Env {
   POSTHOG_API_KEY?: string;
   /** Номер проекта PostHog. Не секрет; без него проект ищется по POSTHOG_KEY. */
   POSTHOG_PROJECT_ID?: string;
+  /**
+   * Письма-цепочки (server/email-chains.ts): "on" включает, всё остальное выключает. Уходят только при APP_ENV = production.
+   * В wrangler.toml "off" в обеих средах: включает Михаил словом «включай письма» после того, как Лиля прочитает письма
+   * (docs/PLAN-DEC-2026.md, этап B3). Не секрет.
+   */
+  EMAIL_CHAINS?: string;
   /** Ключ бота Telegram для уведомлений о покупках, сбоях и вопросах с сайта. Без него уведомления молча не уходят. Секрет. */
   TELEGRAM_BOT_TOKEN?: string;
   /**

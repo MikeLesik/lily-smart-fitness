@@ -29,15 +29,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return startLogin(env, request, { email: body.email, turnstileToken: body.turnstileToken, locale, ipKey: 'lead' }, async (email) => {
     const user = await getOrCreateUser(env, email, locale);
+    // Новое согласие (галочки ещё не было): когда и где дано. От него считаются письма после урока (server/email-chains.ts).
+    // Отписку (unsubscribed_at) повторная заявка не снимает: галочку на /free/ может поставить и не владелица почты.
     await env.DB.prepare(
       `UPDATE users SET
+         consent_at = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN ?6 ELSE consent_at END,
+         consent_source = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN 'free' ELSE consent_source END,
          marketing_consent = MAX(marketing_consent, ?2),
          utm_source = COALESCE(utm_source, ?3),
          utm_medium = COALESCE(utm_medium, ?4),
          utm_campaign = COALESCE(utm_campaign, ?5)
        WHERE id = ?1`,
     )
-      .bind(user.id, consent, utm.utm_source, utm.utm_medium, utm.utm_campaign)
+      .bind(user.id, consent, utm.utm_source, utm.utm_medium, utm.utm_campaign, nowSec())
       .run();
     await env.DB.prepare(
       `INSERT INTO entitlements (id, user_id, scope, source, status, created_at)

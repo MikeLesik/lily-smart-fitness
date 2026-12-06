@@ -33,7 +33,8 @@ export interface DocumentOptions {
   /** Дополнительные теги в <head> (preload, product:price). */
   head?: string;
   structuredData: unknown;
-  current: 'programs' | 'program' | 'recipes' | 'articles' | 'gift';
+  /** Раздел для aria-current в шапке; 'other' = страница вне разделов (отписка от писем). */
+  current: 'programs' | 'program' | 'recipes' | 'articles' | 'gift' | 'other';
   /**
    * Страница без пары на другом языке (статьи, сертификат подарка): без ссылки на версию на другом языке,
    * переключатель языка в подвале ведёт на главную.
