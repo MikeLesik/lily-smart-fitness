@@ -465,6 +465,9 @@ describe('язык, подвал, тексты', () => {
         expect(r.html).toContain('#C4A265');
         // Строки «почему пришло письмо» в подвале нет (Михаил 06.12.2026: «Это из писем удали»)
         for (const part of [r.text, r.html]) expect(part, `${letter} ${locale}`).not.toMatch(/получила это письмо|getting this email/);
+        // «Отписаться» мелко в самом низу, после строки про Telegram (Михаил 06.12.2026: «Мелким внизу оставь»)
+        for (const part of [r.text, r.html]) expect(part.lastIndexOf('/unsubscribe/'), `${letter} ${locale}`).toBeGreaterThan(part.indexOf('t.me/LilyLesik'));
+        expect(r.html).toContain(`>${locale === 'ru' ? 'Отписаться' : 'Unsubscribe'}</a>`);
       }
     }
   });
