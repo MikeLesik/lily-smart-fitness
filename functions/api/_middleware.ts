@@ -14,7 +14,11 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   const method = request.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
     const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin) {
+    const url = new URL(request.url);
+    // Отписка от писем: страница /unsubscribe/ не передаёт свой адрес (в нём ключ), поэтому браузер шлёт у её формы
+    // Origin: null. Запрос и так защищён подписью из письма (server/email-chains.ts), чужой сайт без неё ничего не сделает.
+    const nullAllowed = origin === 'null' && url.pathname === '/api/unsubscribe';
+    if (origin && origin !== url.origin && !nullAllowed) {
       return json({ error: 'bad_origin' }, 403, { 'cache-control': 'no-store' });
     }
   }
