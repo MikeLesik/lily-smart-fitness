@@ -19,6 +19,7 @@ interface Body {
   visitors?: { total: number; previous: number | null };
   funnel?: { visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number };
   sources?: { source: string; visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number }[];
+  countries?: { country: string; visitors: number; program: number; preview: number; buy: number; checkout: number; bought: number }[];
   chat?: { opens: number; people: number; messages: number; leads: number };
 }
 
@@ -65,6 +66,16 @@ function mockPosthog(fail = 0): Sent[] {
           ['instagram', 30, 12, 6, 5, 3, 1],
           ['direct', 15, 5, 1, 2, 1, 0],
           ['google', 5, 2, 0, 0, 0, 0],
+        ],
+      });
+    }
+    if (name.includes('countries')) {
+      return reply({
+        results: [
+          ['ES', 28, 11, 4, 4, 2, 1],
+          ['DE', 14, 6, 3, 3, 2, 0],
+          ['', 6, 2, 0, 0, 0, 0],
+          ['not a code', 2, 0, 0, 0, 0, 0],
         ],
       });
     }
@@ -125,7 +136,7 @@ describe('GET /api/admin/analytics', () => {
     // Ключ уходит заголовком, проект найден по POSTHOG_KEY среди проектов ключа
     expect(sent[0]).toMatchObject({ path: '/api/projects/', auth: 'Bearer phx_test_reading_key_000000000000' });
     const queries = sent.filter((s) => s.path === '/api/projects/4242/query/');
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(4);
     expect(queries.every((q) => q.json.query.kind === 'HogQLQuery')).toBe(true);
     // Только боевой сайт и без людей, заходивших админом
     expect(queries.every((q) => q.json.query.query.includes("properties.environment = 'production'"))).toBe(true);
@@ -139,6 +150,10 @@ describe('GET /api/admin/analytics', () => {
     // Шаг «Нажали Купить»: событие buy_open в запросе
     expect(queries.some((q) => q.json.query.query.includes("event = 'buy_open'"))).toBe(true);
     expect(body.chat).toEqual({ opens: 9, people: 7, messages: 12, leads: 2 });
+    // Страны: код из двух букв, всё остальное «не определена» (пустая строка)
+    expect(body.countries?.[0]).toEqual({ country: 'ES', visitors: 28, program: 11, preview: 4, buy: 4, checkout: 2, bought: 1 });
+    expect(body.countries?.map((c) => c.country)).toEqual(['ES', 'DE', '', '']);
+    expect(queries.filter((q) => q.json.query.query.includes('geoip_country_code'))).toHaveLength(1);
     expect(body.daily[29].visitors).toBe(17);
     expect(body.daily[0].visitors).toBe(0);
   });
@@ -155,7 +170,7 @@ describe('GET /api/admin/analytics', () => {
     expect(body.daily.map((d) => d.visitors)).toEqual([null, null, null, 0, 0, 0, 17]);
     expect(body.visitors).toEqual({ total: 50, previous: null });
     const queries = sent.filter((q) => q.path === '/api/projects/4242/query/').map((q) => q.json.query.query as string);
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(4);
     expect(queries.every((q) => q.includes(`timestamp >= fromUnixTimestamp(${VISITORS_SINCE})`))).toBe(true);
   });
 
@@ -198,6 +213,15 @@ describe('GET /api/admin/analytics', () => {
     ];
     for (const ua of notPeople) expect(re.test(ua.toLowerCase()), ua).toBe(true);
     for (const ua of people) expect(re.test(ua.toLowerCase()), ua).toBe(false);
+  });
+
+  it('страна: по первому заходу на страницу, из geoip_country_code, без меток источника', () => {
+    const q = funnelQuery(1764370800, 'country');
+    expect(q).toContain('fromUnixTimestamp(1764370800)');
+    expect(q).toContain('geoip_country_code');
+    expect(q).toContain('argMinIf(src, timestamp, event =');
+    expect(q).not.toContain('utm_source');
+    expect(funnelQuery(1764370800)).not.toContain('geoip_country_code');
   });
 
   it('источник: метка utm, браузер Instagram, сайт перехода, прямой заход', () => {
