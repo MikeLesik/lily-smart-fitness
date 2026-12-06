@@ -95,6 +95,9 @@ const ru = {
     'Вход по email и коду из письма, без пароля',
     'Программа откроется сразу после оплаты',
   ],
+  /** Язык видео в блоке покупки: только на английской странице (в русской версии строки нет). */
+  videoLanguage: '',
+  videoLanguageSubtitles: '',
   russiaPay: 'Оплатить из России переводом',
   /** Продолжение строки после ссылки «Оплатить из России переводом». */
   russiaPayTail: ' в рублях. Доступ Лиля откроет вручную.',
@@ -285,8 +288,9 @@ const en: Strings = {
     'Watch on your phone, tablet or computer',
     'Sign in with your email and a code, no password',
     'The program opens right after payment',
-    'The workout videos are in Russian, without English subtitles',
   ],
+  videoLanguage: 'The workout videos are in Russian, without English subtitles',
+  videoLanguageSubtitles: 'The workout videos are in Russian with English subtitles',
   russiaPay: 'Pay by transfer from Russia',
   russiaPayTail: ' in rubles. Lily will open your access manually.',
   giftLink: 'Gift this program',

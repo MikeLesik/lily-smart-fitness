@@ -1,4 +1,4 @@
-import { isComingSoon, isMainVideo, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from './catalog';
+import { hasEnglishSubtitles, isComingSoon, isMainVideo, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from './catalog';
 import { recipeGroups, recipes, recipesInGroup, CHANNEL } from './recipes';
 import { articles } from './articles';
 import { formatPrice, loc, SITE } from './pages/i18n';
@@ -42,7 +42,16 @@ function programLine(cat: CatalogCategory): string {
   }
   const equipment = loc(cat.equipment, 'ru').trim();
   if (equipment) parts.push(`Понадобится: ${equipment}.`);
+  if (hasEnglishSubtitles(cat)) parts.push('Видео на русском, с английскими субтитрами.');
   return `- [${cat.title.ru}](${url}): ${parts.join(' ')}`;
+}
+
+/** Хвост английской строки о языке видео: с субтитрами у всех программ, у части программ или пусто. */
+function videoLanguageEn(paid: CatalogCategory[]): string {
+  const subtitled = paid.filter(hasEnglishSubtitles);
+  if (!subtitled.length) return '';
+  if (subtitled.length === paid.length) return ' with English subtitles';
+  return `; English subtitles: ${subtitled.map((c) => c.title.en || c.title.ru).join(', ')}`;
 }
 
 export function llmsText(): string {
@@ -93,7 +102,7 @@ export function llmsText(): string {
     `- Работа с Лилей лично, полностью онлайн: план питания, тренировки, поддержка в Telegram. Тарифы и цены: ${SITE}/#services. Чтобы начать, нужно написать Лиле в Telegram.`,
     '',
     '## English',
-    `- [Home](${SITE}/en/), [Programs](${SITE}/en/programs/), [Free lesson](${SITE}/en/free/), [Gift a program](${SITE}/en/gift/), [Recipes](${SITE}/en/recipes/). The site is in Russian and English; the workout videos are in Russian.`,
+    `- [Home](${SITE}/en/), [Programs](${SITE}/en/programs/), [Free lesson](${SITE}/en/free/), [Gift a program](${SITE}/en/gift/), [Recipes](${SITE}/en/recipes/). The site is in Russian and English; the workout videos are in Russian${videoLanguageEn(paid)}.`,
     '',
     '## Optional',
     `- [Оферта](${SITE}/legal/terms/)`,
