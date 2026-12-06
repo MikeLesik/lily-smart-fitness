@@ -2,16 +2,12 @@
   "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson}; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова.",
   "_common": {
     "ru": {
-      "whyMarketing": "Ты получила это письмо, потому что оставила почту на lily.coach ради бесплатного урока и согласилась получать письма от Лили.",
-      "whyService": "Ты получила это письмо, потому что у тебя есть доступ к программе на lily.coach.",
       "unsubscribe": "Отписаться от этих писем",
       "help": "Вопросы можно задать Лиле в Telegram:",
       "equipmentFallback": "смотри в описании тренировки",
       "and": "и"
     },
     "en": {
-      "whyMarketing": "You are getting this email because you left your address on lily.coach for the free lesson and agreed to receive emails from Lily.",
-      "whyService": "You are getting this email because you have access to a program on lily.coach.",
       "unsubscribe": "Unsubscribe from these emails",
       "help": "Questions? Message Lily on Telegram:",
       "equipmentFallback": "see the workout description",

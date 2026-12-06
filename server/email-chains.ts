@@ -91,8 +91,6 @@ interface LetterText {
 }
 
 interface CommonText {
-  whyMarketing: string;
-  whyService: string;
   unsubscribe: string;
   help: string;
   equipmentFallback: string;
@@ -544,18 +542,17 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const preheader = fill(t.preheader);
   const paragraphs = t.paragraphs.map(fill);
   const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
-  const why = letterKind(letter) === 'marketing' ? c.whyMarketing : c.whyService;
 
   const text =
     `${paragraphs.join('\n\n')}\n\n${t.button.text}: ${href}\n\n` +
-    `${why}\n${c.unsubscribe}: ${unsubscribeUrl}\n\n${c.help} ${TELEGRAM}\n`;
+    `${c.unsubscribe}: ${unsubscribeUrl}\n\n${c.help} ${TELEGRAM}\n`;
   const html = letterShell(
     locale,
     [
       titleRow(esc(subject)),
       ...paragraphs.map((p, i) => row(`padding-top:${i === 0 ? 16 : 12}px;${TEXT_STYLE}`, esc(p))),
       buttonRow(esc(href), esc(t.button.text)),
-      row(SMALL_STYLE, `${esc(why)} <a href="${esc(unsubscribeUrl)}" style="color:#6B7B5E;">${esc(c.unsubscribe)}</a>`),
+      row(SMALL_STYLE, `<a href="${esc(unsubscribeUrl)}" style="color:#6B7B5E;">${esc(c.unsubscribe)}</a>`),
       helpRow(esc(c.help)),
     ],
     esc(preheader),
