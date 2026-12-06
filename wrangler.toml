@@ -30,6 +30,8 @@ STREAM_SIGNING_KEY_ID = "5ea2aea08a2bbcf92c632d8f13322492"
 # Пусто = кошельки выключены, оплата только через страницу Stripe. Взят в Stripe: Developers, API keys (тестовый режим).
 # Домен предпросмотра cabinet.lily-smart-fitness.pages.dev зарегистрирован в Stripe 02.12.2026: Settings, Payment method domains.
 STRIPE_PUBLISHABLE_KEY = "pk_test_51U3jgvRK02VsNQXDOuWps0dzFVMFXJj6dUdBQ7B6aaZdA3lrjaLDYAn0vDnDAp7y8I5QELArFm4ivi0Hh3vid1HF00Fwj34UZs"
+# Письма-цепочки (server/email-chains.ts). На предпросмотре и локально они не уходят и при "on": только APP_ENV = production.
+EMAIL_CHAINS = "off"
 
 # Боевой сайт lily.coach (ветка main). Stripe там боевой с 26.11.2026: настоящий ключ и вебхук на lily.coach.
 # Тестовые оплаты только на предпросмотре и локально. Порядок выкладки и отката: docs/RUNBOOK.md.
@@ -55,3 +57,6 @@ STREAM_SIGNING_KEY_ID = "5ea2aea08a2bbcf92c632d8f13322492"
 # Пусто = кошельки выключены. Домен lily.coach зарегистрирован в Stripe 02.12.2026 (Settings, Payment method domains),
 # Google Pay включён там же в Settings, Payment methods (настройка общая с Restore Lab).
 STRIPE_PUBLISHABLE_KEY = "pk_live_51U3jgvRK02VsNQXDDvPEvxDbAjoxIiO9eRCz0XbbO302k8EoJCDlcBKdIvbvitnZAzEtoNnnfJRK6XG8VuIHIXwH005W414LS1"
+# Письма-цепочки (server/email-chains.ts): "on" только по слову Михаила «включай письма», после того как Лиля прочитает
+# письма (docs/PLAN-DEC-2026.md, этап B3). До этого "off": код лежит выключенным, в базу цепочка не пишет.
+EMAIL_CHAINS = "off"

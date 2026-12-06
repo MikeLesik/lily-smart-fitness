@@ -1,0 +1,221 @@
+{
+  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson}; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова.",
+  "_common": {
+    "ru": {
+      "whyMarketing": "Ты получила это письмо, потому что оставила почту на lily.coach ради бесплатного урока и согласилась получать письма от Лили.",
+      "whyService": "Ты получила это письмо, потому что у тебя есть доступ к программе на lily.coach.",
+      "unsubscribe": "Отписаться от этих писем",
+      "help": "Вопросы можно задать Лиле в Telegram:",
+      "equipmentFallback": "смотри в описании тренировки",
+      "and": "и"
+    },
+    "en": {
+      "whyMarketing": "You are getting this email because you left your address on lily.coach for the free lesson and agreed to receive emails from Lily.",
+      "whyService": "You are getting this email because you have access to a program on lily.coach.",
+      "unsubscribe": "Unsubscribe from these emails",
+      "help": "Questions? Message Lily on Telegram:",
+      "equipmentFallback": "see the workout description",
+      "and": "and"
+    }
+  },
+  "lead-1": {
+    "ru": {
+      "subject": "Твой бесплатный урок ждёт в кабинете",
+      "preheader": "«{lesson}»: на что обратить внимание при просмотре",
+      "paragraphs": [
+        "Ты оставила почту на lily.coach, и бесплатный урок «{lesson}» уже ждёт тебя в личном кабинете.",
+        "В уроке Лиля объясняет, почему так происходит и что с этим делать. Пока смотришь, отметь для себя, что из этого похоже на твою историю: так проще понять, с чего начинать.",
+        "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен."
+      ],
+      "button": {
+        "text": "Открыть урок",
+        "href": "/account/"
+      }
+    },
+    "en": {
+      "subject": "Your free lesson is waiting in your account",
+      "preheader": "“{lesson}”: what to look out for while you watch",
+      "paragraphs": [
+        "You left your email on lily.coach, and the free lesson “{lesson}” is waiting for you in your account.",
+        "In the lesson Lily explains why this happens and what to do about it. While you watch, notice what sounds like your own story: it makes it easier to see where to start.",
+        "You can sign in from any device: enter your email and we will send you a code. No password needed. The lesson is in Russian."
+      ],
+      "button": {
+        "text": "Open the lesson",
+        "href": "/en/account/"
+      }
+    }
+  },
+  "lead-2": {
+    "ru": {
+      "subject": "Как Лиля прошла путь от боли до сильного тела",
+      "preheader": "Её история коротко",
+      "paragraphs": [
+        "Лиля Лесик прошла все стадии изменений своего тела: тяжёлую анорексию в 13 лет, резкий набор веса в университете, подтянутую форму с болями в спине и протрузиями. Потом беременность, снова боли после родов и две операции подряд.",
+        "Полностью восстановиться и уйти от боли ей помогла долгая учёба у мировых лидеров в области движения. Поэтому Лиля смотрит на тело как на единую систему, от стоп до грудной клетки, и начинает со слабых зон.",
+        "Сейчас она сертифицированный нутрициолог и персональный тренер (Gray Institute USA, FPA), за плечами больше 5 лет практики.",
+        "Почему живот не уходит после родов и что с этим делать, Лиля подробно разбирает в статье на сайте."
+      ],
+      "button": {
+        "text": "Читать",
+        "href": "/articles/zhivot-posle-rodov/"
+      }
+    },
+    "en": {
+      "subject": "How Lily went from pain to a strong body",
+      "preheader": "Her story in short",
+      "paragraphs": [
+        "Lily Lesik’s body has been through every stage of change: severe anorexia at 13, rapid weight gain at university, a toned shape that came with back pain and disc protrusions. Then pregnancy, back pain again after giving birth and two surgeries in a row.",
+        "What brought her full recovery and a life without pain was long study with the world’s leaders in movement. That is why Lily sees the body as one system, from the feet to the ribcage, and starts with the weak spots.",
+        "Today she is a certified nutritionist and personal trainer (Gray Institute USA, FPA) with more than 5 years of practice.",
+        "There is more about Lily on the site."
+      ],
+      "button": {
+        "text": "Read",
+        "href": "/en/#about"
+      }
+    }
+  },
+  "lead-3": {
+    "ru": {
+      "subject": "Что внутри программы «{program}»",
+      "preheader": "{count}, превью можно посмотреть бесплатно",
+      "paragraphs": [
+        "Если после урока захочется заниматься дальше, вот что внутри программы «{program}».",
+        "В программе {count}, сейчас {open}. Одна тренировка занимает {length}.",
+        "Что понадобится: {equipment}.",
+        "На странице программы можно бесплатно посмотреть превью, без регистрации."
+      ],
+      "button": {
+        "text": "Смотреть превью",
+        "href": "/programs/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "What is inside “{program}”",
+      "preheader": "{count} and a free preview",
+      "paragraphs": [
+        "If you would like to keep training after the lesson, here is what is inside “{program}”.",
+        "It has {count}, {open}. One workout takes {length}.",
+        "What you need: {equipment}.",
+        "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian."
+      ],
+      "button": {
+        "text": "Watch the preview",
+        "href": "/en/programs/{slug}/"
+      }
+    }
+  },
+  "lead-4": {
+    "ru": {
+      "subject": "Отзыв Карины о домашних тренировках с Лилей",
+      "preheader": "Настоящий отзыв, её словами",
+      "paragraphs": [
+        "Карина занималась с Лилей дома. Вот её отзыв:",
+        "«Я родила всего 6 месяцев назад. Пока ещё нет нормального сна, зачастую в тарелке хаос, времени идти в спортзал нет, поэтому я доверилась Лиле и её домашним тренировкам. Я ещё не в самой своей лучшей форме, но промежуточный результат очень мне нравится и даёт мотивацию продолжать: я уже могу надеть старые джинсы и чувствовать себя уверенно. Рада, что решилась на эти тренировки всего по 20 минут.»",
+        "Карина, Краснодар",
+        "Если захочешь заниматься с Лилей дома, программа «{program}» стоит {price}, {access}. Превью можно посмотреть бесплатно."
+      ],
+      "button": {
+        "text": "Смотреть программу",
+        "href": "/programs/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "Karina’s review of home workouts with Lily",
+      "preheader": "A real review, in her own words",
+      "paragraphs": [
+        "Karina trained with Lily at home. Here is her review:",
+        "“I gave birth just 6 months ago. I still don’t get proper sleep, my plate is often chaos and there is no time for the gym, so I trusted Lily and her home workouts. I’m not in my best shape yet, but I really like the result so far and it keeps me going: I can already wear my old jeans and feel confident. I’m glad I went for these workouts, just 20 minutes each.”",
+        "Karina, Krasnodar",
+        "If you would like to train with Lily at home, “{program}” costs {price}, {access}. You can watch the preview for free."
+      ],
+      "button": {
+        "text": "See the program",
+        "href": "/en/programs/{slug}/"
+      }
+    }
+  },
+  "start-nudge": {
+    "ru": {
+      "subject": "С чего начать программу «{program}»",
+      "preheader": "Короткая подсказка для первой тренировки",
+      "paragraphs": [
+        "Программа «{program}» ждёт тебя в личном кабинете. Если ещё не успела начать, вот подсказка.",
+        "Начни с этого: {steps}. В кабинете всё стоит в том же порядке.",
+        "Перед тренировкой загляни в строку «Что понадобится» под видео, чтобы всё было под рукой."
+      ],
+      "button": {
+        "text": "Начать",
+        "href": "/account/#/c/{slug}"
+      }
+    },
+    "en": {
+      "subject": "Where to start with “{program}”",
+      "preheader": "A short tip for your first workout",
+      "paragraphs": [
+        "“{program}” is waiting for you in your account. If you have not started yet, here is a tip.",
+        "Start with this: {steps}. They are in the same order in your account.",
+        "Before a workout, check the “What you need” line under the video so everything is at hand."
+      ],
+      "button": {
+        "text": "Start",
+        "href": "/en/account/#/c/{slug}"
+      }
+    }
+  },
+  "new-workout": {
+    "ru": {
+      "subject": "Новая тренировка в программе «{program}»",
+      "preheader": "«{workout}» уже в кабинете",
+      "paragraphs": [
+        "Вышла новая тренировка: «{workout}». Она уже ждёт тебя в кабинете.",
+        "Длина {length}. Что понадобится: {equipment}."
+      ],
+      "button": {
+        "text": "Смотреть тренировку",
+        "href": "/account/#/v/{videoId}"
+      }
+    },
+    "en": {
+      "subject": "A new workout in “{program}”",
+      "preheader": "“{workout}” is in your account",
+      "paragraphs": [
+        "A new workout is out: “{workout}”. It is already in your account.",
+        "It takes {length}. What you need: {equipment}."
+      ],
+      "button": {
+        "text": "Watch the workout",
+        "href": "/en/account/#/v/{videoId}"
+      }
+    }
+  },
+  "access-ending": {
+    "ru": {
+      "subject": "Доступ к программе «{program}» до {date}",
+      "preheader": "Ты прошла {done} из {count}",
+      "paragraphs": [
+        "Доступ к программе «{program}» открыт до {date}.",
+        "Ты прошла {done} из {count}. До этой даты все тренировки ждут тебя в кабинете.",
+        "После срока программу можно купить снова в кабинете."
+      ],
+      "button": {
+        "text": "Открыть программу",
+        "href": "/account/#/c/{slug}"
+      }
+    },
+    "en": {
+      "subject": "Your access to “{program}” is open until {date}",
+      "preheader": "You have done {done} of {count}",
+      "paragraphs": [
+        "Your access to “{program}” is open until {date}.",
+        "You have done {done} of {count}. Until then, all the workouts are in your account.",
+        "After that date you can buy the program again in your account."
+      ],
+      "button": {
+        "text": "Open the program",
+        "href": "/en/account/#/c/{slug}"
+      }
+    }
+  }
+}
