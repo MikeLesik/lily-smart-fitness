@@ -57,6 +57,36 @@ describe('POST /api/leads', () => {
     expect(await userRow(email)).toMatchObject({ marketing_consent: 1, utm_source: 'instagram' });
   });
 
+  it('новое согласие записывает consent_at и consent_source; повтор и заявка без галочки их не трогают; отписку не снимает', async () => {
+    const email = freshEmail('consent');
+    captureLog();
+    const consentOf = () =>
+      env.DB.prepare('SELECT marketing_consent, consent_at, consent_source, unsubscribed_at FROM users WHERE email = ?')
+        .bind(email)
+        .first<{ marketing_consent: number; consent_at: number | null; consent_source: string | null; unsubscribed_at: number | null }>();
+
+    await call(leads, { body: { email, consent: false } });
+    expect(await consentOf()).toEqual({ marketing_consent: 0, consent_at: null, consent_source: null, unsubscribed_at: null });
+
+    const before = Math.floor(Date.now() / 1000);
+    await call(leads, { body: { email, consent: true } });
+    const first = await consentOf();
+    expect(first).toMatchObject({ marketing_consent: 1, consent_source: 'free' });
+    expect(first!.consent_at).toBeGreaterThanOrEqual(before);
+
+    await env.DB.prepare('UPDATE users SET consent_at = 100 WHERE email = ?').bind(email).run();
+    await call(leads, { body: { email, consent: true } });
+    await call(leads, { body: { email, consent: false } });
+    expect(await consentOf()).toMatchObject({ marketing_consent: 1, consent_at: 100, consent_source: 'free' });
+
+    // Отписалась, потом кто-то снова поставил галочку на /free/: согласие записано, отписка осталась
+    await env.DB.prepare('UPDATE users SET marketing_consent = 0, unsubscribed_at = 200 WHERE email = ?').bind(email).run();
+    await call(leads, { body: { email, consent: true } });
+    const again = await consentOf();
+    expect(again).toMatchObject({ marketing_consent: 1, consent_source: 'free', unsubscribed_at: 200 });
+    expect(again!.consent_at).toBeGreaterThanOrEqual(before);
+  });
+
   it('ответ одинаковый для нового и существующего пользователя', async () => {
     captureLog();
     const existing = freshEmail('old');

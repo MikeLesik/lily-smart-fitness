@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { fetchT } from './http';
 
-const TELEGRAM_URL = 'https://t.me/LilyLesik';
+export const TELEGRAM_URL = 'https://t.me/LilyLesik';
 
 export class EmailError extends Error {}
 
@@ -10,6 +10,8 @@ interface Message {
   subject: string;
   text: string;
   html: string;
+  /** Дополнительные заголовки письма (List-Unsubscribe у писем-цепочек). */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -36,6 +38,7 @@ async function send(env: Env, msg: Message): Promise<void> {
         subject: msg.subject,
         text: msg.text,
         html: msg.html,
+        ...(msg.headers ? { headers: msg.headers } : {}),
       }),
     });
   } catch (err) {
@@ -47,6 +50,78 @@ async function send(env: Env, msg: Message): Promise<void> {
     console.error('[email] resend failed', res.status, (await res.text()).slice(0, 300));
     throw new EmailError(`resend ${res.status}`);
   }
+}
+
+// Вёрстка писем (общая у всех): кремовый фон, белая карточка до 480 px, сверху LILY. Системный шрифт, цвета сайта.
+// Строки карточки собираются из row-функций ниже; тексты в них должны быть уже готовым HTML.
+
+/** Основной текст письма: 15 px. */
+export const TEXT_STYLE = 'font-size:15px;line-height:1.6;color:#746A61;';
+/** Мелкий текст (пояснения, подвал): 14 px. */
+export const SMALL_STYLE = 'font-size:14px;line-height:1.6;color:#746A61;';
+
+/** Каркас письма. rows: строки <tr> карточки после LILY. preheader: скрытая строка, которую почта показывает рядом с темой. */
+export function letterShell(locale: 'ru' | 'en', rows: string[], preheader = ''): string {
+  const hidden = preheader
+    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F5F0EB;">${preheader}</div>\n`
+    : '';
+  return `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
+${hidden}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
+<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
+${rows.join('\n')}
+</table>
+</td></tr>
+</table>
+</body></html>`;
+}
+
+/** Строка карточки с заданным стилем ячейки. */
+export function row(style: string, html: string): string {
+  return `<tr><td style="${style}">${html}</td></tr>`;
+}
+
+/** Заголовок письма: крупный шрифт с засечками. */
+export function titleRow(html: string): string {
+  return row("padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;", html);
+}
+
+/** Золотая кнопка-ссылка, как на сайте. */
+export function buttonRow(href: string, text: string, padding = '24px 0'): string {
+  return row(
+    `padding:${padding};`,
+    `<a href="${href}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${text}</a>`,
+  );
+}
+
+/** Последняя строка: «Вопросы можно задать Лиле в Telegram: @LilyLesik». */
+export function helpRow(text: string): string {
+  return row(`padding-top:20px;${SMALL_STYLE}`, `${text} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a>`);
+}
+
+/** Адрес отписки в один клик (POST /api/unsubscribe, RFC 8058) из адреса страницы отписки: те же u и t. */
+export function oneClickUnsubscribeUrl(pageUrl: string): string {
+  const url = new URL(pageUrl);
+  const query = new URLSearchParams({ u: url.searchParams.get('u') ?? '', t: url.searchParams.get('t') ?? '' });
+  return `${url.origin}/api/unsubscribe?${query}`;
+}
+
+/**
+ * Письмо цепочки (server/email-chains.ts собирает тему, текст и HTML). К запросу в Resend добавляются заголовки
+ * отписки: почтовые службы показывают кнопку «Отписаться» и шлют POST на /api/unsubscribe без захода на сайт.
+ */
+export async function sendLetter(env: Env, to: string, r: { subject: string; text: string; html: string }, unsubscribeUrl: string): Promise<void> {
+  await send(env, {
+    to,
+    subject: r.subject,
+    text: r.text,
+    html: r.html,
+    headers: {
+      'List-Unsubscribe': `<${oneClickUnsubscribeUrl(unsubscribeUrl)}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  });
 }
 
 // Тексты писем: черновик до согласования с Лилей.
@@ -68,19 +143,12 @@ const LOGIN_CODE = {
 export async function sendLoginCode(env: Env, email: string, code: string, locale: 'ru' | 'en' = 'ru'): Promise<void> {
   const t = LOGIN_CODE[locale];
   const text = `${t.intro}\n\n${code}\n\n${t.ttl}\n\n${t.help} ${TELEGRAM_URL}\n`;
-  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
-<tr><td style="padding-top:24px;font-size:15px;line-height:1.6;color:#746A61;">${t.intro}</td></tr>
-<tr><td style="padding:16px 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:bold;letter-spacing:0.25em;color:#1A1714;">${code}</td></tr>
-<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${t.ttl}</td></tr>
-<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${t.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+  const html = letterShell(locale, [
+    row(`padding-top:24px;${TEXT_STYLE}`, t.intro),
+    row('padding:16px 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:bold;letter-spacing:0.25em;color:#1A1714;', code),
+    row(SMALL_STYLE, t.ttl),
+    helpRow(t.help),
+  ]);
   await send(env, { to: email, subject: t.subject(code), text, html });
 }
 
@@ -128,22 +196,15 @@ export async function sendPurchaseEmail(
           help: 'Вопросы можно задать Лиле в Telegram:',
         };
   const text = `${lines.thanks}\n\n${lines.ready}${lines.until ? ` ${lines.until}` : ''}\n\n${lines.button}: ${loginUrl}\n\n${lines.how}\n\n${lines.receipt}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
-<tr><td style="padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;">${lines.thanks}</td></tr>
-<tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#746A61;">${lines.ready}</td></tr>
-${lines.until ? `<tr><td style="padding-top:8px;font-size:15px;line-height:1.6;color:#1A1714;">${lines.until}</td></tr>` : ''}
-<tr><td style="padding:24px 0;"><a href="${loginUrl}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${lines.button}</a></td></tr>
-<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${lines.how}</td></tr>
-<tr><td style="padding-top:12px;font-size:14px;line-height:1.6;color:#746A61;">${lines.receipt}</td></tr>
-<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${lines.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+  const html = letterShell(locale, [
+    titleRow(lines.thanks),
+    row(`padding-top:12px;${TEXT_STYLE}`, lines.ready),
+    lines.until ? row('padding-top:8px;font-size:15px;line-height:1.6;color:#1A1714;', lines.until) : '',
+    buttonRow(loginUrl, lines.button),
+    row(SMALL_STYLE, lines.how),
+    row(`padding-top:12px;${SMALL_STYLE}`, lines.receipt),
+    helpRow(lines.help),
+  ]);
   await send(env, { to: email, subject, text, html });
 }
 
@@ -169,20 +230,13 @@ export async function sendWaitlistEmail(env: Env, email: string, programTitle: s
           help: 'Вопросы можно задать Лиле в Telegram:',
         };
   const text = `${lines.title}\n\n${lines.text}\n\n${lines.button}: ${url}\n\n${lines.why}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
-<tr><td style="padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;">${lines.title}</td></tr>
-<tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#746A61;">${lines.text}</td></tr>
-<tr><td style="padding:24px 0;"><a href="${url}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${lines.button}</a></td></tr>
-<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${lines.why}</td></tr>
-<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${lines.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+  const html = letterShell(locale, [
+    titleRow(lines.title),
+    row(`padding-top:12px;${TEXT_STYLE}`, lines.text),
+    buttonRow(url, lines.button),
+    row(SMALL_STYLE, lines.why),
+    helpRow(lines.help),
+  ]);
   await send(env, { to: email, subject: lines.subject, text, html });
 }
 
@@ -252,21 +306,14 @@ export async function sendGiftEmail(env: Env, email: string, g: GiftEmailData, l
   const text =
     `${lines.thanks}\n\n${lines.what}\n\n${g.code}\n\n${lines.button}: ${g.certificateUrl}\n${lines.certificate}\n\n` +
     `${lines.how}${term ? ` ${term}` : ''} ${lines.until}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
-<tr><td style="padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;">${lines.thanks}</td></tr>
-<tr><td style="padding-top:12px;font-size:15px;line-height:1.6;color:#746A61;">${lines.what}</td></tr>
-<tr><td style="padding:16px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:bold;letter-spacing:0.12em;color:#1A1714;">${g.code}</td></tr>
-<tr><td style="padding:16px 0 8px;"><a href="${g.certificateUrl}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${lines.button}</a></td></tr>
-<tr><td style="font-size:14px;line-height:1.6;color:#746A61;">${lines.certificate}</td></tr>
-<tr><td style="padding-top:16px;font-size:14px;line-height:1.6;color:#746A61;">${lines.how}${term ? ` ${term}` : ''} ${lines.until}</td></tr>
-<tr><td style="padding-top:20px;font-size:14px;line-height:1.6;color:#746A61;">${lines.help} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a></td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+  const html = letterShell(locale, [
+    titleRow(lines.thanks),
+    row(`padding-top:12px;${TEXT_STYLE}`, lines.what),
+    row('padding:16px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:bold;letter-spacing:0.12em;color:#1A1714;', g.code),
+    buttonRow(g.certificateUrl, lines.button, '16px 0 8px'),
+    row(SMALL_STYLE, lines.certificate),
+    row(`padding-top:16px;${SMALL_STYLE}`, `${lines.how}${term ? ` ${term}` : ''} ${lines.until}`),
+    helpRow(lines.help),
+  ]);
   await send(env, { to: email, subject: lines.subject, text, html });
 }

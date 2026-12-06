@@ -205,8 +205,8 @@ export async function unsubscribe(env: Env, userId: string, token: string): Prom
 
 **Шаги**
 
-- [ ] **Шаг 1. Миграция** и `npm run db:migrate:local`.
-- [ ] **Шаг 2. Тесты правил, сначала падающие** (`tests/email-chains.test.ts`, время передаётся в `runEmailChains` третьим аргументом, ответы Resend подменяются как в `tests/waitlist.test.ts`):
+- [x] **Шаг 1. Миграция** и `npm run db:migrate:local`.
+- [x] **Шаг 2. Тесты правил, сначала падающие** (`tests/email-chains.test.ts`, время передаётся в `runEmailChains` третьим аргументом, ответы Resend подменяются как в `tests/waitlist.test.ts`):
   - `лид с галочкой получает lead-1 через сутки, раньше нет`
   - `без галочки и после отписки писем нет`
   - `lead-1…lead-4 уходят на 1, 3, 5 и 8 день, каждое один раз`
@@ -225,12 +225,12 @@ export async function unsubscribe(env: Env, userId: string, token: string): Prom
   - `служебное письмо идёт купившей без галочки, но не отписавшейся`
   - `письмо на языке users.locale; в запросе к Resend есть List-Unsubscribe`
   - `в каждом письме из content/emails.json есть RU и EN, нет длинного тире и незакрытых подстановок`
-- [ ] **Шаг 3. `server/email-chains.ts`, `content/emails.json`, `sendLetter`**, пока тесты шага 2 не пройдут.
-- [ ] **Шаг 4. Тесты отписки** (`tests/unsubscribe.test.ts`): `GET с верной подписью показывает кнопку и базу не меняет`; `POST формы отписывает и отвечает 303`; `POST без Origin с параметрами в адресе отписывает и отвечает 200`; `неверная подпись: 404 страница, 400 API, база не тронута`; `страница отдаёт noindex`.
-- [ ] **Шаг 5. Страница и API отписки.**
-- [ ] **Шаг 6. `health.ts`, `env.ts`, `wrangler.toml`, `leads.ts`** (при новом согласии пишет `consent_at` и `consent_source = 'free'`). Тест: `GET /api/health вызывает запуск цепочек не чаще раза в 14 минут`.
-- [ ] **Шаг 7. Проверка руками.** `npm run dev`, локально `APP_ENV=local`: вызови `runEmailChains` из теста или временной команды и прочитай текст писем в логе wrangler (локально письма печатаются в консоль). Открой `/unsubscribe/` на 375 px: без горизонтальной прокрутки и ошибок.
-- [ ] **Шаг 8.** `npm run typecheck && npm test`, запись в `CLAUDE.md` (новый раздел «Письма-цепочки»), коммит `Email chains: rules, letters, unsubscribe (switched off)`.
+- [x] **Шаг 3. `server/email-chains.ts`, `content/emails.json`, `sendLetter`**, пока тесты шага 2 не пройдут.
+- [x] **Шаг 4. Тесты отписки** (`tests/unsubscribe.test.ts`): `GET с верной подписью показывает кнопку и базу не меняет`; `POST формы отписывает и отвечает 303`; `POST без Origin с параметрами в адресе отписывает и отвечает 200`; `неверная подпись: 404 страница, 400 API, база не тронута`; `страница отдаёт noindex`.
+- [x] **Шаг 5. Страница и API отписки.**
+- [x] **Шаг 6. `health.ts`, `env.ts`, `wrangler.toml`, `leads.ts`** (при новом согласии пишет `consent_at` и `consent_source = 'free'`). Тест: `GET /api/health вызывает запуск цепочек не чаще раза в 14 минут`.
+- [ ] **Шаг 7. Проверка руками.** `npm run dev`, локально `APP_ENV=local`: вызови `runEmailChains` из теста или временной команды и прочитай текст писем в логе wrangler (локально письма печатаются в консоль). Открой `/unsubscribe/` на 375 px: без горизонтальной прокрутки и ошибок. *(06.12: письма на настоящем каталоге прочитаны из теста, RU и EN; страница и API отписки проверены через `wrangler pages dev` и curl. Не сделано: страница на 375 px в браузере, браузер в этой сессии не открывался.)*
+- [x] **Шаг 8.** `npm run typecheck && npm test`, запись в `CLAUDE.md` (новый раздел «Письма-цепочки»), коммит `Email chains: rules, letters, unsubscribe (switched off)`.
 
 ---
 
