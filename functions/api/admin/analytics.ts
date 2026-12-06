@@ -24,7 +24,8 @@ import { hogql, PosthogError, posthogReadable } from '../../../server/posthog-qu
  *   chat: { opens, people, messages, leads } — окно «Задать вопрос».
  * }
  * Считаются только события боевого сайта (environment = production) и не считаются люди, хоть раз заходившие админом,
- * а также роботы и встроенный браузер приложения Claude (NOT_PEOPLE, по строке браузера).
+ * а также роботы и встроенный браузер приложения Claude (NOT_PEOPLE, по строке браузера) и проверки ссылок Meta
+ * (META_REFERRER, отметка robot = 'meta').
  * Человек в PostHog: номер браузера, склеенный с учёткой после входа, поэтому «зашла гостьей и купила» это один человек.
  */
 
@@ -80,6 +81,17 @@ const COUNTRY = `upper(ifNull(toString(properties.$geoip_country_code), ''))`;
 export const NOT_PEOPLE = 'claude/|bot[/;]|crawler|spider|headless|lighthouse|facebookexternalhit|meta-(webindexer|external)';
 
 /**
+ * Проверки ссылок Meta (с 06.12.2026, Михаил: «Да убери»). Ссылку на сайт в посте, сторис или рекламе Facebook и Instagram
+ * Meta открывает своими браузерами из своих дата-центров (Прайнвилл, Лулео, Клони, Алтуна…): обычная строка браузера,
+ * переход с www.facebook.com или m.facebook.com, одна страница, 0 секунд. В «Откуда приходят» они были «Facebook».
+ * Живые люди с Facebook приходят из его приложения (в строке браузера FBAN, FBAV или FB_IAB) или через l.facebook.com,
+ * из Instagram через l.instagram.com: их правило не трогает. Новые события из сети Meta сайт помечает сам
+ * (robot = 'meta', functions/api/events.ts). Точки в адресе классом [.]: без обратной косой, одинаково в RE2 и в тестах.
+ */
+export const META_REFERRER = '^(www|m)[.]facebook[.]com$';
+export const FB_APP = 'fban|fbav|fb_iab';
+
+/**
  * С этой минуты гостя узнают по номеру его браузера (analytics.js, lily_vid): на lily.coach первое событие с номером
  * 02.12.2026 в 12:52 UTC (13:52 по Мадриду). До неё гость получал новый номер каждый день, и «посетители» были посещениями,
  * а не людьми. Михаил 05.12.2026: «посещения до включения персонализации… убери, чтобы статистика была точная».
@@ -87,7 +99,12 @@ export const NOT_PEOPLE = 'claude/|bot[/;]|crawler|spider|headless|lighthouse|fa
  */
 export const VISITORS_SINCE = Date.UTC(2026, 11, 2, 12, 52) / 1000;
 
-/** Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера), без роботов и Claude. */
+const UA = `lower(ifNull(toString(properties.$raw_user_agent), ''))`;
+
+/**
+ * Боевой сайт, без людей, заходивших админом (их отметка internal склеена с номером браузера), без роботов, Claude
+ * и проверок ссылок Meta.
+ */
 function base(from: number): string {
   return `timestamp >= fromUnixTimestamp(${from})
     AND properties.environment = 'production'
@@ -95,7 +112,10 @@ function base(from: number): string {
       SELECT DISTINCT person_id FROM events
       WHERE timestamp >= fromUnixTimestamp(${from - 180 * DAY})
         AND (toString(properties.internal) = 'true'
-          OR match(lower(ifNull(toString(properties.$raw_user_agent), '')), '${NOT_PEOPLE}'))
+          OR toString(properties.robot) = 'meta'
+          OR match(${UA}, '${NOT_PEOPLE}')
+          OR (match(lower(ifNull(toString(properties.$referring_domain), '')), '${META_REFERRER}')
+            AND NOT match(${UA}, '${FB_APP}')))
     )`;
 }
 

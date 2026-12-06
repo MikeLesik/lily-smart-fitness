@@ -2,7 +2,7 @@
 // PostHog подменён: проверяем, что уходит в него (ключ, проект, запросы) и как ответ раскладывается для админки.
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate, NOT_PEOPLE, VISITORS_SINCE } from '../functions/api/admin/analytics';
+import { onRequestGet as analytics, funnelQuery, madridDate, shiftDate, NOT_PEOPLE, META_REFERRER, FB_APP, VISITORS_SINCE } from '../functions/api/admin/analytics';
 import { resetPosthogCache } from '../server/posthog-query';
 import { call, freshEmail, loginAs } from './helpers';
 
@@ -143,6 +143,9 @@ describe('GET /api/admin/analytics', () => {
     expect(queries.every((q) => q.json.query.query.includes("toString(properties.internal) = 'true'"))).toBe(true);
     // и без роботов и встроенного браузера Claude
     expect(queries.every((q) => q.json.query.query.includes(`'${NOT_PEOPLE}'`))).toBe(true);
+    // и без проверок ссылок Meta: по переходу с facebook.com без приложения Facebook и по отметке сети Meta
+    expect(queries.every((q) => q.json.query.query.includes(`'${META_REFERRER}'`) && q.json.query.query.includes(`'${FB_APP}'`))).toBe(true);
+    expect(queries.every((q) => q.json.query.query.includes("toString(properties.robot) = 'meta'"))).toBe(true);
 
     expect(body.funnel).toEqual({ visitors: 50, program: 19, preview: 7, buy: 7, checkout: 4, bought: 1 });
     expect(body.visitors).toEqual({ total: 50, previous: 40 });
@@ -191,6 +194,27 @@ describe('GET /api/admin/analytics', () => {
     expect(body.error).toBe('posthog');
     expect(body.funnel).toBeUndefined();
     expect(body.daily).toHaveLength(7);
+  });
+
+  it('проверки ссылок Meta: переход с www/m.facebook.com без приложения Facebook; люди из приложений и через l.facebook.com остаются', () => {
+    // Те же правила, что в base(): строка браузера сверяется строчными буквами
+    const isCheck = (ref: string, ua: string) => new RegExp(META_REFERRER).test(ref) && !new RegExp(FB_APP).test(ua.toLowerCase());
+    // Настоящие заходы с lily.coach 28.11–06.12.2026: дата-центры Meta, одна страница, 0 секунд
+    const checks: [string, string][] = [
+      ['www.facebook.com', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36'],
+      ['m.facebook.com', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36'],
+      ['m.facebook.com', 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'],
+      ['m.facebook.com', 'Instagram 457.0.0.34.70 (iPhone18,2; iOS 27_2_1; es_LA; es; scale=3.00; 1320x2868; 1120547232) AppleWebKit/420+'],
+    ];
+    const people: [string, string][] = [
+      ['m.facebook.com', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/500.0.0.0;FBBV/1;FBDV/iPhone16,2;FBMD/iPhone;FBSN/iOS;FBSV/18.7;FBSS/3;FBCR/;FBID/phone;FBLC/ru_RU;FBOP/5]'],
+      ['m.facebook.com', 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/156.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/500.0.0.0;]'],
+      ['l.facebook.com', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'],
+      ['l.instagram.com', 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/24B15 Instagram 457.1.0.40.70 (iPhone16,2; iOS 27_2_1; ru_RU; ru)'],
+      ['notfacebook.com', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'],
+    ];
+    for (const [ref, ua] of checks) expect(isCheck(ref, ua), `${ref} ${ua}`).toBe(true);
+    for (const [ref, ua] of people) expect(isCheck(ref, ua), `${ref} ${ua}`).toBe(false);
   });
 
   it('не люди: встроенный браузер Claude и роботы; телефоны и браузер Instagram остаются', () => {
