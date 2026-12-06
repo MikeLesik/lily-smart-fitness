@@ -247,6 +247,7 @@
     google: 'Google',
     yandex: 'Яндекс',
     facebook: 'Facebook',
+    meta_ads: 'Реклама Meta',
     direct: 'Напрямую или из закладок',
   };
   var PEOPLE = ['человек', 'человека', 'человек'];
