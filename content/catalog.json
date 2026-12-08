@@ -26,7 +26,7 @@
         "amount": 6900,
         "currency": "eur"
       },
-      "accessDays": 60,
+      "accessMonths": 2,
       "landscape": true,
       "rolling": true,
       "releaseDays": {
@@ -34,8 +34,8 @@
         "en": "every Monday and Thursday"
       },
       "description": {
-        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Новые тренировки выходят по понедельникам и четвергам, доступ 60 дней после оплаты.",
-        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. New workouts come out every Monday and Thursday, with 60 days of access after payment."
+        "ru": "Челлендж «Круглые ягодицы» с Лилей Лесик: 8 тренировок дома с резинкой и гантелью. Новые тренировки выходят по понедельникам и четвергам, доступ 2 месяца после оплаты.",
+        "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. New workouts come out every Monday and Thursday, with 2 months of access after payment."
       },
       "equipment": {
         "ru": "коврик, резинка и гантель (вместо гантели подойдёт бутылка воды)",

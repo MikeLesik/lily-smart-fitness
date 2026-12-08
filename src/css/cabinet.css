@@ -488,6 +488,11 @@ html {
   font-size: var(--text-xs);
 }
 
+.cab-continue .cab-continue-until {
+  margin-top: 0.125rem;
+  color: var(--warm-black);
+}
+
 .cab-bar {
   display: block;
   height: 2px;

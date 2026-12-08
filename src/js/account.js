@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 25;
+  var VERSION = 26;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -762,11 +762,14 @@
     var v = resumeVideo(cat);
     var href = v ? '#/v/' + v.id : '#/c/' + cat.slug;
     var pct = Math.round(programFraction(cat) * 100);
+    // Дата конца доступа видна сразу на первом экране кабинета (просьба Лили 08.12.2026: «чтобы видели, когда курс пропадёт»)
+    var until = accessUntil(cat);
     return '<a class="cab-continue" href="' + esc(href) + '">' +
       cover(cat.cover, true) +
       '<div class="cab-continue-body">' +
         '<h2 class="cab-continue-title">' + esc(L(cat.title)) + '</h2>' +
         '<span class="cab-meta">' + esc(progressMeta(cat)) + '</span>' +
+        (until ? '<span class="cab-meta cab-continue-until">' + esc(fmt(t.accessUntil, { date: dateLong(until) })) + '</span>' : '') +
         '<span class="cab-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
       '</div>' +
       '<span class="btn-primary">' + esc(actionLabel(cat)) + '</span>' +

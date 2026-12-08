@@ -1,4 +1,5 @@
 import {
+  accessTerm,
   availableBundles,
   bundleCategories,
   coverSmall,
@@ -562,8 +563,8 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
     `<h2 class="prg-h2" id="prg-buy-title">${esc(
       cat.accessUntil
         ? fmt(t.buyTitleUntil, { date: dayMonth(cat.accessUntil, lang) })
-        : cat.accessDays
-          ? fmt(t.buyTitleTerm, accessVars(cat.accessDays, lang))
+        : accessTerm(cat)
+          ? fmt(t.buyTitleTerm, accessVars(accessTerm(cat)!, lang))
           : t.buyTitle,
     )}</h2>` +
     `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
@@ -606,8 +607,8 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
     let a = esc(
       cat.accessUntil && f.aUntil
         ? fmt(f.aUntil, { date: dayMonth(cat.accessUntil, lang) })
-        : cat.accessDays && f.aTerm
-          ? fmt(f.aTerm, accessVars(cat.accessDays, lang))
+        : accessTerm(cat) && f.aTerm
+          ? fmt(f.aTerm, accessVars(accessTerm(cat)!, lang))
           : f.a,
     );
     if (f.link === 'telegram-russia') {

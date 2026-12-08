@@ -126,7 +126,7 @@ export async function fulfillCheckoutSession(env: Env, s: CheckoutSession): Prom
     const gift = await ensureGift(env, order.id, scope, s.metadata?.locale === 'en' ? 'en' : 'ru', order.created_at);
     return { result, order, user, scope, expiresAt: null, gift };
   }
-  // Срок считается от выдачи права: у программы с accessDays expires_at = сейчас + accessDays дней.
+  // Срок считается от выдачи права: у программы со сроком expires_at = сейчас + accessMonths месяцев (или accessDays дней).
   // Повтор по той же сессии права не дублирует и срок не продлевает (уникальный индекс order_id + scope).
   await env.DB.prepare(
     `INSERT OR IGNORE INTO entitlements (id, user_id, scope, source, order_id, status, expires_at, created_at)

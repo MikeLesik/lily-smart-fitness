@@ -1,4 +1,4 @@
-import type { Localized, LocalizedList, Price } from '../catalog';
+import { accessTerm, type AccessTerm, type Localized, type LocalizedList, type Price } from '../catalog';
 
 /**
  * Тексты продающих страниц /programs/ (RU) и /en/programs/ (EN).
@@ -29,9 +29,10 @@ const ru = {
   seconds: '{n} с',
   decimal: ',',
   forever: 'доступ навсегда',
-  /** Срок доступа программы с accessDays: «доступ 30 дней». */
-  accessFor: 'доступ {n} {days}',
+  /** Срок доступа программы с accessMonths или accessDays: «доступ 2 месяца», «доступ 30 дней». */
+  accessFor: 'доступ {n} {unit}',
   dayForms: ['день', 'дня', 'дней'],
+  monthForms: ['месяц', 'месяца', 'месяцев'],
   /** Программа с датой конца доступа (accessUntil): «доступ до 31 января». */
   accessUntil: 'доступ до {date}',
   /** Программа выходит частями (rolling): «8 тренировок · открыта 1» и строка под списком. */
@@ -87,7 +88,7 @@ const ru = {
 
   // Цена
   buyTitle: 'Одна оплата, доступ навсегда',
-  buyTitleTerm: 'Одна оплата, доступ на {n} {days}',
+  buyTitleTerm: 'Одна оплата, доступ на {n} {unit}',
   buyTitleUntil: 'Одна оплата, доступ до {date}',
   buyFor: 'программа «{title}»',
   buyPoints: [
@@ -139,7 +140,7 @@ const ru = {
     {
       q: 'На чём смотреть?',
       a: 'На телефоне, планшете или компьютере, в обычном браузере. Видео остаётся у тебя навсегда, смотри сколько угодно раз.',
-      aTerm: 'На телефоне, планшете или компьютере, в обычном браузере. Доступ открыт {n} {days} с момента оплаты, за это время смотри сколько угодно раз.',
+      aTerm: 'На телефоне, планшете или компьютере, в обычном браузере. Доступ открыт {n} {unit} с момента оплаты, за это время смотри сколько угодно раз.',
       aUntil: 'На телефоне, планшете или компьютере, в обычном браузере. Доступ открыт до {date} включительно, до этого дня смотри сколько угодно раз.',
     },
     {
@@ -223,7 +224,7 @@ const ru = {
   switchLangCode: 'en',
 };
 
-/** aTerm: ответ для программы со сроком доступа ({n} {days}); aUntil: для программы с датой конца ({date}); иначе берётся a. */
+/** aTerm: ответ для программы со сроком доступа ({n} {unit}); aUntil: для программы с датой конца ({date}); иначе берётся a. */
 type FaqText = { q: string; a: string; aTerm?: string; aUntil?: string; link?: 'telegram-russia' };
 export type Strings = typeof ru;
 
@@ -246,8 +247,9 @@ const en: Strings = {
   seconds: '{n} s',
   decimal: '.',
   forever: 'lifetime access',
-  accessFor: '{n} {days} of access',
+  accessFor: '{n} {unit} of access',
   dayForms: ['day', 'days', 'days'],
+  monthForms: ['month', 'months', 'months'],
   accessUntil: 'access until {date}',
   openForms: ['{n} open now', '{n} open now', '{n} open now'],
   rollingNoteForms: [
@@ -296,7 +298,7 @@ const en: Strings = {
   videoEquipment: 'What you need: {list}',
 
   buyTitle: 'Pay once, keep it forever',
-  buyTitleTerm: 'Pay once, {n} {days} of access',
+  buyTitleTerm: 'Pay once, {n} {unit} of access',
   buyTitleUntil: 'Pay once, access until {date}',
   buyFor: 'the “{title}” program',
   buyPoints: [
@@ -340,7 +342,7 @@ const en: Strings = {
     {
       q: 'Where can I watch?',
       a: 'On your phone, tablet or computer, in any browser. The videos stay yours for good, watch them as often as you like.',
-      aTerm: 'On your phone, tablet or computer, in any browser. Access lasts {n} {days} from payment, and you can watch as often as you like during that time.',
+      aTerm: 'On your phone, tablet or computer, in any browser. Access lasts {n} {unit} from payment, and you can watch as often as you like during that time.',
       aUntil: 'On your phone, tablet or computer, in any browser. Access lasts until {date} inclusive, and you can watch as often as you like until then.',
     },
     {
@@ -500,17 +502,21 @@ export function dayMonthYear(date: string, lang: Lang): string {
 }
 
 /**
- * «доступ до 31 января» для программы с датой конца (accessUntil), «доступ 30 дней» (EN «30 days of access»)
- * для программы со сроком, иначе «доступ навсегда».
+ * «доступ до 31 января» для программы с датой конца (accessUntil), «доступ 2 месяца» или «доступ 30 дней»
+ * (EN «2 months of access», «30 days of access») для программы со сроком, иначе «доступ навсегда».
  */
-export function accessText(cat: { accessDays?: number | null; accessUntil?: string | null }, lang: Lang): string {
+export function accessText(
+  cat: { accessMonths?: number | null; accessDays?: number | null; accessUntil?: string | null },
+  lang: Lang,
+): string {
   const t = STRINGS[lang];
   if (cat.accessUntil) return fmt(t.accessUntil, { date: dayMonth(cat.accessUntil, lang) });
-  if (!cat.accessDays) return t.forever;
-  return fmt(t.accessFor, { n: cat.accessDays, days: plural(cat.accessDays, t.dayForms, lang) });
+  const term = accessTerm(cat);
+  return term ? fmt(t.accessFor, accessVars(term, lang)) : t.forever;
 }
 
-/** Подстановки {n} {days} для текстов про срок. */
-export function accessVars(accessDays: number, lang: Lang): Record<string, string | number> {
-  return { n: accessDays, days: plural(accessDays, STRINGS[lang].dayForms, lang) };
+/** Подстановки {n} {unit} для текстов про срок: 2 «месяца», 30 «дней». */
+export function accessVars(term: AccessTerm, lang: Lang): Record<string, string | number> {
+  const t = STRINGS[lang];
+  return { n: term.n, unit: plural(term.n, term.unit === 'month' ? t.monthForms : t.dayForms, lang) };
 }

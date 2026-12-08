@@ -6,19 +6,19 @@ export const ASSET_VERSIONS = {
   variables: 4,
   reset: 3,
   components: 14,
-  cabinet: 17,
+  cabinet: 18,
   fonts: 1,
   buyCss: 9,
   programsCss: 23,
   moreJs: 1,
-  buyJs: 13,
+  buyJs: 14,
   programJs: 5,
   analyticsJs: 4,
   chatCss: 5,
   chatJs: 3,
   waitlistJs: 1,
   navJs: 1,
-  giftJs: 3,
+  giftJs: 4,
 };
 
 export interface DocumentOptions {

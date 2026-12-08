@@ -34,6 +34,7 @@
       },
       count: function (n) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']); },
       access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); },
+      months: function (m) { return 'доступ ' + m + ' ' + plural(m, ['месяц', 'месяца', 'месяцев']); },
       until: function (date) {
         var p = date.split('-');
         return 'доступ до ' + Number(p[2]) + ' ' +
@@ -72,6 +73,7 @@
       },
       count: function (n) { return n + ' ' + (n === 1 ? 'workout' : 'workouts'); },
       access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
+      months: function (m) { return m + ' ' + (m === 1 ? 'month' : 'months') + ' of access'; },
       until: function (date) {
         var p = date.split('-');
         return 'access until ' + Number(p[2]) + ' ' +
@@ -279,7 +281,7 @@
     // Тренировки без превью, разминки и вступления: тот же счёт, что на карточке программы
     var mains = (item.videos || []).filter(function (v) { return !v.preview && !v.warmup && !v.intro; });
     // Срок: дата конца доступа (accessUntil) сильнее срока в днях
-    var term = item.accessUntil ? T.until(item.accessUntil) : item.accessDays ? T.access(item.accessDays) : '';
+    var term = item.accessUntil ? T.until(item.accessUntil) : item.accessMonths ? T.months(item.accessMonths) : item.accessDays ? T.access(item.accessDays) : '';
     return {
       title: item.title[lang] || item.title.ru,
       price: formatPrice(item.price),

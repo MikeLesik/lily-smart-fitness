@@ -158,6 +158,8 @@ describe('открытая программа, которая выходит ч�
     expect(text($('h1'))).toBe('Мои программы');
     expect($('.cab-continue')?.getAttribute('href')).toBe('#/v/glutes-01');
     expect(text($('.cab-continue-title'))).toBe('Круглые ягодицы');
+    // Срок доступа виден сразу на первом экране кабинета (Лиля 08.12.2026: «чтобы видели, когда курс пропадёт»)
+    expect(text($('.cab-continue-until'))).toMatch(/^Доступ до (31 января|1 февраля) 2027/);
     expect($('[data-nav="programs"]')?.getAttribute('aria-current')).toBe('page');
   });
 });

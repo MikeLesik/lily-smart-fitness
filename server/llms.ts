@@ -1,7 +1,7 @@
 import { hasEnglishSubtitles, isComingSoon, isMainVideo, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from './catalog';
 import { recipeGroups, recipes, recipesInGroup, CHANNEL } from './recipes';
 import { articles } from './articles';
-import { formatPrice, loc, SITE } from './pages/i18n';
+import { formatPrice, loc, plural, SITE } from './pages/i18n';
 import { fullDate } from './chat-facts';
 
 /**
@@ -17,7 +17,8 @@ const TELEGRAM_LILY = 'https://t.me/LilyLesik';
 
 function accessText(cat: CatalogCategory): string {
   if (cat.accessUntil) return `доступ до ${fullDate(cat.accessUntil)} включительно`;
-  if (cat.accessDays) return `доступ ${cat.accessDays} дней после оплаты`;
+  if (cat.accessMonths) return `доступ ${cat.accessMonths} ${plural(cat.accessMonths, ['месяц', 'месяца', 'месяцев'], 'ru')} после оплаты`;
+  if (cat.accessDays) return `доступ ${cat.accessDays} ${plural(cat.accessDays, ['день', 'дня', 'дней'], 'ru')} после оплаты`;
   return 'доступ без срока';
 }
 

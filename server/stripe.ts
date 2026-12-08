@@ -278,22 +278,33 @@ export async function createCheckoutSession(env: Env, input: CheckoutInput): Pro
   });
 }
 
-/** «день», «дня», «дней» к числу. */
-function ruDays(n: number): string {
+/** Русская форма слова к числу: «день», «дня», «дней». */
+function ruForm(n: number, forms: [string, string, string]): string {
   const m10 = n % 10;
   const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return 'день';
-  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return 'дня';
-  return 'дней';
+  if (m10 === 1 && m100 !== 11) return forms[0];
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return forms[1];
+  return forms[2];
 }
 
 /** Строка над кнопкой оплаты подарка на странице Stripe (до 1200 знаков). */
 function giftSubmitText(item: Sellable, locale: Locale): string {
+  const months = item.accessMonths;
   const days = item.accessDays;
   if (locale === 'en') {
-    return `This is a gift. After payment you will get a certificate with a code by email.${days ? ` Access for ${days} ${days === 1 ? 'day' : 'days'} starts when the code is activated.` : ''}`;
+    const term = months
+      ? `${months} ${months === 1 ? 'month' : 'months'}`
+      : days
+        ? `${days} ${days === 1 ? 'day' : 'days'}`
+        : '';
+    return `This is a gift. After payment you will get a certificate with a code by email.${term ? ` Access for ${term} starts when the code is activated.` : ''}`;
   }
-  return `Это подарок. После оплаты на почту придёт сертификат с кодом.${days ? ` Доступ на ${days} ${ruDays(days)} начнётся, когда код активируют.` : ''}`;
+  const term = months
+    ? `${months} ${ruForm(months, ['месяц', 'месяца', 'месяцев'])}`
+    : days
+      ? `${days} ${ruForm(days, ['день', 'дня', 'дней'])}`
+      : '';
+  return `Это подарок. После оплаты на почту придёт сертификат с кодом.${term ? ` Доступ на ${term} начнётся, когда код активируют.` : ''}`;
 }
 
 export function retrieveCheckoutSession(env: Env, id: string): Promise<CheckoutSession> {
