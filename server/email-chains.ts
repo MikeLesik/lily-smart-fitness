@@ -227,7 +227,7 @@ const SAMPLE_PROGRAM: CatalogCategory = {
   free: false,
   published: true,
   price: { amount: 6900, currency: 'eur' },
-  accessDays: 60,
+  accessMonths: 2,
   videos: [
     {
       id: 'program-01',

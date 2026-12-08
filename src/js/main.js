@@ -344,6 +344,7 @@
       meta: function (n, min) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']) + ' · ' + min + ' мин'; },
       count: function (n) { return n + ' ' + plural(n, ['тренировка', 'тренировки', 'тренировок']); },
       access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); },
+      months: function (m) { return 'доступ ' + m + ' ' + plural(m, ['месяц', 'месяца', 'месяцев']); },
       // программа с датой конца доступа (accessUntil в каталоге, «2027-01-31»): «доступ до 31 января»
       until: function (date) {
         var p = date.split('-');
@@ -363,6 +364,7 @@
       meta: function (n, min) { return n + ' ' + (n === 1 ? 'workout' : 'workouts') + ' · ' + min + ' min'; },
       count: function (n) { return n + ' ' + (n === 1 ? 'workout' : 'workouts'); },
       access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
+      months: function (m) { return m + ' ' + (m === 1 ? 'month' : 'months') + ' of access'; },
       until: function (date) {
         var p = date.split('-');
         return 'access until ' + Number(p[2]) + ' ' +
@@ -423,7 +425,7 @@
       var pending = item.rolling && mains.some(function (v) { return v.ready === false; });
       meta = item.comingSoon ? '' : pending ? T.count(mains.length) : T.meta(mains.length, Math.max(1, Math.round(seconds / 60)));
       // Срок: дата конца доступа (accessUntil) сильнее срока в днях
-      term = item.accessUntil ? T.until(item.accessUntil) : item.accessDays ? T.access(item.accessDays) : '';
+      term = item.accessUntil ? T.until(item.accessUntil) : item.accessMonths ? T.months(item.accessMonths) : item.accessDays ? T.access(item.accessDays) : '';
       if (term && meta) meta += ' · ' + term;
       // «Скоро» у программы: срок доступа наверху, а внизу ссылка к листу ожидания (форма #wait на странице программы)
       if (item.comingSoon) meta = term;

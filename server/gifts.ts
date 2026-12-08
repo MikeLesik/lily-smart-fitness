@@ -1,5 +1,5 @@
 import type { Env } from './env';
-import { accessExpiresAt, catalog, scopeTitle } from './catalog';
+import { accessExpiresAt, accessTerm, catalog, scopeTitle } from './catalog';
 import { getActiveEntitlements, nowSec, type User } from './db';
 import { randomToken } from './crypto';
 
@@ -105,12 +105,13 @@ export async function ensureGift(env: Env, orderId: string, scope: string, local
   return gift;
 }
 
-/** Срок доступа программы для текстов подарка: дни с активации, дата конца или ничего (бессрочно). */
-export function giftTerm(scope: string): { days: number } | { until: string } | null {
+/** Срок доступа программы для текстов подарка: месяцы или дни с активации, дата конца или ничего (бессрочно). */
+export function giftTerm(scope: string): { months: number } | { days: number } | { until: string } | null {
   const cat = catalog.categories.find((c) => c.slug === scope);
   if (cat?.accessUntil) return { until: cat.accessUntil };
-  if (typeof cat?.accessDays === 'number' && cat.accessDays > 0) return { days: cat.accessDays };
-  return null;
+  const term = accessTerm(cat);
+  if (!term) return null;
+  return term.unit === 'month' ? { months: term.n } : { days: term.n };
 }
 
 export type RedeemResult =

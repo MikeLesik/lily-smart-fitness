@@ -1,4 +1,4 @@
-import { catalog, isComingSoon, isMainVideo, paidCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, catalog, isComingSoon, isMainVideo, paidCategories, type CatalogCategory } from '../catalog';
 import type { Gift } from '../gifts';
 import { formatDate } from '../email';
 import { esc, picture } from './html';
@@ -121,11 +121,11 @@ function workoutsTotal(cat: CatalogCategory): number {
   return cat.videos.filter(isMainVideo).length;
 }
 
-/** «8 тренировок · доступ 60 дней с активации» */
+/** «8 тренировок · доступ 2 месяца с активации» */
 function giftMeta(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   const n = workoutsTotal(cat);
-  const term = accessText(cat, lang) + (cat.accessDays && !cat.accessUntil ? T[lang].fromActivation : '');
+  const term = accessText(cat, lang) + (accessTerm(cat) ? T[lang].fromActivation : '');
   return [n ? `${n} ${plural(n, t.workoutForms, lang)}` : '', term].filter(Boolean).join(SEP);
 }
 

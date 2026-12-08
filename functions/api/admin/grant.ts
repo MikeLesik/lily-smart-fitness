@@ -5,7 +5,7 @@ import { accessExpiresAt, catalog, publishedCategories } from '../../../server/c
 import { getOrCreateUser, nowSec } from '../../../server/db';
 
 /**
- * POST { email, scope } → { ok, existing?, expiresAt }. У программы с accessDays право со сроком (сейчас + accessDays дней).
+ * POST { email, scope } → { ok, existing?, expiresAt }. У программы со сроком (accessMonths или accessDays) право до конца срока: accessExpiresAt.
  * Пока действует прежнее право, новое не выдаётся (existing: true). Ручная выдача доступа (например, оплата переводом из России).
  * Пользователь создаётся, если его ещё нет. scope: slug категории или набора (all).
  */

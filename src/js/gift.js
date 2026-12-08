@@ -39,6 +39,7 @@
         loginText: function (title, term) { return 'Gift: “' + title + '”' + (term ? ', ' + term : '') + '. Sign in with your email so the program stays in your account.'; },
         login: 'Sign in and activate',
         days: function (n) { return n + (n === 1 ? ' day' : ' days') + ' of access from activation'; },
+        months: function (n) { return n + (n === 1 ? ' month' : ' months') + ' of access from activation'; },
         until: function (date) { return 'access until ' + date; },
         errors: {
           invalid_code: 'There is no such code. Check the letters and digits: codes have no zero and no letter O.',
@@ -77,6 +78,7 @@
         loginText: function (title, term) { return 'Подарок: «' + title + '»' + (term ? ', ' + term : '') + '. Войди по своей почте, чтобы программа осталась в твоём кабинете.'; },
         login: 'Войти и активировать',
         days: function (n) { return 'доступ ' + n + ' ' + plural(n, ['день', 'дня', 'дней']) + ' с активации'; },
+        months: function (n) { return 'доступ ' + n + ' ' + plural(n, ['месяц', 'месяца', 'месяцев']) + ' с активации'; },
         until: function (date) { return 'доступ до ' + date; },
         errors: {
           invalid_code: 'Такого кода нет. Проверь буквы и цифры: в коде нет нуля и буквы О.',
@@ -155,6 +157,7 @@
 
   function termText(term) {
     if (!term) return '';
+    if (term.months) return T.months(term.months);
     if (term.days) return T.days(term.days);
     if (term.until) return T.until(dateText(term.until));
     return '';

@@ -252,11 +252,16 @@ export interface GiftEmailData {
   /** До какого момента код можно активировать (секунды Unix). */
   validUntil: number;
   /** Срок доступа: дни с активации, дата конца или null (бессрочно). */
-  term: { days: number } | { until: string } | null;
+  term: { months: number } | { days: number } | { until: string } | null;
 }
 
 function giftTermLine(term: GiftEmailData['term'], locale: 'ru' | 'en'): string {
   if (!term) return '';
+  if ('months' in term) {
+    return locale === 'en'
+      ? `Access lasts ${term.months} ${term.months === 1 ? 'month' : 'months'} and starts on the day the code is activated.`
+      : `Доступ на ${term.months} ${plural(term.months, ['месяц', 'месяца', 'месяцев'])} начнётся в день активации кода.`;
+  }
   if ('days' in term) {
     return locale === 'en'
       ? `Access lasts ${term.days} days and starts on the day the code is activated.`

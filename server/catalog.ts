@@ -89,8 +89,13 @@ export interface CatalogCategory {
   forWhom?: LocalizedList;
   /** Вопросы этой программы, идут перед общими. */
   faq?: CatalogFaqItem[];
-  /** Срок доступа после покупки в днях. Нет поля = доступ бессрочный. */
+  /** Срок доступа после покупки в днях. Нет поля (и нет accessMonths) = доступ бессрочный. */
   accessDays?: number;
+  /**
+   * Срок доступа в календарных месяцах, сильнее accessDays: купила 8 декабря, доступ до 8 февраля
+   * (решение Лили и Михаила 08.12.2026 для «Круглых ягодиц»: «доступ два месяца»).
+   */
+  accessMonths?: number;
   /**
    * Доступ до даты включительно, «2027-01-31» (челлендж с общим концом). Сильнее accessDays: право любой покупки
    * кончается в конце этого дня по времени Мадрида. После даты программа снова «Скоро»: купить её нельзя.
@@ -199,7 +204,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 25;
+export const CABINET_CLIENT_VERSION = 26;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -227,19 +232,39 @@ export function endOfDay(date: string): number {
   return Math.floor((utc - (shown - utc)) / 1000);
 }
 
-/** Срок доступа в секундах от момента выдачи; null = бессрочно. */
-export function accessSeconds(scope: string): number | null {
-  const category = catalog.categories.find((c) => c.slug === scope);
-  const days = category?.accessDays;
-  return typeof days === 'number' && days > 0 ? Math.round(days * 86400) : null;
+/** Срок доступа от выдачи: столько-то месяцев или дней; null у программы без срока и у программы с датой конца. */
+export type AccessTerm = { n: number; unit: 'month' | 'day' };
+
+export function accessTerm(
+  cat: { accessMonths?: number | null; accessDays?: number | null; accessUntil?: string | null } | undefined,
+): AccessTerm | null {
+  if (!cat || cat.accessUntil) return null;
+  if (typeof cat.accessMonths === 'number' && cat.accessMonths > 0) return { n: cat.accessMonths, unit: 'month' };
+  if (typeof cat.accessDays === 'number' && cat.accessDays > 0) return { n: cat.accessDays, unit: 'day' };
+  return null;
+}
+
+/**
+ * Тот же момент через n календарных месяцев (по UTC): 8 декабря 12:07 → 8 февраля 12:07.
+ * Если такого числа в месяце нет, последний день месяца: 31 декабря + 2 месяца = 28 февраля.
+ */
+export function addMonths(sec: number, n: number): number {
+  const d = new Date(sec * 1000);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return Math.floor(d.getTime() / 1000);
 }
 
 /** Когда закончится право, выданное сейчас (секунды Unix); null = бессрочно. */
 export function accessExpiresAt(scope: string, now: number): number | null {
-  const until = catalog.categories.find((c) => c.slug === scope)?.accessUntil;
-  if (until) return endOfDay(until);
-  const sec = accessSeconds(scope);
-  return sec === null ? null : now + sec;
+  const category = catalog.categories.find((c) => c.slug === scope);
+  if (category?.accessUntil) return endOfDay(category.accessUntil);
+  const term = accessTerm(category);
+  if (!term) return null;
+  return term.unit === 'month' ? addMonths(now, term.n) : now + Math.round(term.n * 86400);
 }
 
 /** Платные опубликованные категории, которые входят в набор. */
@@ -313,6 +338,7 @@ export function publicCatalog() {
       free: c.free,
       price: c.price,
       accessDays: c.accessDays ?? null,
+      accessMonths: c.accessMonths ?? null,
       accessUntil: c.accessUntil ?? null,
       landscape: Boolean(c.landscape),
       rolling: Boolean(c.rolling),
@@ -356,6 +382,8 @@ export interface Sellable {
   comingSoon: boolean;
   /** Срок доступа в днях (только у категории с accessDays), иначе null. */
   accessDays: number | null;
+  /** Срок доступа в месяцах (только у категории с accessMonths), иначе null. */
+  accessMonths: number | null;
   /** Конец доступа у категории с accessUntil (секунды Unix), иначе null. */
   accessEndsAt: number | null;
 }
@@ -364,11 +392,11 @@ export function findSellable(scope: string): Sellable | null {
   const category = publishedCategories().find((c) => c.slug === scope);
   if (category) {
     return !category.free && category.price
-      ? { scope, kind: 'category', title: category.title, price: category.price, comingSoon: isComingSoon(category), accessDays: category.accessDays ?? null, accessEndsAt: category.accessUntil ? endOfDay(category.accessUntil) : null }
+      ? { scope, kind: 'category', title: category.title, price: category.price, comingSoon: isComingSoon(category), accessDays: category.accessDays ?? null, accessMonths: category.accessMonths ?? null, accessEndsAt: category.accessUntil ? endOfDay(category.accessUntil) : null }
       : null;
   }
   const bundle = availableBundles().find((b) => b.slug === scope);
   return bundle
-    ? { scope, kind: 'bundle', title: bundle.title, price: bundle.price, comingSoon: isBundleComingSoon(bundle), accessDays: null, accessEndsAt: null }
+    ? { scope, kind: 'bundle', title: bundle.title, price: bundle.price, comingSoon: isBundleComingSoon(bundle), accessDays: null, accessMonths: null, accessEndsAt: null }
     : null;
 }

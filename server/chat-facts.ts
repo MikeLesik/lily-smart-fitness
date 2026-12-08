@@ -13,7 +13,7 @@ import {
 } from './catalog';
 import { recipeGroups, recipes, recipesInGroup } from './recipes';
 import { articles } from './articles';
-import { duration, formatPrice, loc } from './pages/i18n';
+import { duration, formatPrice, loc, plural } from './pages/i18n';
 
 /**
  * Что помощник знает о сайте. Две части:
@@ -43,6 +43,9 @@ function videoLine(v: CatalogVideo): string {
 function accessLine(cat: CatalogCategory): string {
   if (cat.accessUntil) {
     return `до ${fullDate(cat.accessUntil)} включительно. Дата одна для всех, когда бы ни купили; до этого дня смотреть можно сколько угодно раз`;
+  }
+  if (cat.accessMonths) {
+    return `${cat.accessMonths} ${plural(cat.accessMonths, ['месяц', 'месяца', 'месяцев'], 'ru')} с момента оплаты: купила 8 декабря, смотреть можно до 8 февраля; за это время смотреть можно сколько угодно раз`;
   }
   if (cat.accessDays) return `${cat.accessDays} дн. с момента оплаты, за это время смотреть можно сколько угодно раз`;
   return 'без срока, видео остаётся в кабинете';

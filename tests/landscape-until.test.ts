@@ -238,7 +238,7 @@ describe('программа выходит частями (rolling)', () => {
 describe('настоящий каталог: «Круглые ягодицы»', () => {
   const real = realCatalog as unknown as Catalog;
 
-  it('8 тренировок, три готовы, продаётся, доступ 60 дней, новые по понедельникам и четвергам, видео горизонтальные', async () => {
+  it('8 тренировок, три готовы, продаётся, доступ 2 месяца, новые по понедельникам и четвергам, видео горизонтальные', async () => {
     setCatalogForTests(real);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
@@ -248,12 +248,13 @@ describe('настоящий каталог: «Круглые ягодицы»',
       free: false,
       rolling: true,
       landscape: true,
-      // доступ 60 дней после оплаты (решение Михаила 04.12.2026; до этого у всех до 31 января)
-      accessDays: 60,
+      // доступ 2 месяца после оплаты (Лиля и Михаил 08.12.2026; с 04.12 было 60 дней, до этого у всех до 31 января)
+      accessMonths: 2,
       releaseDays: { ru: 'по понедельникам и четвергам', en: 'every Monday and Thursday' },
       price: { amount: 6900, currency: 'eur' },
     });
     expect(c.accessUntil).toBeUndefined();
+    expect(c.accessDays).toBeUndefined();
     const mains = c.videos.filter((v) => !v.preview && !v.warmup && !v.intro);
     expect(mains).toHaveLength(8);
     // вступительное видео «Как дышать» в программе есть, тренировкой не считается
@@ -275,10 +276,13 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(mains.slice(3).map((v) => v.releaseDate)).toEqual(['2026-12-10', '2026-12-14', '2026-12-17', '2026-12-21', '2026-12-24']);
     for (const v of mains.slice(3)) expect([1, 4]).toContain(new Date(`${v.releaseDate}T12:00:00Z`).getUTCDay());
     expect(isComingSoon(c)).toBe(false);
-    expect(findSellable('glutes')).toMatchObject({ comingSoon: false, accessDays: 60, accessEndsAt: null, price: { amount: 6900 } });
+    expect(findSellable('glutes')).toMatchObject({ comingSoon: false, accessDays: null, accessMonths: 2, accessEndsAt: null, price: { amount: 6900 } });
     const ru = await page(programRu, '/programs/glutes/', 'glutes');
     expect(ru).toContain('>Круглые ягодицы</h1>');
-    expect(ru).toContain('доступ 60 дней');
+    expect(ru).toContain('доступ 2 месяца');
+    expect(ru).toContain('Одна оплата, доступ на 2 месяца');
+    expect(ru).toContain('Доступ открыт 2 месяца с момента оплаты');
+    expect(ru).not.toContain('60 дней');
     expect(ru).not.toContain('31 января');
     // фото Лили в блоке «Для кого» (поле photo в каталоге, с 04.12.2026)
     expect(c.photo).toMatchObject({
@@ -302,7 +306,9 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(ru).toContain('Сейчас открыты 3 тренировки из 8. Новые выходят по понедельникам и четвергам, следующая 10 декабря.');
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
-    expect(en).toContain('60 days of access');
+    expect(en).toContain('2 months of access');
+    expect(en).toContain('Access lasts 2 months from payment');
+    expect(en).not.toContain('60 days');
     expect(en).toContain('3 workouts of 8 are open now. New ones come out every Monday and Thursday, the next one on 10 December.');
   });
 });

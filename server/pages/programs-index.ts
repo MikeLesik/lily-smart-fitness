@@ -1,4 +1,4 @@
-import { isComingSoon, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, isComingSoon, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
 import { esc, picture } from './html';
 import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
@@ -18,7 +18,7 @@ function card(cat: CatalogCategory, lang: Lang, index: number): string {
   // «Скоро»: на месте «Купить» спокойная надпись, в мете цена и срок доступа (если он есть)
   const meta =
     (soon ? '' : `<span>${esc(countMeta(cat, lang))}</span>`) +
-    (cat.accessDays || cat.accessUntil ? `<span>${esc(accessText(cat, lang))}</span>` : '');
+    (accessTerm(cat) || cat.accessUntil ? `<span>${esc(accessText(cat, lang))}</span>` : '');
   const primary = soon
     ? // доступ уже есть (купила раньше или выдан вручную): buy.js поставит здесь «Открыть»
       `<p class="prg-soon" data-wait="${esc(cat.slug)}" data-wait-title="${esc(title)}" data-owned-class="btn-primary">${esc(t.soon)}</p>`
