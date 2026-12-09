@@ -199,16 +199,38 @@
           "captions": ["en"]
         },
         {
+          "id": "glutes-04-preview",
+          "title": {
+            "ru": "Тренировка 4: превью",
+            "en": "Workout 4: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-04",
+          "cover": "/assets/images/programs/glutes/04.jpg",
+          "provider": "stream",
+          "providerVideoId": "9ac96eb5c0d525cbf3a405f9d2ebd1a4"
+        },
+        {
           "id": "glutes-04",
           "title": {
             "ru": "Тренировка 4",
             "en": "Workout 4"
           },
-          "releaseDate": "2026-12-10",
-          "durationSec": null,
+          "description": {
+            "ru": "Со стулом и гантелью: три упражнения в два круга. Болгарские выпады с ногой на стуле, ягодичный мост спиной на стуле, сначала с гантелью, потом на одной ноге, и упражнение на среднюю ягодичную: стоя на одной ноге, корпус и вторая нога уходят в сторону и вверх.",
+            "en": "With a chair and a dumbbell: three exercises in two rounds. Bulgarian split squats with the back foot on a chair, a glute bridge with the upper back on the chair, first with a dumbbell and then on one leg, and a move for the gluteus medius: standing on one leg, the torso and the other leg go out to the side and up."
+          },
+          "equipment": {
+            "ru": "устойчивый стул (подойдёт твёрдый диван), гантель или бутылка воды на 1,5–2 литра",
+            "en": "a sturdy chair (a firm sofa works too) and a dumbbell or a 1.5–2 litre water bottle"
+          },
+          "durationSec": 1365,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/04.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "cfb9702571a0241d0aa77e248a01e08f",
+          "captions": ["en"]
         },
         {
           "id": "glutes-05",
