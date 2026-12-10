@@ -3,6 +3,7 @@
    Превью-плеер (у программы с превью каждой тренировки карточки переключают, какое превью в нём).
    Нажатие на обложку (или «Смотреть превью») берёт подписанную ссылку
    GET /api/videos/<id>/playback и ставит iframe Cloudflare Stream.
+   В браузерах Apple плеер стартует по своей кнопке (см. autoplayWorks), в остальных сам.
    Тексты сообщений приходят в data-атрибутах (язык страницы).
    ============================================ */
 
@@ -41,13 +42,35 @@
     say(text);
   }
 
+  /**
+   * Просить ли плеер стартовать самому (autoplay=true в адресе).
+   * Плеер Stream с autoplay показывает кружок загрузки, пока браузер не сообщит canplay, и только после отказа
+   * в автозапуске рисует свою кнопку. Браузеры Apple (все на iPhone и iPad, Safari на Mac) видео со звуком
+   * во фрейме с другого адреса сами не запускают, а iPhone до нажатия внутри плеера может его и не буферизовать:
+   * кружок тогда висит вечно, кнопки нет (так было у Михаила на iPhone, 10.12.2026). Там автозапуск не просим:
+   * плеер сразу показывает обложку с кнопкой, как в кабинете. В остальных браузерах нажатие на обложку
+   * страницы считается и для плеера, видео стартует само.
+   */
+  function autoplayWorks() {
+    var ua = navigator.userAgent || '';
+    if (/iP(hone|ad|od)/.test(ua)) return false;
+    // iPad представляется компьютером Mac, выдаёт его только экран с касаниями
+    if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return false;
+    // Safari на Mac: в строке есть Safari, но нет Chrome, Edge, Opera и Android
+    if (/Safari\//.test(ua) && !/Chrom(e|ium)\/|Edg\/|OPR\/|Android/.test(ua)) return false;
+    return true;
+  }
+
   function withParams(url) {
     var poster = box.getAttribute('data-poster');
-    var params = 'autoplay=true' + (poster ? '&poster=' + encodeURIComponent(location.origin + poster) : '');
+    var params = [];
+    if (autoplayWorks()) params.push('autoplay=true');
+    if (poster) params.push('poster=' + encodeURIComponent(location.origin + poster));
     // Английская страница: английские субтитры включены сразу у превью, где они есть (data-captioned: id через пробел)
     var captioned = (box.getAttribute('data-captioned') || '').split(' ');
-    if (document.documentElement.lang === 'en' && captioned.indexOf(box.getAttribute('data-preview')) !== -1) params += '&defaultTextTrack=en';
-    return url + (url.indexOf('?') === -1 ? '?' : '&') + params;
+    if (document.documentElement.lang === 'en' && captioned.indexOf(box.getAttribute('data-preview')) !== -1) params.push('defaultTextTrack=en');
+    if (!params.length) return url;
+    return url + (url.indexOf('?') === -1 ? '?' : '&') + params.join('&');
   }
 
   function play() {
