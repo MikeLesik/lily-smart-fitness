@@ -57,6 +57,6 @@ STREAM_SIGNING_KEY_ID = "5ea2aea08a2bbcf92c632d8f13322492"
 # Пусто = кошельки выключены. Домен lily.coach зарегистрирован в Stripe 02.12.2026 (Settings, Payment method domains),
 # Google Pay включён там же в Settings, Payment methods (настройка общая с Restore Lab).
 STRIPE_PUBLISHABLE_KEY = "pk_live_51U3jgvRK02VsNQXDDvPEvxDbAjoxIiO9eRCz0XbbO302k8EoJCDlcBKdIvbvitnZAzEtoNnnfJRK6XG8VuIHIXwH005W414LS1"
-# Письма-цепочки (server/email-chains.ts): "on" только по слову Михаила «включай письма», после того как Лиля прочитает
-# письма (docs/PLAN-DEC-2026.md, этап B3). До этого "off": код лежит выключенным, в базу цепочка не пишет.
-EMAIL_CHAINS = "off"
+# Письма-цепочки (server/email-chains.ts): включены 10.12.2026 по слову Михаила «Всю цепочку» (docs/PLAN-DEC-2026.md, этап B3).
+# "off" выключает все семь писем сразу: в базу цепочка тогда не пишет, письма не уходят.
+EMAIL_CHAINS = "on"
