@@ -12,6 +12,8 @@ export default defineConfig(async () => {
         miniflare: {
           compatibilityDate: '2026-11-01',
           d1Databases: ['DB'],
+          // Память Worker lily-monitor (monitor-worker/), для tests/monitor-worker.test.ts
+          kvNamespaces: ['MONITOR_STATE'],
           bindings: {
             TEST_MIGRATIONS: migrations,
             AUTH_SECRET: 'test-secret',

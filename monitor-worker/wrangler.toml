@@ -1,0 +1,38 @@
+# Worker lily-monitor: часы и сторож lily.coach (код в src/, логика и тесты описаны в src/monitor.ts).
+# Раз в 15 минут открывает главную, /programs/, /api/catalog и /api/health; о сбое пишет в Telegram получателям «Сбои».
+# Это отдельный Worker, не часть Pages: пуш в main его не выкладывает. Выкладка руками из корня репозитория:
+#   npm run monitor:deploy
+# Журнал запусков: npm run monitor:tail (вживую) или дашборд Cloudflare, Workers & Pages, lily-monitor.
+# Секрет один, TELEGRAM_BOT_TOKEN (тот же ключ бота уведомлений, что у сайта), записывает владелец:
+#   pbpaste | npx wrangler secret put TELEGRAM_BOT_TOKEN --config monitor-worker/wrangler.toml
+# Подробности и разбор сбоев: docs/RUNBOOK.md.
+
+name = "lily-monitor"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+# Запросы к сайту идут как с улицы, через обычный вход Cloudflare, а не коротким путём внутри аккаунта.
+compatibility_flags = ["global_fetch_strictly_public"]
+# Своего адреса у Worker нет: его запускает только расписание.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Журнал запусков хранится в Cloudflare (Workers Logs): по строке на запуск.
+[observability]
+enabled = true
+
+[vars]
+SITE = "https://lily.coach"
+
+# Боевая база сайта. Worker только читает из неё список получателей «Сбои» (таблица notify_chats).
+[[d1_databases]]
+binding = "DB"
+database_name = "lily-coach"
+database_id = "df64e374-3c9a-40a6-ac2e-b569498ec658"
+
+# Память между запусками: идёт ли сбой, последний список получателей, проверен ли ключ бота.
+[[kv_namespaces]]
+binding = "STATE"
+id = "a9a1e9d427124afcbf6224d0f472e0af"

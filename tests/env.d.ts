@@ -17,6 +17,8 @@ declare namespace Cloudflare {
     POSTHOG_KEY?: string;
     POSTHOG_HOST?: string;
     TEST_MIGRATIONS: import('@cloudflare/vitest-plugin').D1Migration[];
+    /** KV для тестов Worker lily-monitor (monitor-worker/). */
+    MONITOR_STATE: KVNamespace;
   }
 }
 

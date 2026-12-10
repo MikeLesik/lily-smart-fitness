@@ -13,7 +13,9 @@
     "db:backup": "sh scripts/backup-db.sh",
     "indexnow": "node scripts/indexnow.mjs",
     "check:seo": "node scripts/check-seo.mjs",
-    "captions": "node scripts/captions.mjs"
+    "captions": "node scripts/captions.mjs",
+    "monitor:deploy": "wrangler deploy --config monitor-worker/wrangler.toml",
+    "monitor:tail": "wrangler tail --config monitor-worker/wrangler.toml --format pretty"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.1",

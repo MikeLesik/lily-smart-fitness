@@ -8,7 +8,7 @@ import { hit } from '../../server/ratelimit';
 const CHAINS_EVERY_SEC = 840;
 
 /**
- * Часы писем-цепочек: у Pages нет расписания, а монитор открывает /api/health раз в 15 минут.
+ * Часы писем-цепочек: у Pages нет расписания, а Worker lily-monitor (monitor-worker/) открывает /api/health раз в 15 минут.
  * Выключенная цепочка (EMAIL_CHAINS не on или не боевой сайт) не трогает даже счётчик.
  */
 async function emailChainsTick(env: Env, origin: string): Promise<void> {
@@ -26,7 +26,8 @@ async function emailChainsTick(env: Env, origin: string): Promise<void> {
 }
 
 /**
- * GET → 200 { ok: true } или 503 { ok: false, failed: [...] }. Для внешней проверки «сайт жив» (.github/workflows/monitor.yml).
+ * GET → 200 { ok: true } или 503 { ok: false, failed: [...] }. Для проверки «сайт жив»: Worker lily-monitor
+ * (monitor-worker/, раз в 15 минут) и запасной монитор GitHub (.github/workflows/monitor.yml, несколько раз в сутки).
  * Проверяет базу и то, что заданы ключи, без которых не работают вход, видео и оплата. Значений не отдаёт.
  * Заодно на боевом сайте проверяет бота уведомлений (не чаще раза в 10 минут, после ответа): если вебхук не на этот
  * сайт, бот настраивается заново (server/telegram.ts, ensureBot). Так бот готов без захода в админку.
