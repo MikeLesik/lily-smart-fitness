@@ -200,12 +200,50 @@ describe('страница программы «скоро»', () => {
     expect(html).toContain('id="buy"');
   });
 
-  it('JSON-LD: Product без Offer', async () => {
+  // Google принимает Product только с offers, review или aggregateRating (Search Console 12.12.2026:
+  // «Описания товара», критическая ошибка у «Послеродового восстановления»). Купить программу «Скоро» нельзя,
+  // отзывов о ней нет, поэтому её страница в разметке обычная страница, не товар.
+  it('JSON-LD: страница программы «Скоро» не называет себя товаром', async () => {
     withoutVideos();
-    const html = await (await page(programRu, 'yagodicy', '/programs/yagodicy/')).text();
-    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
-    expect(ld['@type']).toBe('Product');
-    expect(ld.offers).toBeUndefined();
+    for (const [handler, path, lang] of [
+      [programRu, '/programs/yagodicy/', 'ru'],
+      [programEn, '/en/programs/yagodicy/', 'en'],
+    ] as const) {
+      const html = await (await page(handler, 'yagodicy', path)).text();
+      const raw = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1];
+      const ld = JSON.parse(raw);
+      expect(ld['@type']).toBe('WebPage');
+      expect(ld.url).toBe(`https://lily.coach${path}`);
+      expect(ld.inLanguage).toBe(lang);
+      expect(ld.name).toBeTruthy();
+      expect(ld.description).toBeTruthy();
+      expect(ld.primaryImageOfPage.url).toMatch(/^https:\/\/lily\.coach\/assets\/images\/programs\//);
+      expect(raw).not.toContain('Product');
+      expect(raw).not.toContain('Offer');
+    }
+  });
+
+  it('JSON-LD: любая страница программы с Product несёт offers', async () => {
+    const next = structuredClone(fixture);
+    next.categories.find((c) => c.slug === 'postpartum')!.salesPaused = true;
+    setCatalogForTests(next);
+    let products = 0;
+    for (const c of catalog.categories.filter((x) => !x.free && x.published !== false)) {
+      for (const [handler, prefix] of [[programRu, ''], [programEn, '/en']] as const) {
+        const res = await page(handler, c.slug, `${prefix}/programs/${c.slug}/`);
+        if (res.status !== 200) continue;
+        const ld = JSON.parse((await res.text()).match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
+        if (ld['@type'] !== 'Product') {
+          expect(isComingSoon(c)).toBe(true);
+          continue;
+        }
+        products += 1;
+        expect(isComingSoon(c)).toBe(false);
+        expect(ld.offers['@type']).toBe('Offer');
+        expect(ld.offers.availability).toBe('https://schema.org/InStock');
+      }
+    }
+    expect(products).toBeGreaterThan(0);
   });
 
   it('EN: Coming soon, без Buy', async () => {
