@@ -668,27 +668,35 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
       `<meta property="product:price:amount" content="${schemaPrice(price)}">\n` +
       `<meta property="product:price:currency" content="${esc(price.currency.toUpperCase())}">\n` +
       `<link rel="preload" as="image" type="image/webp" href="${esc(cover.replace(/\.jpe?g$/i, '.webp'))}" fetchpriority="high">`,
-    structuredData: {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: title,
-      description,
-      image,
-      url,
-      brand: { '@type': 'Brand', name: 'Lily' },
-      // «Скоро»: купить нельзя, поэтому без Offer (PreOrder обещал бы заказ, которого нет)
-      ...(soon
-        ? {}
-        : {
-            offers: {
-              '@type': 'Offer',
-              url,
-              price: schemaPrice(price),
-              priceCurrency: price.currency.toUpperCase(),
-              availability: 'https://schema.org/InStock',
-            },
-          }),
-    },
+    // Google принимает Product только с offers, review или aggregateRating (Search Console 12.12.2026, «Описания товара»).
+    // «Скоро»: купить нельзя (PreOrder обещал бы заказ, которого нет), отзывов о самой программе нет,
+    // поэтому такая страница в разметке обычная страница. Продажа открылась: разметка товара с ценой возвращается сама.
+    structuredData: soon
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: title,
+          description,
+          url,
+          inLanguage: lang,
+          primaryImageOfPage: { '@type': 'ImageObject', url: image },
+        }
+      : {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: title,
+          description,
+          image,
+          url,
+          brand: { '@type': 'Brand', name: 'Lily' },
+          offers: {
+            '@type': 'Offer',
+            url,
+            price: schemaPrice(price),
+            priceCurrency: price.currency.toUpperCase(),
+            availability: 'https://schema.org/InStock',
+          },
+        },
     current: 'program',
     body,
     withPlayer: !soon,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Проверка того, что поиск видит сайт как надо: robots.txt, карта сайта и каждая страница из неё
-// (ответ 200 без перенаправления, нет noindex, canonical на себя, заголовок и описание, язык),
+// (ответ 200 без перенаправления, нет noindex, canonical на себя, заголовок и описание, язык, разметка товара с ценой),
 // закрытые от поиска страницы, перенаправление служебного адреса pages.dev, llms.txt, 404.
 // Только чтение. Запуск: npm run check:seo [-- https://lily.coach]
 // Печатает OK или FAIL по каждой проверке; код выхода 1, если был хоть один FAIL.
@@ -39,6 +39,25 @@ function tagAttr(html, tag, keyAttr, keyValue, wantAttr) {
   return null;
 }
 
+/** Все объекты разметки schema.org указанного типа на странице, вложенные тоже. Сломанный JSON возвращает null. */
+function structuredOfType(html, type) {
+  const found = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object') return;
+    if ([].concat(node['@type'] || []).includes(type)) found.push(node);
+    Object.values(node).forEach(walk);
+  };
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)) {
+    try {
+      walk(JSON.parse(m[1]));
+    } catch {
+      return null;
+    }
+  }
+  return found;
+}
+
 function noindexOf(res) {
   const header = res.headers.get('x-robots-tag') || '';
   const meta = tagAttr(res.body, 'meta', 'name', 'robots', 'content') || '';
@@ -75,6 +94,10 @@ async function checkPage(loc) {
   const lang = (res.body.match(/<html\b[^>]*\blang="([^"]+)"/i) || [])[1] || '';
   const wantLang = path.startsWith('/en/') ? 'en' : 'ru';
   if (lang !== wantLang) problems.push(`lang="${lang}", ожидался ${wantLang}`);
+  // Google: товар без offers, review и aggregateRating это критическая ошибка «Описания товара» (Search Console, 12.12.2026)
+  const products = structuredOfType(res.body, 'Product');
+  if (products === null) problems.push('разметка ld+json не читается как JSON');
+  else if (products.some((p) => !p.offers && !p.review && !p.aggregateRating)) problems.push('Product без offers, review и aggregateRating');
   if (problems.length) fail(path, problems.join('; '));
   else ok(`${path}  ${title.trim().slice(0, 60)}`);
 }
