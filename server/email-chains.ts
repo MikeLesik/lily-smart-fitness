@@ -20,7 +20,9 @@ import { esc } from './pages/html';
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
  *
  * Семь писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили».
- * Служебные купившим (start-nudge, new-workout, access-ending) всем, кто не отписался (решение 2 Михаила).
+ * Служебные (start-nudge, new-workout, access-ending) всем, у кого есть доступ к программе и кто не отписался
+ * (решение 2 Михаила). Доступ это оплата на сайте или ручная выдача: вручную доступ получают и те, кто платит
+ * переводом, например в рублях (Михаил 14.12.2026: «все у кого есть доступ должны получать письма»).
  * Тексты в content/emails.json, здесь только правила: кому, когда и что подставить.
  *
  * Часы: GET /api/health (раз в 15 минут его открывает монитор) зовёт runEmailChains не чаще раза в 14 минут.
@@ -284,6 +286,11 @@ const USER_COLS = `u.id, u.email, u.locale, (SELECT GROUP_CONCAT(l.letter, ',') 
 const NOT_RECENT = `NOT EXISTS (SELECT 1 FROM email_log r WHERE r.user_id = u.id AND r.sent_at > ?1 - ${GAP_SEC})`;
 /** Служебным: не отписалась (и галочка, если SERVICE_NEEDS_CONSENT). */
 const SERVICE_OK = SERVICE_NEEDS_CONSENT ? 'u.unsubscribed_at IS NULL AND u.marketing_consent = 1' : 'u.unsubscribed_at IS NULL';
+/**
+ * Право, которое считается доступом к программе: оплата на сайте (stripe, сюда же активированный подарок) и ручная
+ * выдача (manual). Право на бесплатный урок (free) доступом к программе не считается.
+ */
+const ACCESS_SOURCE = "e.source IN ('stripe', 'manual')";
 
 function localeOf(locale: string): Lang {
   return locale === 'en' ? 'en' : 'ru';
@@ -336,12 +343,12 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   return out;
 }
 
-/** start-nudge: купила (право stripe) 3 дня назад, а основных видео программы ещё не открывала. */
+/** start-nudge: доступ открыт 3 дня назад (оплата или ручная выдача), а основных видео программы ещё не открывала. */
 async function nudgeCandidates(env: Env, now: number): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, e.scope, e.created_at AS granted_at
      FROM entitlements e JOIN users u ON u.id = e.user_id
-     WHERE e.source = 'stripe' AND e.status = 'active' AND (e.expires_at IS NULL OR e.expires_at > ?1)
+     WHERE ${ACCESS_SOURCE} AND e.status = 'active' AND (e.expires_at IS NULL OR e.expires_at > ?1)
        AND e.created_at <= ?1 - ${NUDGE_AFTER} AND e.created_at > ?1 - ${NUDGE_AFTER + NUDGE_WINDOW}
        AND ${SERVICE_OK} AND ${NOT_RECENT}
      ORDER BY e.created_at`,
@@ -376,7 +383,7 @@ function findMainVideo(id: string): { cat: CatalogCategory; video: CatalogVideo 
   return null;
 }
 
-/** new-workout: о видео из known_videos с announce = 1 тем, чьё действующее право stripe старше появления видео. */
+/** new-workout: о видео из known_videos с announce = 1 тем, чей действующий доступ к программе старше появления видео. */
 async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
   const { results: videos } = await env.DB.prepare(
     `SELECT video_id, first_seen_at FROM known_videos
@@ -394,7 +401,7 @@ async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]>
     const { results } = await env.DB.prepare(
       `SELECT ${USER_COLS} FROM users u
        WHERE ${SERVICE_OK} AND ${NOT_RECENT}
-         AND EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id = u.id AND e.scope = ?2 AND e.source = 'stripe'
+         AND EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id = u.id AND e.scope = ?2 AND ${ACCESS_SOURCE}
                      AND e.status = 'active' AND (e.expires_at IS NULL OR e.expires_at > ?1) AND e.created_at < ?3)`,
     )
       .bind(now, found.cat.slug, v.first_seen_at)
@@ -408,14 +415,14 @@ async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]>
 }
 
 /**
- * access-ending: действующее право stripe со сроком, до конца 7 дней или меньше. Не пишем, если доступ к этой программе
+ * access-ending: действующий доступ к программе со сроком, до конца 7 дней или меньше. Не пишем, если доступ к этой программе
  * продлён другим правом (новая покупка, ручная выдача, старое «all»): тогда он не кончается.
  */
 async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, e.id AS right_id, e.scope, e.expires_at
      FROM entitlements e JOIN users u ON u.id = e.user_id
-     WHERE e.source = 'stripe' AND e.status = 'active' AND e.expires_at IS NOT NULL
+     WHERE ${ACCESS_SOURCE} AND e.status = 'active' AND e.expires_at IS NOT NULL
        AND e.expires_at > ?1 AND e.expires_at <= ?1 + ${ENDING_BEFORE}
        AND NOT EXISTS (SELECT 1 FROM entitlements x WHERE x.user_id = e.user_id AND x.id <> e.id AND x.status = 'active'
                        AND (x.scope = e.scope OR x.scope = 'all') AND (x.expires_at IS NULL OR x.expires_at > e.expires_at))

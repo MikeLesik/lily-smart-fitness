@@ -468,7 +468,7 @@ describe('админка: письма', () => {
     expect(text(rows[0].querySelector('.adm-row-title'))).toBe('Твой бесплатный урок ждёт в кабинете');
     expect(text(rows[0].querySelector('.adm-row-sub'))).toBe('советы · через день после бесплатного урока · последнее 5 дек');
     expect(text(rows[0].querySelector('.adm-row-side'))).toBe('4ушло');
-    expect(text(rows[1].querySelector('.adm-row-sub'))).toBe('служебное · через 3 дня после покупки, если не начала');
+    expect(text(rows[1].querySelector('.adm-row-sub'))).toBe('служебное · через 3 дня после открытия доступа, если не начала');
     expect(text(rows[1].querySelector('.adm-row-side'))).toBe('0ушло');
     expect(rows.map((r) => Array.from(r.querySelectorAll('button')).map((b) => text(b)))).toEqual([
       ['Текст', 'Отправить мне пробное'],
