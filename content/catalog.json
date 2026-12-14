@@ -233,16 +233,38 @@
           "captions": ["en"]
         },
         {
+          "id": "glutes-05-preview",
+          "title": {
+            "ru": "Тренировка 5: превью",
+            "en": "Workout 5: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-05",
+          "cover": "/assets/images/programs/glutes/05.jpg",
+          "provider": "stream",
+          "providerVideoId": "347b8198fbf688a6051f7496b7fbc624"
+        },
+        {
           "id": "glutes-05",
           "title": {
             "ru": "Тренировка 5",
             "en": "Workout 5"
           },
-          "releaseDate": "2026-12-14",
-          "durationSec": null,
+          "description": {
+            "ru": "С резинкой и гантелью, у опоры: три упражнения в два круга. Наклон на одной ноге с отведением таза назад, приседания с резинкой выше колен и гантелью у груди, отведение прямой ноги назад и в сторону с резинкой на голенях. В начале и между кругами подъёмы на носки.",
+            "en": "With a band and a dumbbell, by a support: three exercises in two rounds. Single-leg hip hinge holding on to a chair, squats with the band above the knees and a dumbbell at the chest, straight-leg raise back and out with the band on the shins. Calf raises at the start and between the rounds."
+          },
+          "equipment": {
+            "ru": "фитнес-резинка лёгкая или средняя, гантель или бутылка воды (можно без веса), стул или стена для опоры",
+            "en": "a light or medium resistance band, a dumbbell or a water bottle (or no weight), a chair or a wall for support"
+          },
+          "durationSec": 1436,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/05.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "caa1d21844a9336e2a377ec011f0dd52",
+          "captions": ["en"]
         },
         {
           "id": "glutes-06",
