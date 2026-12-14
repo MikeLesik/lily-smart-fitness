@@ -311,26 +311,78 @@ describe('надёжность запуска', () => {
   });
 });
 
-describe('служебные письма купившим', () => {
+describe('служебные письма тем, у кого есть доступ к программе', () => {
   it('start-nudge только тем, у кого нет прогресса', async () => {
     const fresh = await buyer('postpartum', T0);
     const started = await buyer('postpartum', T0);
     await progress(started.id, 'postpartum-01');
     const previewOnly = await buyer('postpartum', T0);
     await progress(previewOnly.id, 'postpartum-01-preview');
+    // Доступ выдан вручную (оплата переводом, в рублях): письма идут так же, как купившей на сайте (Михаил 14.12.2026)
     const manual = await user();
     await right(manual.id, 'postpartum', 'manual', T0, { expiresAt: T0 + 30 * DAY });
 
     await run(T0 + 2 * DAY);
     expect(sent).toHaveLength(0);
     await run(T0 + 3 * DAY + 60);
-    expect(sent.map((s) => s.to[0]).sort()).toEqual([fresh.email, previewOnly.email].sort());
+    expect(sent.map((s) => s.to[0]).sort()).toEqual([fresh.email, previewOnly.email, manual.email].sort());
+    expect(Object.keys(await logged(manual.id))).toEqual(['start-nudge:postpartum']);
     expect(Object.keys(await logged(fresh.id))).toEqual(['start-nudge:postpartum']);
     expect(sent[0].subject).toBe(subjectOf('start-nudge').replace(/«[^»]+»/, '«Послеродовое восстановление»'));
     expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=start-nudge#/c/postpartum`);
     expect(sent[0].text).toContain('«Тренировка 1»');
     for (let d = 4; d <= 10; d++) await run(T0 + d * DAY);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('доступ выдан вручную: новая тренировка и конец доступа приходят так же; бесплатный урок служебных писем не даёт', async () => {
+    const catalog = rollingPostpartum(5);
+    setCatalogForTests(catalog);
+    const manual = await user();
+    const rightId = await right(manual.id, 'postpartum', 'manual', T0 - 10 * DAY, { expiresAt: T0 + 20 * DAY });
+    await progress(manual.id, 'postpartum-01');
+    // Только бесплатный урок: доступа к программе нет
+    const freeOnly = await user();
+    await right(freeOnly.id, 'free', 'free', T0 - 10 * DAY);
+    // Ручной доступ отозван
+    const revoked = await user();
+    await right(revoked.id, 'postpartum', 'manual', T0 - 10 * DAY, { expiresAt: T0 + 20 * DAY, status: 'revoked' });
+    // Отписалась от писем
+    const gone = await user({ unsubscribedAt: T0 - DAY });
+    await right(gone.id, 'postpartum', 'manual', T0 - 10 * DAY, { expiresAt: T0 + 20 * DAY });
+    // Доступ выдан после выхода тренировки: о ней письма нет
+    const late = await user();
+    await right(late.id, 'postpartum', 'manual', T0 + DAY + HOUR, { expiresAt: T0 + 40 * DAY });
+    await progress(late.id, 'postpartum-01');
+
+    await run(T0);
+    expect(sent).toHaveLength(0);
+
+    // Вышла шестая тренировка
+    const next = structuredClone(catalog);
+    const v6 = next.categories.find((c) => c.slug === 'postpartum')!.videos.find((v) => v.id === 'postpartum-06')!;
+    v6.providerVideoId = 'aaaa0000bbbb1111cccc2222dddd3333';
+    v6.durationSec = 780;
+    setCatalogForTests(next);
+    await run(T0 + DAY);
+    await run(T0 + 2 * DAY);
+    expect(sent.map((s) => s.to[0])).toEqual([manual.email]);
+    expect(Object.keys(await logged(manual.id))).toEqual(['new-workout:postpartum-06']);
+    expect(sent[0].text).toContain('«Тренировка 6»');
+
+    // Доступ до T0 + 20 дней: письмо о конце доступа за 7 дней, один раз
+    await run(T0 + 12 * DAY);
+    expect(sent).toHaveLength(1);
+    await run(T0 + 13 * DAY + 60);
     expect(sent).toHaveLength(2);
+    expect(sent[1].to).toEqual([manual.email]);
+    expect(Object.keys(await logged(manual.id))).toEqual(['new-workout:postpartum-06', `access-ending:${rightId}`]);
+    for (let d = 14; d <= 21; d++) await run(T0 + d * DAY);
+    expect(sent).toHaveLength(2);
+    expect(await logged(freeOnly.id)).toEqual({});
+    expect(await logged(revoked.id)).toEqual({});
+    expect(await logged(gone.id)).toEqual({});
+    expect(await logged(late.id)).toEqual({});
   });
 
   it('первый запуск записывает готовые видео без объявления; новое видео объявляется купившим раньше него', async () => {
