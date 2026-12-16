@@ -686,33 +686,41 @@
           "items": {
             "ru": [
               "говяжьи кости с мясом, 1–1,5 кг",
-              "1 морковь",
-              "1 луковица",
               "вода, 3–4 л",
-              "соль",
-              "по желанию: лавровый лист, перец горошком, зелень"
+              "1 луковица",
+              "сельдерей",
+              "4 зубчика чеснока",
+              "лавровый лист",
+              "чёрный перец горошком",
+              "соль, 2 столовые ложки"
             ],
             "en": [
               "beef bones with some meat, 1–1.5 kg",
-              "1 carrot",
-              "1 onion",
               "water, 3–4 l",
-              "salt",
-              "optional: bay leaf, peppercorns, herbs"
+              "1 onion",
+              "celery",
+              "4 cloves of garlic",
+              "a bay leaf",
+              "black peppercorns",
+              "salt, 2 tablespoons"
             ]
           }
         }
       ],
       "steps": {
         "ru": [
-          "Залей кости холодной водой, доведи до кипения и сними пену.",
-          "Добавь морковь и луковицу, убавь огонь и вари на очень слабом огне не меньше 8 часов: так бульон получится густым.",
-          "В конце посоли и процеди. Храни в холодильнике 3–4 дня или заморозь порциями."
+          "Залей кости холодной водой, доведи до кипения и поменяй воду (желательно, но можно просто снять пену).",
+          "После того как закипит с новой водой, убавь огонь и вари на очень слабом огне не менее 8 часов: так бульон получится густым.",
+          "В самом конце, примерно за 1,5 часа до окончания, положи в бульон луковицу, сельдерей, 4 зубчика чеснока, лавровый лист, несколько шариков чёрного перца, посоли (2 столовые ложки).",
+          "Перелей через сито в стеклянные контейнеры, оставь остывать на ночь, утром поставь в холодильник. Через пару часов жир начнёт подниматься наверх, его можно будет снять.",
+          "Храни в холодильнике 3–4 дня или заморозь."
         ],
         "en": [
-          "Cover the bones with cold water, bring to the boil and skim off the foam.",
-          "Add the carrot and onion, turn the heat right down and simmer very gently for at least 8 hours: that is what makes the broth thick.",
-          "Season with salt at the end and strain. Keep in the fridge for 3–4 days or freeze in portions."
+          "Cover the bones with cold water, bring to the boil and change the water (best, but you can simply skim off the foam instead).",
+          "Once it boils again with the fresh water, turn the heat right down and simmer very gently for at least 8 hours: that is what makes the broth thick.",
+          "At the very end, about 1.5 hours before it is done, add an onion, celery, 4 cloves of garlic, a bay leaf and a few black peppercorns, and season with salt (2 tablespoons).",
+          "Strain through a sieve into glass containers, leave to cool overnight and put them in the fridge in the morning. After a couple of hours the fat will rise to the top and you can lift it off.",
+          "Keep in the fridge for 3–4 days or freeze."
         ]
       }
     },
