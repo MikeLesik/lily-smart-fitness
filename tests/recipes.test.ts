@@ -80,7 +80,7 @@ describe('GET /recipes/', () => {
     for (const g of recipeGroups) expect(html).toContain(`>${g.title.ru}</h2>`);
     for (const r of recipes) {
       expect(html).toContain(`href="/recipes/${r.slug}/"`);
-      expect(html).toContain(`/assets/images/recipes/${r.slug}-400.webp?v=1`);
+      expect(html).toContain(`/assets/images/recipes/${r.slug}-400.webp?v=${r.photo.v ?? 1}`);
     }
     expect(html).not.toContain('noindex');
     // в шапке «Рецепты», на странице раздела отмечены текущими
