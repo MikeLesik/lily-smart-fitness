@@ -674,6 +674,16 @@
         "height": 900,
         "v": 2
       },
+      "stepPhoto": {
+        "step": 4,
+        "name": "formy",
+        "width": 720,
+        "height": 540,
+        "caption": {
+          "ru": "Бульон после холодильника: жир поднялся наверх",
+          "en": "The broth after the fridge: the fat has risen to the top"
+        }
+      },
       "title": {
         "ru": "Бульон на костях",
         "en": "Bone broth"

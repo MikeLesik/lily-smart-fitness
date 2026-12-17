@@ -57,6 +57,13 @@ describe('данные рецептов', () => {
       }
       // Фото 4:5
       expect(r.photo.width * 5, r.slug).toBe(r.photo.height * 4);
+      // Фото внутри рецепта: у существующего шага, с подписью на обоих языках
+      if (r.stepPhoto) {
+        expect(r.stepPhoto.step, r.slug).toBeGreaterThanOrEqual(1);
+        expect(r.stepPhoto.step, r.slug).toBeLessThanOrEqual(r.steps.ru.length);
+        expect(r.stepPhoto.name, r.slug).toMatch(/^[a-z0-9-]+$/);
+        expect(r.stepPhoto.caption.ru && r.stepPhoto.caption.en, r.slug).toBeTruthy();
+      }
     }
   });
 
@@ -155,6 +162,26 @@ describe('GET /recipes/<slug>/', () => {
     const r = recipes.find((x) => x.ingredients.length > 1)!;
     const html = await text(await call(recipeRu, { path: `/recipes/${r.slug}/`, params: { slug: r.slug }, env }));
     for (const b of r.ingredients) expect(html).toContain(`<h3 class="rcp-h3">${b.title!.ru}</h3>`);
+  });
+
+  it('фото внутри рецепта: под текстом своего шага, с подписью, в разметке у этого шага (бульон, 17.12.2026)', async () => {
+    const r = recipes.find((x) => x.slug === 'bulon-na-kostyah')!;
+    expect(r.stepPhoto).toMatchObject({ step: 4, name: 'formy', width: 720, height: 540 });
+    const html = await text(await call(recipeRu, { path: `/recipes/${r.slug}/`, params: { slug: r.slug }, env }));
+    const items = html.match(/<ol class="rcp-steps">(.*?)<\/ol>/s)![1].split('<li>').slice(1);
+    expect(items).toHaveLength(r.steps.ru.length);
+    items.forEach((li, i) => expect(li.includes('rcp-step-figure'), `шаг ${i + 1}`).toBe(i === 3));
+    expect(items[3]).toContain('<source type="image/webp" srcset="/assets/images/recipes/bulon-na-kostyah-formy.webp?v=1">');
+    expect(items[3]).toContain('alt="Бульон после холодильника: жир поднялся наверх" width="720" height="540" loading="lazy"');
+    expect(items[3]).toContain('<figcaption class="rcp-step-caption">Бульон после холодильника: жир поднялся наверх</figcaption>');
+    const steps = ld(html).recipeInstructions as { image?: string }[];
+    expect(steps[3].image).toBe('https://lily.coach/assets/images/recipes/bulon-na-kostyah-formy.jpg?v=1');
+    expect(steps.filter((s) => s.image)).toHaveLength(1);
+    const en = await text(await call(recipeEn, { path: `/en/recipes/${r.slug}/`, params: { slug: r.slug }, env }));
+    expect(en).toContain('<figcaption class="rcp-step-caption">The broth after the fridge: the fat has risen to the top</figcaption>');
+    // у рецепта без такого фото фигуры нет
+    const plain = await text(await call(recipeRu, { path: '/recipes/omlet-pulyar/', params: { slug: 'omlet-pulyar' }, env }));
+    expect(plain).not.toContain('rcp-step-figure');
   });
 
   it('EN: всё по-английски, ссылки на английские страницы', async () => {

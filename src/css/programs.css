@@ -1594,6 +1594,32 @@ a.prg-item:hover .prg-item-title {
   font-weight: 600;
 }
 
+/* Фото внутри рецепта, под текстом своего шага */
+.rcp-step-figure {
+  max-width: 28rem;
+  margin-top: 0.75rem;
+}
+
+.rcp-step-photo {
+  display: block;
+}
+
+.rcp-step-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  background: var(--blush);
+}
+
+.rcp-step-caption {
+  margin-top: 0.5rem;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
 .rcp-more .prg-note {
   margin-top: 0.5rem;
 }
