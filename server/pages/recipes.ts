@@ -3,6 +3,7 @@ import {
   recipeGroups,
   recipePhoto,
   recipePostUrl,
+  recipeStepPhoto,
   recipes,
   recipesInGroup,
   type Recipe,
@@ -131,8 +132,27 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
     })
     .join('');
 
+  // Фото внутри рецепта стоит под текстом своего шага
+  const stepPhoto = recipeStepPhoto(r);
+  const stepCaption = r.stepPhoto ? loc(r.stepPhoto.caption, lang) : '';
+  const stepFigure =
+    stepPhoto && r.stepPhoto
+      ? `<figure class="rcp-step-figure">` +
+        picture({
+          src: stepPhoto,
+          alt: stepCaption,
+          width: r.stepPhoto.width,
+          height: r.stepPhoto.height,
+          className: 'rcp-step-img',
+          pictureClass: 'rcp-step-photo',
+        }) +
+        `<figcaption class="rcp-step-caption">${esc(stepCaption)}</figcaption>` +
+        `</figure>`
+      : '';
   const method = steps.length
-    ? `<ol class="rcp-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`
+    ? `<ol class="rcp-steps">${steps
+        .map((s, i) => `<li>${esc(s)}${r.stepPhoto?.step === i + 1 ? stepFigure : ''}</li>`)
+        .join('')}</ol>`
     : r.video
       ? `<p class="prg-lead rcp-steps-video">${esc(t.recipeStepsVideo)}</p>`
       : '';
@@ -214,7 +234,15 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
       recipeCategory: groupTitle(r, lang),
       ...(yieldText ? { recipeYield: yieldText } : {}),
       recipeIngredient: ingredientList,
-      ...(steps.length ? { recipeInstructions: steps.map((s) => ({ '@type': 'HowToStep', text: s })) } : {}),
+      ...(steps.length
+        ? {
+            recipeInstructions: steps.map((s, i) => ({
+              '@type': 'HowToStep',
+              text: s,
+              ...(stepPhoto && r.stepPhoto?.step === i + 1 ? { image: `${SITE}${stepPhoto}` } : {}),
+            })),
+          }
+        : {}),
     },
     current: 'recipes',
     body,

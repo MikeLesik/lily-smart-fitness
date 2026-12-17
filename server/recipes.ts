@@ -38,6 +38,11 @@ export interface Recipe {
    * v: версия в адресе (?v=), по умолчанию 1; новое фото под прежним именем = v на единицу больше, иначе браузер покажет старое.
    */
   photo: { width: number; height: number; v?: number };
+  /**
+   * Фото внутри рецепта, под текстом шага step (считая с 1): /assets/images/recipes/<slug>-<name>.jpg, рядом .webp,
+   * без увеличения. caption: подпись под фото, она же alt. v как у photo.
+   */
+  stepPhoto?: { step: number; name: string; width: number; height: number; v?: number; caption: Localized };
   title: Localized;
   intro: Localized;
   yield?: Localized;
@@ -70,6 +75,12 @@ export function recipesInGroup(group: RecipeGroupId): Recipe[] {
 
 export function recipePhoto(r: Recipe, small = false): string {
   return `/assets/images/recipes/${r.slug}${small ? '-400' : ''}.jpg?v=${r.photo.v ?? 1}`;
+}
+
+/** Адрес фото внутри рецепта (stepPhoto) или null, если его нет. */
+export function recipeStepPhoto(r: Recipe): string | null {
+  const p = r.stepPhoto;
+  return p ? `/assets/images/recipes/${r.slug}-${p.name}.jpg?v=${p.v ?? 1}` : null;
 }
 
 /** Ссылка на запись в канале; у рецептов по фото из закрытой группы её нет. */
