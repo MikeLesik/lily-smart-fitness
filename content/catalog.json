@@ -267,16 +267,38 @@
           "captions": ["en"]
         },
         {
+          "id": "glutes-06-preview",
+          "title": {
+            "ru": "Тренировка 6: превью",
+            "en": "Workout 6: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-06",
+          "cover": "/assets/images/programs/glutes/06.jpg",
+          "provider": "stream",
+          "providerVideoId": "4229a7e011d056517547957aa6559e2c"
+        },
+        {
           "id": "glutes-06",
           "title": {
             "ru": "Тренировка 6",
             "en": "Workout 6"
           },
-          "releaseDate": "2026-12-17",
-          "durationSec": null,
+          "description": {
+            "ru": "Со слайдером, резинкой и гантелью, на стуле и стоя: три упражнения в два круга. Подъём со стула на одной ноге, вторая нога на слайдере в сторону; разгибание ноги сидя с резинкой на голенях; наклон на одной ноге с гантелью и разворотом корпуса. Между упражнениями растяжка передней и задней поверхности бедра.",
+            "en": "With a slider, a band and a dumbbell, seated and standing: three exercises in two rounds. Single-leg rise from a chair with the other leg sliding out to the side; seated leg extension with the band on the shins; single-leg hip hinge with a dumbbell and a torso turn. Front and back thigh stretches between the exercises."
+          },
+          "equipment": {
+            "ru": "слайдер (или носки, тапочки на гладком полу), фитнес-резинка, гантель или бутылка воды, стул",
+            "en": "a slider (or socks or slippers on a smooth floor), a resistance band, a dumbbell or a water bottle, a chair"
+          },
+          "durationSec": 1609,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/06.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "8bc0b522a2a803f883921b24268f6336",
+          "captions": ["en"]
         },
         {
           "id": "glutes-07",
