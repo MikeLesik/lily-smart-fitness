@@ -671,7 +671,8 @@
       "video": false,
       "photo": {
         "width": 720,
-        "height": 900
+        "height": 900,
+        "v": 2
       },
       "title": {
         "ru": "Бульон на костях",
@@ -982,7 +983,8 @@
       "video": false,
       "photo": {
         "width": 720,
-        "height": 900
+        "height": 900,
+        "v": 2
       },
       "title": {
         "ru": "Паштет из куриной печени",
