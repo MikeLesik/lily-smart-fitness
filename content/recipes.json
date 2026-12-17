@@ -1304,8 +1304,9 @@
       "date": "2026-09-06",
       "video": true,
       "photo": {
-        "width": 600,
-        "height": 750
+        "width": 720,
+        "height": 900,
+        "v": 2
       },
       "title": {
         "ru": "Сливовый пирог",

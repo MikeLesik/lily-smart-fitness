@@ -33,8 +33,11 @@ export interface Recipe {
   date: string;
   /** В записи есть видео приготовления. */
   video: boolean;
-  /** Размер большого фото /assets/images/recipes/<slug>.jpg (4:5); маленькое <slug>-400.jpg всегда 400×500. */
-  photo: { width: number; height: number };
+  /**
+   * Размер большого фото /assets/images/recipes/<slug>.jpg (4:5); маленькое <slug>-400.jpg всегда 400×500.
+   * v: версия в адресе (?v=), по умолчанию 1; новое фото под прежним именем = v на единицу больше, иначе браузер покажет старое.
+   */
+  photo: { width: number; height: number; v?: number };
   title: Localized;
   intro: Localized;
   yield?: Localized;
@@ -66,7 +69,7 @@ export function recipesInGroup(group: RecipeGroupId): Recipe[] {
 }
 
 export function recipePhoto(r: Recipe, small = false): string {
-  return `/assets/images/recipes/${r.slug}${small ? '-400' : ''}.jpg?v=1`;
+  return `/assets/images/recipes/${r.slug}${small ? '-400' : ''}.jpg?v=${r.photo.v ?? 1}`;
 }
 
 /** Ссылка на запись в канале; у рецептов по фото из закрытой группы её нет. */
