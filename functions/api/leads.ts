@@ -29,6 +29,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return startLogin(env, request, { email: body.email, turnstileToken: body.turnstileToken, locale, ipKey: 'lead' }, async (email) => {
     const user = await getOrCreateUser(env, email, locale);
+    // Учётка создана этой заявкой: галочка на /free/ решает вместо галочки по умолчанию из getOrCreateUser.
+    // Отмечена: согласие с /free/ сейчас; снята: согласия нет.
+    if (user.created) {
+      await env.DB.prepare(
+        `UPDATE users SET marketing_consent = ?2,
+           consent_at = CASE WHEN ?2 = 1 THEN ?3 ELSE NULL END,
+           consent_source = CASE WHEN ?2 = 1 THEN 'free' ELSE NULL END
+         WHERE id = ?1`,
+      )
+        .bind(user.id, consent, nowSec())
+        .run();
+    }
     // Новое согласие (галочки ещё не было): когда и где дано. От него считаются письма после урока (server/email-chains.ts).
     // Отписку (unsubscribed_at) повторная заявка не снимает: галочку на /free/ может поставить и не владелица почты.
     await env.DB.prepare(

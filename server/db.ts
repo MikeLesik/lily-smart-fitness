@@ -22,13 +22,20 @@ export async function getUserByEmail(env: Env, email: string): Promise<User | nu
   return env.DB.prepare('SELECT id, email, locale, created_at FROM users WHERE email = ?').bind(email).first<User>();
 }
 
-export async function getOrCreateUser(env: Env, email: string, locale = 'ru'): Promise<User> {
-  await env.DB.prepare('INSERT OR IGNORE INTO users (id, email, locale, created_at) VALUES (?, ?, ?, ?)')
+/**
+ * Учётка по почте; created = true, если её создал этот вызов.
+ * Новая учётка сразу с галочкой «Письма от Лили» (Михаил 18.12.2026): consent_source 'default', consent_at = created_at.
+ */
+export async function getOrCreateUser(env: Env, email: string, locale = 'ru'): Promise<User & { created: boolean }> {
+  const res = await env.DB.prepare(
+    `INSERT OR IGNORE INTO users (id, email, locale, created_at, marketing_consent, consent_at, consent_source)
+     VALUES (?1, ?2, ?3, ?4, 1, ?4, 'default')`,
+  )
     .bind(crypto.randomUUID(), email, locale, nowSec())
     .run();
   const user = await getUserByEmail(env, email);
   if (!user) throw new Error('user upsert failed');
-  return user;
+  return { ...user, created: res.meta.changes > 0 };
 }
 
 /**

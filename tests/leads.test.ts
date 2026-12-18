@@ -87,6 +87,50 @@ describe('POST /api/leads', () => {
     expect(again!.consent_at).toBeGreaterThanOrEqual(before);
   });
 
+  it('галочка по умолчанию: новая почта с галочкой получает free и сейчас, без галочки остаётся без согласия', async () => {
+    captureLog();
+    const consentOf = (email: string) =>
+      env.DB.prepare('SELECT marketing_consent, consent_at, consent_source, unsubscribed_at FROM users WHERE email = ?')
+        .bind(email)
+        .first<{ marketing_consent: number; consent_at: number | null; consent_source: string | null; unsubscribed_at: number | null }>();
+
+    const yes = freshEmail('default-yes');
+    const before = Math.floor(Date.now() / 1000);
+    expect((await call(leads, { body: { email: yes, consent: true } })).status).toBe(200);
+    const y = await consentOf(yes);
+    expect(y).toMatchObject({ marketing_consent: 1, consent_source: 'free', unsubscribed_at: null });
+    expect(y!.consent_at).toBeGreaterThanOrEqual(before);
+
+    const no = freshEmail('default-no');
+    expect((await call(leads, { body: { email: no, consent: false } })).status).toBe(200);
+    expect(await consentOf(no)).toEqual({ marketing_consent: 0, consent_at: null, consent_source: null, unsubscribed_at: null });
+    expect(await freeRights(no)).toEqual([{ scope: 'free', source: 'free', status: 'active' }]);
+  });
+
+  it('галочка по умолчанию: у существующей учётки снятая галочка на /free/ не трогает ни согласие, ни отписку', async () => {
+    captureLog();
+    const consentOf = (email: string) =>
+      env.DB.prepare('SELECT marketing_consent, consent_at, consent_source, unsubscribed_at FROM users WHERE email = ?')
+        .bind(email)
+        .first<{ marketing_consent: number; consent_at: number | null; consent_source: string | null; unsubscribed_at: number | null }>();
+    const insert = (email: string, consent: number, at: number | null, source: string | null, unsub: number | null) =>
+      env.DB.prepare(
+        'INSERT INTO users (id, email, created_at, marketing_consent, consent_at, consent_source, unsubscribed_at) VALUES (?, ?, 0, ?, ?, ?, ?)',
+      )
+        .bind(crypto.randomUUID(), email, consent, at, source, unsub)
+        .run();
+
+    const agreed = freshEmail('default-agreed');
+    await insert(agreed, 1, 0, 'default', null);
+    await call(leads, { body: { email: agreed, consent: false } });
+    expect(await consentOf(agreed)).toEqual({ marketing_consent: 1, consent_at: 0, consent_source: 'default', unsubscribed_at: null });
+
+    const gone = freshEmail('default-gone');
+    await insert(gone, 0, 100, 'free', 200);
+    await call(leads, { body: { email: gone, consent: false } });
+    expect(await consentOf(gone)).toEqual({ marketing_consent: 0, consent_at: 100, consent_source: 'free', unsubscribed_at: 200 });
+  });
+
   it('ответ одинаковый для нового и существующего пользователя', async () => {
     captureLog();
     const existing = freshEmail('old');

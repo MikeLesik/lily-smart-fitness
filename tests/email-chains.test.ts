@@ -264,6 +264,92 @@ describe('письма после бесплатного урока (lead-*)', (
   });
 });
 
+describe('галочка по умолчанию: миграция 0012 (Михаил 18.12.2026)', () => {
+  const migrate = async () => {
+    const m = (env as unknown as { TEST_MIGRATIONS: Array<{ name: string; queries: string[] }> }).TEST_MIGRATIONS.find(
+      (x) => x.name === '0012_consent_default.sql',
+    );
+    if (!m) throw new Error('нет миграции 0012');
+    for (const q of m.queries) await env.DB.prepare(q).run();
+  };
+
+  /** Учётка, которая галочку не ставила и не снимала, создана в момент createdAt. */
+  async function untouched(createdAt: number, opts: { unsubscribedAt?: number | null; verified?: boolean } = {}) {
+    counter += 1;
+    const id = crypto.randomUUID();
+    const email = `untouched-${counter}@example.com`;
+    await env.DB.prepare(
+      `INSERT INTO users (id, email, locale, marketing_consent, consent_at, consent_source, unsubscribed_at, verified_at, created_at)
+       VALUES (?1, ?2, 'ru', 0, NULL, NULL, ?3, ?4, ?5)`,
+    )
+      .bind(id, email, opts.unsubscribedAt ?? null, opts.verified === false ? null : 1, createdAt)
+      .run();
+    return { id, email };
+  }
+
+  const due = async (now: number) =>
+    (await dueLetters({ ...(env as unknown as Env), ...ON } as Env, now, 1000)).map((d) => `${d.email} ${d.logKey}`).sort();
+
+  it('лид с уроком 20 дней назад после миграции писем не получает; с уроком 2 дня назад получает lead-1 в его окне', async () => {
+    const old = await untouched(T0 - 20 * DAY);
+    await right(old.id, 'free', 'free', T0 - 20 * DAY);
+    const recent = await untouched(T0 - 2 * DAY);
+    await right(recent.id, 'free', 'free', T0 - 2 * DAY);
+    await migrate();
+    const r = await env.DB.prepare('SELECT marketing_consent, consent_at, consent_source FROM users WHERE id = ?').bind(old.id).first();
+    expect(r).toEqual({ marketing_consent: 1, consent_at: T0 - 20 * DAY, consent_source: 'default' });
+    for (let h = 0; h <= 12 * 24; h += 6) {
+      expect((await due(T0 + h * HOUR)).filter((d) => d.startsWith(old.email))).toEqual([]);
+    }
+    expect(await due(T0)).toEqual([`${recent.email} lead-1`]);
+  });
+
+  it('учётка, созданная давно, с уроком 2 дня назад: якорь по уроку, lead-1 приходит', async () => {
+    const u = await untouched(T0 - 60 * DAY);
+    await right(u.id, 'free', 'free', T0 - 2 * DAY);
+    await migrate();
+    expect(await due(T0)).toEqual([`${u.email} lead-1`]);
+  });
+
+  it('купившим и с ручным доступом набор писем до и после миграции одинаковый', async () => {
+    const paid = await buyer('postpartum', T0);
+    const manual = await untouched(T0);
+    await right(manual.id, 'postpartum', 'manual', T0, { expiresAt: T0 + 30 * DAY });
+    const leadThenPaid = await buyer('yagodicy', T0);
+    await right(leadThenPaid.id, 'free', 'free', T0);
+    const times = [T0 + DAY + 60, T0 + 3 * DAY + 60, T0 + 5 * DAY + 60, T0 + 23 * DAY + 60];
+    const before = [];
+    for (const t of times) before.push(await due(t));
+    expect(before.flat().some((d) => d.includes('lead-'))).toBe(false);
+    await migrate();
+    for (const [i, t] of times.entries()) expect(await due(t)).toEqual(before[i]);
+    // У купивших галочка теперь стоит, но lead-* им по-прежнему нет
+    expect(
+      (await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE id IN (?, ?, ?) AND marketing_consent = 1').bind(paid.id, manual.id, leadThenPaid.id).first<{ n: number }>())!.n,
+    ).toBe(3);
+  });
+
+  it('сама миграция не отправляет ни одного письма тем, у кого урок старше 11 дней, без подтверждённой почты или с отпиской', async () => {
+    const olds = [];
+    for (const days of [12, 15, 30, 90]) {
+      const u = await untouched(T0 - days * DAY);
+      await right(u.id, 'free', 'free', T0 - days * DAY);
+      olds.push(u);
+    }
+    const unverified = await untouched(T0 - DAY);
+    await right(unverified.id, 'free', 'free', T0 - DAY);
+    const unsubscribed = await untouched(T0 - 2 * DAY, { unsubscribedAt: T0 - DAY });
+    await right(unsubscribed.id, 'free', 'free', T0 - 2 * DAY);
+    await untouched(T0 - DAY); // учётка без урока и без доступа
+    await env.DB.prepare('UPDATE users SET verified_at = NULL WHERE id = ?').bind(unverified.id).run();
+
+    await migrate();
+    for (let d = 0; d <= 12; d++) await run(T0 + d * DAY + 60);
+    expect(sent).toHaveLength(0);
+    expect(await logCount()).toBe(0);
+  });
+});
+
 describe('надёжность запуска', () => {
   it('два запуска одновременно дают одно письмо', async () => {
     await lead(T0);
