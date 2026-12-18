@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 26;
+  var VERSION = 27;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -125,6 +125,10 @@
       lockedProgramDays: 'После покупки откроются готовые тренировки, новые выходят {days}.',
       accessUntil: 'Доступ до\u00a0{date}',
       accessUntilShort: 'доступ до\u00a0{date}',
+      daysLeftForms: ['Остался {n} день', 'Осталось {n} дня', 'Осталось {n} дней'],
+      daysLeftToday: 'Последний день доступа',
+      daysLeftShortForms: ['остался {n} день', 'осталось {n} дня', 'осталось {n} дней'],
+      daysLeftTodayShort: 'последний день доступа',
       accessEnded: 'Доступ закончился {date}',
       accessEndedText: 'Доступ к программе закончился {date}. Её можно купить снова, и все тренировки откроются сразу после оплаты.',
       endedShort: 'Закончился {date}',
@@ -237,6 +241,10 @@
       lockedProgramDays: 'After purchase the released workouts open at once, and new ones come out {days}.',
       accessUntil: 'Access until {date}',
       accessUntilShort: 'access until {date}',
+      daysLeftForms: ['{n} day left', '{n} days left'],
+      daysLeftToday: 'Last day of access',
+      daysLeftShortForms: ['{n} day left', '{n} days left'],
+      daysLeftTodayShort: 'last day of access',
       accessEnded: 'Access ended on {date}',
       accessEndedText: 'Your access to this program ended on {date}. You can buy it again, and every workout opens right after payment.',
       endedShort: 'Ended on {date}',
@@ -459,6 +467,31 @@
     if (cat.free || state.entitlements.some(function (e) { return e.scope === 'all' && !e.expiresAt; })) return null;
     var e = ownEntitlement(cat);
     return e && e.expiresAt ? e.expiresAt : null;
+  }
+
+  /**
+   * Сколько календарных дней осталось до конца доступа (по часам зрительницы), если 7 или меньше; иначе null.
+   * 0 = доступ кончается сегодня. Бессрочно, закрыто, срок прошёл или странные данные = null.
+   */
+  function daysLeft(cat) {
+    var until = accessUntil(cat);
+    if (typeof until !== 'number' || !isFinite(until)) return null;
+    var endMs = until * 1000;
+    var nowMs = Date.now();
+    if (endMs <= nowMs) return null;
+    var end = new Date(endMs);
+    var now = new Date(nowMs);
+    var endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    // Округление: в сутках перехода на летнее время 23 или 25 часов
+    var n = Math.round((endDay - today) / 86400000);
+    return n >= 0 && n <= 7 ? n : null;
+  }
+
+  /** «Осталось 3 дня» / «Последний день доступа»; short: со строчной буквы для строки списка. */
+  function daysLeftText(n, short) {
+    if (n === 0) return short ? t.daysLeftTodayShort : t.daysLeftToday;
+    return fmt(plural(n, short ? t.daysLeftShortForms : t.daysLeftForms), { n: n });
   }
 
   /** Когда закончился доступ (секунды), если программа сейчас закрыта, а раньше была куплена. */
@@ -764,12 +797,14 @@
     var pct = Math.round(programFraction(cat) * 100);
     // Дата конца доступа видна сразу на первом экране кабинета (просьба Лили 08.12.2026: «чтобы видели, когда курс пропадёт»)
     var until = accessUntil(cat);
+    var left = daysLeft(cat);
     return '<a class="cab-continue" href="' + esc(href) + '">' +
       cover(cat.cover, true) +
       '<div class="cab-continue-body">' +
         '<h2 class="cab-continue-title">' + esc(L(cat.title)) + '</h2>' +
         '<span class="cab-meta">' + esc(progressMeta(cat)) + '</span>' +
         (until ? '<span class="cab-meta cab-continue-until">' + esc(fmt(t.accessUntil, { date: dateLong(until) })) + '</span>' : '') +
+        (left !== null ? '<span class="cab-meta cab-days-left">' + esc(daysLeftText(left, false)) + '</span>' : '') +
         '<span class="cab-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></span>' +
       '</div>' +
       '<span class="btn-primary">' + esc(actionLabel(cat)) + '</span>' +
@@ -780,9 +815,11 @@
     var open = hasCategory(cat);
     var until = open ? accessUntil(cat) : null;
     var ended = endedAt(cat);
+    var left = open ? daysLeft(cat) : null;
     var meta = isSoon(cat) ? t.soon
       : ended ? fmt(t.accessEnded, { date: dateLong(ended) })
-      : open ? progressMeta(cat) + (until ? SEP + fmt(t.accessUntilShort, { date: dateLong(until) }) : '')
+      : open ? progressMeta(cat) + (left !== null ? SEP + daysLeftText(left, true)
+        : until ? SEP + fmt(t.accessUntilShort, { date: dateLong(until) }) : '')
       : countMeta(cat) + (firstPreview(cat) ? SEP + t.previewFree : '');
     var end = open
       ? '<span class="cab-row-arrow" aria-hidden="true">→</span>'
@@ -901,6 +938,7 @@
         (cat.subtitle ? '<p class="cab-sub">' + esc(L(cat.subtitle)) + '</p>' : '') +
         (soon ? '' : '<p class="cab-meta">' + esc(countMeta(cat)) + '</p>') +
         (open && accessUntil(cat) ? '<p class="cab-meta cab-access">' + esc(fmt(t.accessUntil, { date: dateLong(accessUntil(cat)) })) + '</p>' : '') +
+        (open && daysLeft(cat) !== null ? '<p class="cab-meta cab-days-left">' + esc(daysLeftText(daysLeft(cat), false)) + '</p>' : '') +
       '</div>' + paidNotice();
 
     // «Скоро»: видео ещё нет, ни покупки, ни превью, ни пустого списка
