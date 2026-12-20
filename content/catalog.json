@@ -301,16 +301,38 @@
           "captions": ["en"]
         },
         {
+          "id": "glutes-07-preview",
+          "title": {
+            "ru": "Тренировка 7: превью",
+            "en": "Workout 7: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-07",
+          "cover": "/assets/images/programs/glutes/07.jpg",
+          "provider": "stream",
+          "providerVideoId": "834a3b4e8808c9ccb9bdc75246e098e1"
+        },
+        {
           "id": "glutes-07",
           "title": {
             "ru": "Тренировка 7",
             "en": "Workout 7"
           },
-          "releaseDate": "2026-12-21",
-          "durationSec": null,
+          "description": {
+            "ru": "С гантелью, ковриком и резинкой, у стены: три упражнения в два круга. Наклон на одной ноге, колено второй ноги упирается в стену; ягодичный мост на одной ноге; сгибание ноги назад стоя, с резинкой на голенях.",
+            "en": "With a dumbbell, a mat and a band, by a wall: three exercises in two rounds. Single-leg hip hinge with the other knee pressed into the wall; single-leg glute bridge; standing leg curl with the band on the shins."
+          },
+          "equipment": {
+            "ru": "гантель или бутылка воды (можно без веса), коврик, фитнес-резинка средней жёсткости, стена или стул для опоры",
+            "en": "a dumbbell or a water bottle (or no weight), a mat, a medium resistance band, a wall or a chair for support"
+          },
+          "durationSec": 1207,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/07.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "876be3870903199d49229fd78e60f92c",
+          "captions": ["en"]
         },
         {
           "id": "glutes-08",
