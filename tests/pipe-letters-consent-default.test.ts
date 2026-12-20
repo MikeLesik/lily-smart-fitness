@@ -193,12 +193,16 @@ describe('К3, К4, К5: форма /free/', () => {
     expect(await meConsent(sessionCookie(res))).toBe(false);
   });
 
-  it('К5: существующая учётка с согласием (default, free, profile), consent false: все четыре поля прежние', async () => {
-    for (const src of ['default', 'free', 'profile']) {
+  // Круг 3: случай default переведён на К12 (дополнение SPEC от 20.12.2026), free и profile по К13 как раньше.
+  it('К5, К12, К13: существующая учётка с согласием, consent false: free и profile все четыре поля прежние, default снято как в профиле', async () => {
+    for (const src of ['free', 'profile']) {
       const u = await insertUser({ marketing_consent: 1, consent_at: 777, consent_source: src });
       await call(leads, { body: { email: u.email, consent: false } });
       expect(await consentById(u.id)).toEqual({ marketing_consent: 1, consent_at: 777, consent_source: src, unsubscribed_at: null });
     }
+    const d = await insertUser({ marketing_consent: 1, consent_at: 777, consent_source: 'default' });
+    await call(leads, { body: { email: d.email, consent: false } });
+    expect(await consentById(d.id)).toEqual({ marketing_consent: 0, consent_at: 777, consent_source: 'default', unsubscribed_at: null });
   });
 
   it('К5: отписавшаяся, consent false и consent true: отписка остаётся', async () => {
@@ -209,12 +213,14 @@ describe('К3, К4, К5: форма /free/', () => {
     }
   });
 
-  it('К5: учётка, созданная входом по коду (default), потом /free/ с consent false: галочка остаётся default', async () => {
+  // Круг 3: прежде ждал, что галочка default остаётся; К12 требует её снять.
+  it('К12: учётка, созданная входом по коду (default), потом /free/ с consent false: согласие снято, остальное прежнее', async () => {
     const email = freshEmail('k5-login-first');
-    await login(email);
+    const res = await login(email);
     const before = await byEmail(email);
     await call(leads, { body: { email, consent: false } });
-    expect(await byEmail(email)).toEqual(before);
+    expect(await byEmail(email)).toEqual({ ...before, marketing_consent: 0 });
+    expect(await meConsent(sessionCookie(res))).toBe(false);
   });
 
   it('К5: учётка, снявшая галочку в профиле, /free/ с consent true: согласие free заново (прежнее правило)', async () => {
