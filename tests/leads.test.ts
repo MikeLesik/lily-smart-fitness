@@ -107,7 +107,7 @@ describe('POST /api/leads', () => {
     expect(await freeRights(no)).toEqual([{ scope: 'free', source: 'free', status: 'active' }]);
   });
 
-  it('галочка по умолчанию: у существующей учётки снятая галочка на /free/ не трогает ни согласие, ни отписку', async () => {
+  it('у существующей учётки снятая галочка на /free/ снимает только согласие default (К12–К14), отписку не трогает', async () => {
     captureLog();
     const consentOf = (email: string) =>
       env.DB.prepare('SELECT marketing_consent, consent_at, consent_source, unsubscribed_at FROM users WHERE email = ?')
@@ -123,7 +123,14 @@ describe('POST /api/leads', () => {
     const agreed = freshEmail('default-agreed');
     await insert(agreed, 1, 0, 'default', null);
     await call(leads, { body: { email: agreed, consent: false } });
-    expect(await consentOf(agreed)).toEqual({ marketing_consent: 1, consent_at: 0, consent_source: 'default', unsubscribed_at: null });
+    expect(await consentOf(agreed)).toEqual({ marketing_consent: 0, consent_at: 0, consent_source: 'default', unsubscribed_at: null });
+
+    for (const src of ['free', 'profile']) {
+      const explicit = freshEmail(`default-explicit-${src}`);
+      await insert(explicit, 1, 50, src, null);
+      await call(leads, { body: { email: explicit, consent: false } });
+      expect(await consentOf(explicit)).toEqual({ marketing_consent: 1, consent_at: 50, consent_source: src, unsubscribed_at: null });
+    }
 
     const gone = freshEmail('default-gone');
     await insert(gone, 0, 100, 'free', 200);

@@ -25,13 +25,22 @@ export async function getUserByEmail(env: Env, email: string): Promise<User | nu
 /**
  * Учётка по почте; created = true, если её создал этот вызов.
  * Новая учётка сразу с галочкой «Письма от Лили» (Михаил 18.12.2026): consent_source 'default', consent_at = created_at.
+ * consent задан (форма /free/): новая учётка создаётся сразу с ним, одним запросом. true: consent_source = источник,
+ * consent_at = сейчас; false: без согласия. Существующую учётку consent не меняет.
  */
-export async function getOrCreateUser(env: Env, email: string, locale = 'ru'): Promise<User & { created: boolean }> {
+export async function getOrCreateUser(
+  env: Env,
+  email: string,
+  locale = 'ru',
+  consent?: { given: boolean; source: string },
+): Promise<User & { created: boolean }> {
+  const given = consent ? (consent.given ? 1 : 0) : 1;
+  const source = consent ? consent.source : 'default';
   const res = await env.DB.prepare(
     `INSERT OR IGNORE INTO users (id, email, locale, created_at, marketing_consent, consent_at, consent_source)
-     VALUES (?1, ?2, ?3, ?4, 1, ?4, 'default')`,
+     VALUES (?1, ?2, ?3, ?4, ?5, CASE WHEN ?5 = 1 THEN ?4 ELSE NULL END, CASE WHEN ?5 = 1 THEN ?6 ELSE NULL END)`,
   )
-    .bind(crypto.randomUUID(), email, locale, nowSec())
+    .bind(crypto.randomUUID(), email, locale, nowSec(), given, source)
     .run();
   const user = await getUserByEmail(env, email);
   if (!user) throw new Error('user upsert failed');

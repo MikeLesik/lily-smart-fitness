@@ -15,7 +15,7 @@ function cleanUtm(raw: unknown): Record<'utm_source' | 'utm_medium' | 'utm_campa
 /**
  * POST { email, consent, turnstileToken, utm, locale } → 200 { ok: true } и письмо с кодом.
  * Лид из /free/: пользователь (согласие на письма, UTM первого касания, язык) и право на бесплатную категорию.
- * Согласие не снимается повторной заявкой, UTM не перезаписывается. Дальше вход по коду: /api/auth/verify-code.
+ * Повторная заявка снимает только согласие по умолчанию (default), явное не трогает; UTM не перезаписывается. Дальше вход по коду: /api/auth/verify-code.
  * Урока ещё нет (в бесплатной категории нет видео): 409 coming_soon, без письма и без записи в базу.
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -28,26 +28,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const consent = body.consent === true ? 1 : 0;
 
   return startLogin(env, request, { email: body.email, turnstileToken: body.turnstileToken, locale, ipKey: 'lead' }, async (email) => {
-    const user = await getOrCreateUser(env, email, locale);
-    // Учётка создана этой заявкой: галочка на /free/ решает вместо галочки по умолчанию из getOrCreateUser.
-    // Отмечена: согласие с /free/ сейчас; снята: согласия нет.
-    if (user.created) {
-      await env.DB.prepare(
-        `UPDATE users SET marketing_consent = ?2,
-           consent_at = CASE WHEN ?2 = 1 THEN ?3 ELSE NULL END,
-           consent_source = CASE WHEN ?2 = 1 THEN 'free' ELSE NULL END
-         WHERE id = ?1`,
-      )
-        .bind(user.id, consent, nowSec())
-        .run();
-    }
-    // Новое согласие (галочки ещё не было): когда и где дано. От него считаются письма после урока (server/email-chains.ts).
-    // Отписку (unsubscribed_at) повторная заявка не снимает: галочку на /free/ может поставить и не владелица почты.
+    // Новая учётка создаётся сразу с галочкой с /free/ (отмечена: free и сейчас; снята: без согласия), одним запросом.
+    const user = await getOrCreateUser(env, email, locale, { given: consent === 1, source: 'free' });
+    // Существующая учётка. Отмеченная галочка там, где согласия не было: новое согласие с /free/ сейчас,
+    // от него считаются письма после урока (server/email-chains.ts).
+    // Снятая галочка снимает только согласие по умолчанию (default), тем же полем, что снятие в профиле
+    // (functions/api/consent.ts): consent_at и consent_source остаются. Явное согласие (free, profile) она не трогает:
+    // форма принимает почту без входа, чужую подписку ею снять нельзя.
+    // Отписку (unsubscribed_at) заявка не снимает: галочку на /free/ может поставить и не владелица почты.
     await env.DB.prepare(
       `UPDATE users SET
          consent_at = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN ?6 ELSE consent_at END,
          consent_source = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN 'free' ELSE consent_source END,
-         marketing_consent = MAX(marketing_consent, ?2),
+         marketing_consent = CASE
+           WHEN ?2 = 1 THEN 1
+           WHEN consent_source = 'default' AND unsubscribed_at IS NULL THEN 0
+           ELSE marketing_consent END,
          utm_source = COALESCE(utm_source, ?3),
          utm_medium = COALESCE(utm_medium, ?4),
          utm_campaign = COALESCE(utm_campaign, ?5)
