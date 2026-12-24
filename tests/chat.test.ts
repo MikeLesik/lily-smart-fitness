@@ -443,6 +443,22 @@ describe('факты для помощника', () => {
     expect(facts).toContain('Статус: СКОРО');
   });
 
+  it('дней недели у программы нет, а день выхода назначен: помощник называет дату и не говорит, что дат нет', () => {
+    const c = structuredClone(fixture) as unknown as Catalog;
+    const cat = c.categories.find((x) => x.slug === 'yagodicy')!;
+    cat.rolling = true;
+    cat.videos.push({ id: 'yagodicy-02', title: { ru: 'Будущая тренировка' }, durationSec: null, releaseDate: '2098-12-07', preview: false, provider: 'stream', providerVideoId: null });
+    setCatalogForTests(c);
+    const facts = catalogFacts();
+    expect(facts).toContain('Состав: всего тренировок 2, сейчас открыто 1. Остальные сами появляются в кабинете по мере выхода.');
+    expect(facts).toContain('Дни выхода следующих: «Будущая тренировка» 7 декабря 2098.');
+    expect(facts).not.toContain('дат выхода на сайте нет');
+    // даты нет совсем: так и говорим
+    cat.videos[cat.videos.length - 1].releaseDate = undefined;
+    setCatalogForTests(c);
+    expect(catalogFacts()).toContain('Остальные появляются в кабинете по мере выхода, дат выхода на сайте нет.');
+  });
+
   it('тарифы сопровождения в базе знаний те же, что на главной', () => {
     const page = homeRu.replace(/&nbsp;/g, ' ');
     const prices = [...page.matchAll(/class="pricing-amount">(€\d+)</g)].map((m) => m[1]);

@@ -62,13 +62,14 @@ export function upcomingCount(cat: CatalogCategory): number {
 
 /**
  * Когда ждать новые тренировки. У программы с днями выхода (releaseDays): «Новые выходят по понедельникам и четвергам,
- * следующая 7 декабря.» (без даты, если ближайший день не назначен или прошёл). Иначе «Новые появляются в кабинете по мере выхода.»
+ * следующая 7 декабря.» (без даты, если ближайший день не назначен или прошёл). Без дней выхода: «Следующая выйдет 25 декабря.»,
+ * если день назначен и не прошёл, иначе «Новые появляются в кабинете по мере выхода.»
  */
 function rollingMore(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   const days = cat.releaseDays ? loc(cat.releaseDays, lang) : '';
-  if (!days) return t.rollingMore;
   const next = nextRelease(cat);
+  if (!days) return next ? fmt(t.rollingNext, { date: dayMonth(next, lang) }) : t.rollingMore;
   return next ? fmt(t.rollingDaysNext, { days, date: dayMonth(next, lang) }) : fmt(t.rollingDays, { days });
 }
 
