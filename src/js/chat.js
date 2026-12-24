@@ -1,9 +1,12 @@
 /* ============================================
    CHAT — окно «Задать вопрос»: AI-помощник Лили прямо на сайте.
    Любой элемент с data-ask открывает окно (без скрипта это обычная ссылка на Telegram Лили).
+   Вид с 24.12.2026 (Михаил выбрал из макетов «во весь экран»): тёмное окно, пока переписки нет,
+   сверху фото Лили с крупным «Привет!» и подписью «AI-помощник Лили», готовые вопросы лентой карточек.
    Вопрос уходит на POST /api/chat, ответ приходит потоком и печатается по мере появления.
    Под ответом кнопки, которые назвал сервер: «Купить» (тот же data-buy, что на странице),
-   «Смотреть превью», «Передать Лиле» и другие.
+   «Смотреть превью», «Передать Лиле» и другие. Кнопки одной программы собраны в карточку
+   с её обложкой и строкой «8 тренировок, доступ 2 месяца» (обложку и строку присылает сервер).
    «Передать Лиле» открывает в этом же окне форму: контакт и вопрос → POST /api/chat/lead.
    Переписка хранится только во вкладке (sessionStorage.lily_chat) и переходит со страницы на страницу.
    Помощник выключен (на сервере нет ключа): окно предлагает оставить вопрос Лиле или написать ей в Telegram.
@@ -24,8 +27,11 @@
       titleProgram: 'Вопрос о программе',
       sub: 'Отвечает AI-помощник Лили',
       close: 'Закрыть',
-      hello: 'Привет! Я AI-помощник Лили. Помогу выбрать программу, расскажу про оплату и вход в кабинет. Личный вопрос передам Лиле.',
-      helloProgram: 'Привет! Я AI-помощник Лили. Отвечу про программу «{title}», оплату и вход в кабинет. Личный вопрос передам Лиле.',
+      hi: 'Привет!',
+      tag: 'AI-помощник Лили',
+      photoAlt: 'Лиля Лесик',
+      hello: 'Я AI-помощник Лили. Помогу выбрать программу, расскажу про оплату и вход в кабинет. Личный вопрос передам Лиле.',
+      helloProgram: 'Я AI-помощник Лили. Отвечу про программу «{title}», оплату и вход в кабинет. Личный вопрос передам Лиле.',
       suggest: 'Частые вопросы',
       log: 'Переписка',
       inputLabel: 'Твой вопрос',
@@ -46,6 +52,7 @@
       actBuy: 'Купить · {price}',
       actProgram: 'О программе',
       actPreview: 'Смотреть превью',
+      actPreviewShort: 'Превью',
       actFree: 'Бесплатный урок',
       actPrograms: 'Все программы',
       actCoaching: 'Тарифы сопровождения',
@@ -76,8 +83,11 @@
       titleProgram: 'A question about the program',
       sub: 'Lily’s AI assistant answers',
       close: 'Close',
-      hello: 'Hi! I’m Lily’s AI assistant. I can help you choose a program and explain payment and signing in. A personal question I’ll pass on to Lily.',
-      helloProgram: 'Hi! I’m Lily’s AI assistant. Ask me about the “{title}” program, payment and signing in. A personal question I’ll pass on to Lily.',
+      hi: 'Hi!',
+      tag: 'Lily’s AI assistant',
+      photoAlt: 'Lily Lesik',
+      hello: 'I’m Lily’s AI assistant. I can help you choose a program and explain payment and signing in. A personal question I’ll pass on to Lily.',
+      helloProgram: 'I’m Lily’s AI assistant. Ask me about the “{title}” program, payment and signing in. A personal question I’ll pass on to Lily.',
       suggest: 'Common questions',
       log: 'Conversation',
       inputLabel: 'Your question',
@@ -98,6 +108,7 @@
       actBuy: 'Buy · {price}',
       actProgram: 'About the program',
       actPreview: 'Watch the preview',
+      actPreviewShort: 'Preview',
       actFree: 'Free lesson',
       actPrograms: 'All programs',
       actCoaching: 'Coaching plans',
@@ -143,6 +154,43 @@
     if (text != null) node.textContent = text;
     return node;
   }
+
+  /* ---------- фото Лили и значки ---------- */
+
+  // Тот же портрет, что в «Обо мне» на главной, с той же версией в адресе: браузер берёт его из кеша
+  var PHOTO = '/assets/images/lily-about';
+  var PHOTO_V = '?v=4';
+
+  /** <picture> с портретом Лили: webp и запасной jpg. Появляется плавно, когда загрузился. */
+  function photoNode(alt) {
+    var pic = el('picture');
+    var webp = el('source');
+    webp.setAttribute('type', 'image/webp');
+    webp.setAttribute('srcset', PHOTO + '.webp' + PHOTO_V);
+    var img = el('img');
+    img.setAttribute('src', PHOTO + '.jpg' + PHOTO_V);
+    img.setAttribute('alt', alt);
+    img.setAttribute('width', '720');
+    img.setAttribute('height', '900');
+    img.setAttribute('decoding', 'async');
+    function shown() { img.classList.add('is-loaded'); }
+    if (img.complete && img.naturalWidth) shown();
+    else img.addEventListener('load', shown);
+    pic.appendChild(webp);
+    pic.appendChild(img);
+    return pic;
+  }
+
+  /** Фото просим заранее (страница загрузилась, палец на кнопке): экран приветствия открывается уже с ним. */
+  var photoAsked = false;
+  function warmPhoto() {
+    if (photoAsked || typeof Image !== 'function') return;
+    photoAsked = true;
+    try { new Image().src = PHOTO + '.webp' + PHOTO_V; } catch (e) { /* без фото окно тоже работает */ }
+  }
+
+  var ICON_SEND = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+  var ICON_GO = '<svg viewBox="0 0 28 10" aria-hidden="true" focusable="false"><path d="M0 5h27M22.5 0.5 27 5l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
 
   function track(event, props) {
     try { if (typeof window.track === 'function') window.track(event, props || {}); } catch (e) { /* статистика не мешает чату */ }
@@ -259,7 +307,7 @@
   /* ---------- окно ---------- */
 
   var dialog = null;
-  var logEl, liveEl, formEl, inputEl, sendEl, leadEl, footEl, introEl, titleEl, subEl;
+  var logEl, liveEl, formEl, inputEl, sendEl, leadEl, footEl, introEl, heroEl, introBody, titleEl, subEl;
   var trigger = null;     // кнопка, с которой открыли: туда вернётся фокус
   var sending = false;
   var view = 'chat';      // chat | lead
@@ -274,12 +322,25 @@
     dialog.setAttribute('aria-labelledby', 'chat-title');
 
     var head = el('div', 'chat-head');
+    // Экран приветствия: поверх фото знак и подпись, кто отвечает. Диктору то же говорят заголовок и строка под ним.
+    var mark = el('span', 'chat-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    head.appendChild(mark);
+    var tag = el('p', 'chat-tag', T.tag);
+    tag.setAttribute('aria-hidden', 'true');
+    head.appendChild(tag);
+    // Идёт переписка: маленькое фото Лили, заголовок и «Отвечает AI-помощник Лили»
+    var avatar = el('span', 'chat-avatar');
+    avatar.appendChild(photoNode(''));
+    head.appendChild(avatar);
+    var names = el('div', 'chat-names');
     titleEl = el('h2', 'chat-title');
     titleEl.id = 'chat-title';
     titleEl.tabIndex = -1;
-    head.appendChild(titleEl);
+    names.appendChild(titleEl);
     subEl = el('p', 'chat-sub', T.sub);
-    head.appendChild(subEl);
+    names.appendChild(subEl);
+    head.appendChild(names);
     var close = el('button', 'chat-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', T.close);
@@ -293,6 +354,13 @@
     logEl.setAttribute('aria-live', 'off');
     logEl.tabIndex = 0;
     introEl = el('div', 'chat-intro');
+    // Фото с «Привет!» собрано один раз: при каждой перерисовке приветствия оно не мигает
+    heroEl = el('div', 'chat-hero');
+    heroEl.appendChild(photoNode(T.photoAlt));
+    heroEl.appendChild(el('p', 'chat-hello', T.hi));
+    introBody = el('div', 'chat-intro-body');
+    introEl.appendChild(heroEl);
+    introEl.appendChild(introBody);
     logEl.appendChild(introEl);
 
     liveEl = el('p', 'chat-sr');
@@ -313,10 +381,13 @@
     sendEl = el('button', 'chat-send');
     sendEl.type = 'submit';
     sendEl.setAttribute('aria-label', T.send);
-    sendEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>';
+    sendEl.innerHTML = ICON_SEND;
+    // Поле и кнопка стоят в одной скруглённой рамке
+    var compose = el('div', 'chat-compose');
+    compose.appendChild(inputEl);
+    compose.appendChild(sendEl);
     formEl.appendChild(label);
-    formEl.appendChild(inputEl);
-    formEl.appendChild(sendEl);
+    formEl.appendChild(compose);
 
     leadEl = el('form', 'chat-lead');
     leadEl.noValidate = true;
@@ -427,6 +498,7 @@
     var keyboard = full - vv.height > 120;
     if (keyboard !== dialog.classList.contains('is-keyboard')) {
       dialog.classList.toggle('is-keyboard', keyboard);
+      applyState();
       scrollDown(true);
     }
   }
@@ -437,7 +509,7 @@
     vv[on ? 'addEventListener' : 'removeEventListener']('resize', fit);
     vv[on ? 'addEventListener' : 'removeEventListener']('scroll', fit);
     if (on) fit();
-    else if (dialog) dialog.classList.remove('is-keyboard');
+    else if (dialog) { dialog.classList.remove('is-keyboard'); applyState(); }
   }
 
   /* ---------- отрисовка ---------- */
@@ -448,7 +520,23 @@
 
   function scrollDown(force) {
     if (!logEl) return;
+    // Переписки нет: приветствие читают сверху (фото, «Привет!»), а не с конца
+    if (!messages.length) { logEl.scrollTop = 0; return; }
     if (force || nearBottom()) logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  /**
+   * Вид окна. Экран приветствия с фото (is-hero): переписки ещё нет, помощник включён, клавиатура закрыта.
+   * С клавиатурой фото убрано, приветствие и вопросы остаются. Когда переписка идёт, приветствия нет совсем;
+   * строка «не на связи» с кнопками к Лиле видна всегда.
+   */
+  function applyState() {
+    if (!dialog) return;
+    var off = !!(config && !config.enabled);
+    var empty = view === 'chat' && !messages.length;
+    heroEl.hidden = off;
+    introEl.hidden = !empty && !off;
+    dialog.classList.toggle('is-hero', empty && !off && !dialog.classList.contains('is-keyboard'));
   }
 
   function say(text) {
@@ -459,28 +547,38 @@
 
   /** Приветствие и готовые вопросы; когда помощник выключен, вместо них строка «не на связи». */
   function renderIntro() {
-    introEl.textContent = '';
+    introBody.textContent = '';
     var off = config && !config.enabled;
     var hello = el('div', 'chat-msg chat-msg--bot' + (off ? ' chat-msg--note' : ''));
     var text = off ? T.off : (ctx.page === 'program' && programTitle ? fmt(T.helloProgram, { title: programTitle }) : T.hello);
     hello.appendChild(el('p', 'chat-text', text));
     if (off) hello.appendChild(actionsRow([{ kind: 'ask_lily' }, { kind: 'telegram' }]));
-    introEl.appendChild(hello);
+    introBody.appendChild(hello);
     formEl.hidden = off || view !== 'chat';
 
     var list = !off && config && config.suggestions.length && !messages.length ? config.suggestions : [];
     if (list.length) {
+      // Подпись видна глазами; диктору её же говорит название группы
+      var label = el('p', 'chat-suggest-label', T.suggest);
+      label.setAttribute('aria-hidden', 'true');
+      introBody.appendChild(label);
+      // Лента карточек: листается вбок, у каждой стрелка внизу
       var box = el('div', 'chat-suggest');
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', T.suggest);
       list.forEach(function (q) {
-        var b = el('button', 'chat-suggest-item', q);
+        var b = el('button', 'chat-suggest-item');
         b.type = 'button';
+        b.appendChild(el('span', '', q));
+        var go = el('span', 'chat-suggest-go');
+        go.innerHTML = ICON_GO;
+        b.appendChild(go);
         b.addEventListener('click', function () { send(q); });
         box.appendChild(b);
       });
-      introEl.appendChild(box);
+      introBody.appendChild(box);
     }
+    applyState();
   }
 
   function renderFoot() {
@@ -526,8 +624,8 @@
     login: 'actLogin', account: 'actAccount', ask_lily: 'actAsk', telegram: 'actTelegram'
   };
 
-  /** Кнопка под ответом. Первая в ряду главная (золотая), если это оплата. */
-  function actionNode(a) {
+  /** Кнопка под ответом. Первая в ряду главная (золотая), если это оплата. В карточке программы подписи короче. */
+  function actionNode(a, inCard) {
     if (a.kind === 'ask_lily') {
       var b = el('button', 'chat-btn', T.actAsk);
       b.type = 'button';
@@ -552,7 +650,7 @@
       });
       return link;
     }
-    link.textContent = T[LABELS[a.kind]];
+    link.textContent = inCard && a.kind === 'preview' ? T.actPreviewShort : T[LABELS[a.kind]];
     if (a.kind === 'telegram') {
       link.target = '_blank';
       link.rel = 'noopener';
@@ -564,15 +662,102 @@
     return link;
   }
 
+  /** Оплата всегда первая в ряду: это главная кнопка. */
+  function buyFirst(actions) {
+    return (actions || []).slice().sort(function (a, b) { return (b.kind === 'buy') - (a.kind === 'buy'); });
+  }
+
   function actionsRow(actions) {
     var row = el('div', 'chat-actions');
-    // Оплата всегда первая в ряду: это главная кнопка
-    var sorted = (actions || []).slice().sort(function (a, b) { return (b.kind === 'buy') - (a.kind === 'buy'); });
-    sorted.forEach(function (a) {
+    buyFirst(actions).forEach(function (a) {
       var node = actionNode(a);
       if (node) row.appendChild(node);
     });
     return row;
+  }
+
+  /* ---------- карточка программы под ответом ---------- */
+
+  var CARD_KINDS = { buy: true, preview: true, program: true };
+
+  /** Обложка только с этого сайта: переписка лежит в хранилище вкладки, адрес оттуда на веру не берём. */
+  function ownCover(cover) {
+    return typeof cover === 'string' && /^\/assets\/images\/[\w\-./]+\.(?:jpe?g|webp|png)(?:\?v=\d+)?$/.test(cover) && cover.indexOf('..') === -1;
+  }
+
+  /** Кнопка, из которой получается карточка: про программу, с обложкой, и сама кнопка на этой странице нужна. */
+  function cardable(a) {
+    if (!a || CARD_KINDS[a.kind] !== true || !a.slug || !a.title || !ownCover(a.cover)) return false;
+    return !(a.kind === 'program' && ctx.page === 'program' && ctx.slug === a.slug);
+  }
+
+  /** Карточка этой программы уже стоит под одним из прошлых ответов. */
+  function cardShownBefore(m, slug) {
+    var at = messages.indexOf(m);
+    for (var i = (at === -1 ? messages.length : at) - 1; i >= 0; i--) {
+      var earlier = messages[i].actions || [];
+      for (var j = 0; j < earlier.length; j++) if (earlier[j] && earlier[j].slug === slug && cardable(earlier[j])) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Кнопки одной программы (оплата, превью, страница) уходят в её карточку, остальные остаются рядом под ответом.
+   * Карточка программы показывается один раз за переписку: в следующих ответах её кнопки стоят обычным рядом.
+   */
+  function splitActions(actions, m) {
+    var cards = [];
+    var bySlug = Object.create(null);
+    var rest = [];
+    (actions || []).forEach(function (a) {
+      if (!a) return;
+      if (cardable(a) && !cardShownBefore(m, a.slug)) {
+        var card = bySlug[a.slug];
+        if (!card) {
+          card = bySlug[a.slug] = { title: a.title, cover: a.cover, meta: typeof a.meta === 'string' ? a.meta : '', actions: [] };
+          cards.push(card);
+        }
+        card.actions.push(a);
+      } else {
+        rest.push(a);
+      }
+    });
+    return { cards: cards, rest: rest };
+  }
+
+  /** Обложка, название, «8 тренировок, доступ 2 месяца» и кнопки. Без кнопок карточки нет. */
+  function cardNode(c) {
+    var row = el('div', 'chat-card-actions');
+    buyFirst(c.actions).forEach(function (a) {
+      var node = actionNode(a, true);
+      if (node) row.appendChild(node);
+    });
+    if (!row.childNodes.length) return null;
+
+    var card = el('div', 'chat-card');
+    var pic = el('picture', 'chat-card-cover');
+    if (/\.jpe?g(?:\?|$)/.test(c.cover)) {
+      var webp = el('source');
+      webp.setAttribute('type', 'image/webp');
+      webp.setAttribute('srcset', c.cover.replace(/\.jpe?g(?=\?|$)/, '.webp'));
+      pic.appendChild(webp);
+    }
+    var img = el('img');
+    img.setAttribute('src', c.cover);
+    img.setAttribute('alt', '');
+    img.setAttribute('width', '480');
+    img.setAttribute('height', '600');
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
+    pic.appendChild(img);
+
+    var body = el('div', 'chat-card-body');
+    body.appendChild(el('p', 'chat-card-title', c.title));
+    if (c.meta) body.appendChild(el('p', 'chat-card-meta', c.meta));
+    body.appendChild(row);
+    card.appendChild(pic);
+    card.appendChild(body);
+    return card;
   }
 
   function messageNode(m) {
@@ -581,7 +766,12 @@
     node.appendChild(el('p', 'chat-text', m.text));
     if (m.streaming) node.setAttribute('aria-busy', 'true');
     if (m.actions && m.actions.length) {
-      var row = actionsRow(m.actions);
+      var parts = splitActions(m.actions, m);
+      parts.cards.forEach(function (c) {
+        var card = cardNode(c);
+        if (card) node.appendChild(card);
+      });
+      var row = actionsRow(parts.rest);
       if (row.childNodes.length) node.appendChild(row);
     }
     if (m.retry) {
@@ -605,6 +795,7 @@
     footEl.hidden = view !== 'chat';
     leadEl.hidden = view !== 'lead';
     sendEl.disabled = sending;
+    applyState();
   }
 
   function push(m) {
@@ -938,15 +1129,16 @@
 
   // Палец уже на кнопке: настройки (включён ли помощник, готовые вопросы) просим до самого нажатия
   document.addEventListener('pointerdown', function (e) {
-    if (e.target.closest && e.target.closest('[data-ask]')) loadConfig();
+    if (e.target.closest && e.target.closest('[data-ask]')) { loadConfig(); warmPhoto(); }
   }, { passive: true });
 
   // И заранее, когда страница загрузилась и браузер свободен: окно откроется уже с готовыми вопросами
   function warm() {
     if (!document.querySelector('[data-ask]')) return;
     if (navigator.connection && navigator.connection.saveData) return;
-    if (window.requestIdleCallback) window.requestIdleCallback(loadConfig, { timeout: 4000 });
-    else window.setTimeout(loadConfig, 1500);
+    function early() { loadConfig(); warmPhoto(); }
+    if (window.requestIdleCallback) window.requestIdleCallback(early, { timeout: 4000 });
+    else window.setTimeout(early, 1500);
   }
   if (document.readyState === 'complete') warm();
   else window.addEventListener('load', warm);

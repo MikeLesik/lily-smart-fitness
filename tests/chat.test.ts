@@ -157,7 +157,11 @@ describe('обычный ответ', () => {
     const done = got.at(-1);
     expect(done.type).toBe('done');
     expect(done.text).toBe('Нужны гантели и ступенька.\n\nМожно начать сегодня.');
-    expect(done.actions).toEqual([{ kind: 'buy', slug: 'yagodicy', title: 'Сильные ягодицы', price: '€39' }, { kind: 'ask_lily' }]);
+    // У кнопок программы обложка и строка о ней: окно собирает из них карточку программы (с 24.12.2026)
+    expect(done.actions).toEqual([
+      { kind: 'buy', slug: 'yagodicy', title: 'Сильные ягодицы', price: '€39', cover: '/assets/images/programs/yagodicy.jpg', meta: '1 тренировка, доступ навсегда' },
+      { kind: 'ask_lily' },
+    ]);
 
     // Запрос к Claude: модель, глубина, поток, кеш правил и фактов
     expect(calls).toHaveLength(1);
@@ -186,8 +190,8 @@ describe('обычный ответ', () => {
     const got = await events(await ask({ message: 'What do I need?', page: 'program', slug: 'yagodicy', lang: 'en' }));
     // Код программы можно не писать: берётся программа страницы
     expect(got.at(-1).actions).toEqual([
-      { kind: 'buy', slug: 'yagodicy', title: 'Strong glutes', price: '€39' },
-      { kind: 'preview', slug: 'yagodicy', title: 'Strong glutes' },
+      { kind: 'buy', slug: 'yagodicy', title: 'Strong glutes', price: '€39', cover: '/assets/images/programs/yagodicy.jpg', meta: '1 workout, lifetime access' },
+      { kind: 'preview', slug: 'yagodicy', title: 'Strong glutes', cover: '/assets/images/programs/yagodicy.jpg', meta: '1 workout, lifetime access' },
     ]);
     expect(calls[0].json.system[1].text).toContain('Язык страницы: английский');
   });
@@ -217,8 +221,23 @@ describe('обычный ответ', () => {
     setCatalogForTests(c);
     const calls = mockNet({ 'api.anthropic.com': () => claudeStream(['Пока не продаётся.\n<next>buy:postpartum, preview:postpartum, free</next>']) });
     const got = await events(await ask({ message: 'Хочу послеродовую' }));
-    expect(got.at(-1).actions).toEqual([{ kind: 'program', slug: 'postpartum', title: 'Послеродовое восстановление' }, { kind: 'free' }]);
+    // В карточке программы «Скоро» вместо срока доступа стоит «скоро»: купить её нельзя
+    expect(got.at(-1).actions).toEqual([
+      { kind: 'program', slug: 'postpartum', title: 'Послеродовое восстановление', cover: '/assets/images/programs/free.jpg', meta: '7 тренировок, скоро' },
+      { kind: 'free' },
+    ]);
     expect(calls[0].json.system[0].text).toContain('Статус: СКОРО');
+  });
+
+  it('карточка программы со сроком доступа: «7 тренировок, доступ 30 дней», по-английски «7 workouts, 30 days of access»', async () => {
+    mockNet({ 'api.anthropic.com': () => claudeStream(['Семь тренировок.\n<next>program:postpartum</next>']) });
+    const ru = await events(await ask({ message: 'Расскажи про послеродовую' }));
+    expect(ru.at(-1).actions).toEqual([
+      { kind: 'program', slug: 'postpartum', title: 'Послеродовое восстановление', cover: '/assets/images/programs/free.jpg', meta: '7 тренировок, доступ 30 дней' },
+    ]);
+    mockNet({ 'api.anthropic.com': () => claudeStream(['Seven workouts.\n<next>program:postpartum</next>']) });
+    const en = await events(await ask({ message: 'Tell me about postpartum', lang: 'en' }));
+    expect(en.at(-1).actions[0].meta).toBe('7 workouts, 30 days of access');
   });
 
   it('история из браузера: последние сообщения, со строкой <next> у прошлых ответов, без чужих полей', async () => {
