@@ -23,7 +23,24 @@ const EVENTS: Record<string, string> = {
   chat_buy_click: 'chat_buy_click',
   // Нажали «Купить»: открылось окно покупки (js/buy.js), с 05.12.2026
   buy_open: 'buy_open',
+  // Замер: сколько были на странице и докуда долистали (js/analytics.js), с 24.12.2026; числа в MARKS ниже
+  page_time: 'page_time',
+  page_scroll: 'page_scroll',
 };
+
+/**
+ * Замер (с 24.12.2026): сколько секунд страница была на экране (page_time) и какую долю того, что можно пролистать,
+ * пролистали (page_scroll). Скрипт шлёт отметки, каждую один раз на страницу; число принимается только из списка.
+ * Списки те же, что TIME_MARKS и SCROLL_MARKS в src/js/analytics.js (сверяет tests/ui/analytics.test.ts).
+ */
+const MARKS: Record<string, { prop: 'seconds' | 'percent'; values: readonly number[] }> = {
+  page_time: { prop: 'seconds', values: [5, 15, 30, 60, 120, 300] },
+  page_scroll: { prop: 'percent', values: [10, 25, 50, 75, 100] },
+};
+
+/** Событий в час с одного адреса: остальных и, отдельным счётчиком, отметок замера (их до 11 на страницу). */
+const PER_HOUR = 600;
+const MARKS_PER_HOUR = 1200;
 
 /** kind: 'gift' у checkout_start со страницы подарка (js/gift.js). */
 const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_campaign', 'kind'] as const;
@@ -54,13 +71,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const body = await readJson<{ event: string; props: Record<string, unknown> }>(request);
   const name = typeof body.event === 'string' ? EVENTS[body.event] : undefined;
   if (!name) return json({ error: 'unknown_event' }, 400);
+  const raw = body.props && typeof body.props === 'object' ? body.props : {};
+  const mark = MARKS[name];
+  if (mark && !mark.values.includes(raw[mark.prop] as number)) return json({ error: 'bad_mark' }, 400);
   if (!env.POSTHOG_KEY) return new Response(null, { status: 204 });
 
   const ip = clientIp(request);
-  if (!(await hit(env, `events:ip:${ip}`, 600, 60 * 60))) return new Response(null, { status: 204 });
+  // У замера свой счётчик: его отметки не съедают лимит просмотров, превью и оплат с того же адреса
+  const allowed = mark ? hit(env, `events:engage:ip:${ip}`, MARKS_PER_HOUR, 60 * 60) : hit(env, `events:ip:${ip}`, PER_HOUR, 60 * 60);
+  if (!(await allowed)) return new Response(null, { status: 204 });
 
-  const raw = body.props && typeof body.props === 'object' ? body.props : {};
   const props: Record<string, unknown> = {};
+  if (mark) props[mark.prop] = raw[mark.prop];
   for (const k of PROPS) {
     const v = str(raw[k], 100);
     if (v) props[k] = v;
