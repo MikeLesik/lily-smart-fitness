@@ -1,24 +1,34 @@
 /* ============================================
    CHAT — окно «Задать вопрос» (js/chat.js).
-   Сверху кто отвечает, в середине переписка, внизу поле ввода.
-   На телефоне окно выезжает снизу и держится над клавиатурой:
-   высоту и отступ снизу ставит chat.js по видимой части экрана
-   (--chat-vh, --chat-bottom). Тот же вид, что у окна покупки (buy.css):
-   белая карточка, тонкая рамка, скругление 2 px.
-   Подключается на главной, на страницах программ и в кабинете.
+   Вид с 24.12.2026 (Михаил выбрал из макетов вариант «во весь экран»): тёмное окно.
+   Пока переписки нет (is-hero): сверху фото Лили с крупным «Привет!» и подписью
+   «AI-помощник Лили», готовые вопросы лентой карточек. Идёт переписка: узкая шапка
+   с маленьким фото, вопросы справа в скруглённых блоках, ответы текстом, под ответом
+   карточка программы. Скругления здесь крупнее, чем на остальном сайте (там 2 px):
+   так было на выбранном макете, правило 2 px для этого окна не действует.
+   На телефоне окно во весь экран и держится над клавиатурой: высоту и отступ снизу
+   ставит chat.js по видимой части экрана (--chat-vh, --chat-bottom). На компьютере
+   окно стоит по центру. Цвета только из токенов сайта и их прозрачных оттенков.
+   Подключается на главной, на страницах программ, в кабинете и на /free/.
    ============================================ */
 
 .chat-dialog {
-  width: min(100% - 2rem, 460px);
-  height: min(40rem, calc(100svh - 2rem));
+  --chat-ink: rgba(245, 240, 235, 0.92);
+  --chat-dim: rgba(245, 240, 235, 0.64);
+  --chat-line: rgba(245, 240, 235, 0.14);
+  --chat-fill: rgba(245, 240, 235, 0.07);
+  width: min(100% - 2rem, 430px);
+  height: min(47.5rem, calc(100svh - 2rem));
+  max-width: none;
   max-height: none;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--white);
-  color: var(--warm-black);
-  box-shadow: var(--shadow-card-hover);
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--warm-black);
+  color: var(--cream);
+  color-scheme: dark;
+  box-shadow: 0 24px 60px rgba(26, 23, 20, 0.45);
   overflow: hidden;
 }
 
@@ -45,7 +55,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-dialog[open] {
-    animation: chat-in 0.2s ease-out;
+    animation: chat-in 0.24s ease-out;
   }
 
   @keyframes chat-in {
@@ -62,23 +72,17 @@ html.chat-open body {
   overflow: hidden;
 }
 
-/* ---------- Телефон: окно снизу, над клавиатурой ---------- */
+/* ---------- Телефон: во весь экран, над клавиатурой ---------- */
 
 @media (max-width: 599px) {
   .chat-dialog {
     position: fixed;
     inset: auto 0 var(--chat-bottom, 0px) 0;
     width: 100%;
-    max-width: none;
-    height: min(calc(var(--chat-vh, 100svh) - 0.75rem), 40rem);
+    height: var(--chat-vh, 100dvh);
     margin: 0;
-    border-width: 1px 0 0;
-    border-radius: 2px 2px 0 0;
-  }
-
-  /* Клавиатура открыта: окно занимает всё, что осталось на экране */
-  .chat-dialog.is-keyboard {
-    height: var(--chat-vh, 100svh);
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .chat-dialog--plain[open] {
@@ -86,18 +90,103 @@ html.chat-open body {
   }
 }
 
-/* ---------- Шапка ---------- */
+/* ---------- Шапка ----------
+   Идёт переписка: фото, заголовок, кто отвечает, крестик. На экране приветствия шапка лежит поверх фото:
+   знак в кольце, подпись «AI-помощник Лили» и крестик; заголовок остаётся только для диктора. */
 
 .chat-head {
   position: relative;
+  z-index: 3;
   flex: none;
-  padding: 1rem 3.25rem 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.875rem) 0.875rem 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--chat-line);
+}
+
+.chat-dialog.is-hero .chat-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  gap: 0.625rem;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.125rem);
+  border-bottom: 0;
+}
+
+.chat-dialog:not(.is-hero) .chat-hero,
+.chat-dialog:not(.is-hero) .chat-mark,
+.chat-dialog:not(.is-hero) .chat-tag,
+.chat-dialog.is-hero .chat-avatar {
+  display: none;
+}
+
+.chat-dialog.is-hero .chat-names {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Знак сайта в тонком кольце: тот же файл, что у логотипа в шапке, окрашен в кремовый */
+.chat-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid rgba(245, 240, 235, 0.7);
+  border-radius: 50%;
+}
+
+.chat-mark::before {
+  content: '';
+  width: 1.0625rem;
+  height: 1.1875rem;
+  background: var(--cream);
+  -webkit-mask: url('../assets/images/favicon.png') center / contain no-repeat;
+  mask: url('../assets/images/favicon.png') center / contain no-repeat;
+}
+
+.chat-tag {
+  min-width: 0;
+  font-size: 0.84375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 14px rgba(26, 23, 20, 0.6);
+}
+
+.chat-avatar {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--chat-fill);
+}
+
+.chat-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.chat-names {
+  min-width: 0;
 }
 
 .chat-title {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 500;
   line-height: 1.15;
 }
@@ -108,36 +197,42 @@ html.chat-open body {
 }
 
 .chat-sub {
-  margin-top: 0.125rem;
+  margin-top: 0.0625rem;
   font-size: var(--text-xs);
   line-height: 1.3;
-  color: var(--text-muted);
+  color: var(--chat-dim);
 }
 
-/* Крестик нарисован двумя линиями, как в окне покупки */
+/* Крестик: две линии в круге 38 px, нажимается область 44 px */
 .chat-close {
-  position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
-  width: 44px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: auto;
   font-size: 0;
   line-height: 1;
-  color: var(--text-muted);
-  background: none;
+  color: var(--cream);
+  background: radial-gradient(closest-side, rgba(245, 240, 235, 0.1) calc(100% - 3.5px), transparent calc(100% - 3px));
   border: 0;
+  border-radius: 50%;
   cursor: pointer;
+}
+
+/* поверх фото круг темнее, чтобы крестик читался на светлой шляпе */
+.chat-dialog.is-hero .chat-close {
+  background: radial-gradient(closest-side, rgba(26, 23, 20, 0.5) calc(100% - 3.5px), transparent calc(100% - 3px));
 }
 
 .chat-close::before,
 .chat-close::after {
   content: '';
   position: absolute;
-  width: 18px;
-  height: 1.5px;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 1.6px;
+  margin: -0.8px 0 0 -7px;
   background: currentColor;
 }
 
@@ -149,26 +244,27 @@ html.chat-open body {
   transform: rotate(-45deg);
 }
 
-.chat-close:hover {
-  color: var(--warm-black);
-}
-
 /* ---------- Переписка ---------- */
 
 .chat-log {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 0.25rem 1.25rem 1rem;
+  padding: 0 0 0.5rem;
 }
 
 .chat-msg {
-  margin-top: 0.875rem;
+  flex: none;
+  margin: 1.125rem 1.25rem 0;
   font-size: var(--text-sm);
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
+  color: var(--chat-ink);
   overflow-wrap: anywhere;
 }
 
@@ -176,14 +272,15 @@ html.chat-open body {
   white-space: pre-wrap;
 }
 
-/* Сообщение посетительницы: справа, на кремовой подложке */
+/* Сообщение посетительницы: справа, в скруглённом блоке */
 .chat-msg--user {
-  width: fit-content;
-  max-width: 86%;
-  margin-left: auto;
-  padding: 0.5rem 0.75rem;
-  background: var(--cream);
-  border-radius: 2px;
+  align-self: flex-end;
+  max-width: 84%;
+  padding: 0.5625rem 1rem 0.625rem;
+  line-height: 1.3;
+  color: var(--cream);
+  background: rgba(245, 240, 235, 0.12);
+  border-radius: 1.25rem 1.25rem 0.375rem 1.25rem;
 }
 
 /* Служебная строка (нет связи, лимит, вопрос передан): золотая черта слева, как у сообщений на сайте */
@@ -215,12 +312,223 @@ html.chat-open body {
   }
 }
 
-/* Кнопки под ответом */
+/* ---------- Экран приветствия ---------- */
+
+.chat-intro {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.25rem;
+}
+
+/* приветствие занимает всю высоту переписки: фото растягивается на то, что осталось над текстом и вопросами */
+.chat-dialog.is-hero .chat-intro {
+  flex: 1 0 auto;
+  padding-top: 0;
+}
+
+.chat-intro-body {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+/* Фото Лили. Сверху затемнено под подпись и крестик, снизу уходит в цвет окна под «Привет!» и текст.
+   Пока фото грузится, на его месте тёплый отсвет. Следующий за фото текст заходит на его нижний край. */
+.chat-hero {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 16.5rem;
+  max-height: 34rem;
+  margin-bottom: -2.25rem;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(166, 149, 133, 0.34), rgba(26, 23, 20, 0) 70%);
+}
+
+.chat-hero picture,
+.chat-hero img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chat-hero img {
+  object-fit: cover;
+  object-position: 50% 16%;
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+
+.chat-hero img.is-loaded {
+  opacity: 1;
+}
+
+/* слой затемнения на 2 px ниже фото и сплошной в самом низу: у края не остаётся светлой полоски фото */
+.chat-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -2px;
+  pointer-events: none;
+  /* верх затемнён на постоянную высоту: подпись и крестик читаются и на светлой шляпе, и когда фото низкое */
+  background:
+    linear-gradient(180deg, rgba(26, 23, 20, 0.72) 0, rgba(26, 23, 20, 0.42) 4.25rem, rgba(26, 23, 20, 0) 8.5rem),
+    linear-gradient(180deg, rgba(26, 23, 20, 0) 48%, rgba(26, 23, 20, 0.86) 84%, var(--warm-black) 97%);
+}
+
+.chat-hello {
+  position: absolute;
+  z-index: 1;
+  right: 1.25rem;
+  bottom: 3.125rem;
+  left: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 3.625rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+
+.chat-dialog.is-hero .chat-intro .chat-msg {
+  margin-top: 0;
+  line-height: 1.36;
+  color: rgba(245, 240, 235, 0.84);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-dialog.is-hero[open] .chat-hero img {
+    animation: chat-photo 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .chat-dialog.is-hero[open] .chat-hello {
+    animation: chat-rise 0.7s 0.12s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  @keyframes chat-photo {
+    from {
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes chat-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+}
+
+/* Готовые вопросы: подпись и лента карточек, листается вбок до края окна */
+.chat-suggest-label {
+  margin: 1.5rem 1.25rem 0.5rem;
+  font-size: 0.84375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.chat-suggest {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0 1.25rem 0.125rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: 1.25rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chat-suggest::-webkit-scrollbar {
+  display: none;
+}
+
+.chat-suggest-item {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 10.5rem;
+  min-height: 7.625rem;
+  padding: 0.875rem 0.875rem 0.75rem;
+  font: 500 1.21875rem/1.2 var(--font-body);
+  text-align: left;
+  color: var(--cream);
+  background: rgba(245, 240, 235, 0.05);
+  border: 1px solid rgba(245, 240, 235, 0.16);
+  border-radius: 1rem;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.chat-suggest-item:hover {
+  background: rgba(245, 240, 235, 0.08);
+  border-color: rgba(196, 162, 101, 0.6);
+}
+
+.chat-suggest-go {
+  display: block;
+  line-height: 0;
+  color: var(--gold);
+  transition: transform var(--transition-fast);
+}
+
+.chat-suggest-go svg {
+  display: block;
+  width: 1.75rem;
+  height: 0.625rem;
+}
+
+.chat-suggest-item:hover .chat-suggest-go {
+  transform: translateX(3px);
+}
+
+/* Мышь: ленту вбок листать неудобно, карточки стоят в два столбца */
+@media (hover: hover) and (pointer: fine) {
+  .chat-suggest {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .chat-suggest-item {
+    width: calc(50% - 0.3125rem);
+    min-height: 5.75rem;
+  }
+}
+
+/* Низкий экран (телефон с панелями браузера): фото и «Привет!» меньше, чтобы вопросы и поле остались на виду */
+@media (max-height: 700px) {
+  .chat-hero {
+    min-height: 13.5rem;
+  }
+
+  .chat-hello {
+    font-size: 3rem;
+  }
+
+  .chat-suggest-label {
+    margin-top: 1rem;
+  }
+
+  .chat-suggest-item {
+    min-height: 6.25rem;
+  }
+}
+
+/* ---------- Кнопки под ответом ---------- */
+
 .chat-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.625rem;
+  margin-top: 0.75rem;
 }
 
 .chat-btn {
@@ -228,28 +536,29 @@ html.chat-open body {
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 1.125rem;
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   text-align: center;
   text-decoration: none;
-  color: var(--warm-black);
+  color: var(--cream);
   background: transparent;
-  border: 1px solid var(--taupe);
-  border-radius: 2px;
+  border: 1px solid rgba(245, 240, 235, 0.36);
+  border-radius: 1.375rem;
   cursor: pointer;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .chat-btn:hover {
-  border-color: var(--warm-black);
+  border-color: var(--cream);
 }
 
 .chat-btn--primary {
+  color: var(--warm-black);
   background: var(--gold);
   border-color: var(--gold);
 }
@@ -264,84 +573,122 @@ html.chat-open body {
   cursor: progress;
 }
 
-/* Готовые вопросы под приветствием: строки с тонкими линиями, как список на странице программы */
-.chat-suggest {
-  margin-top: 0.875rem;
-  border-top: 1px solid var(--border);
-}
+/* ---------- Карточка программы под ответом ---------- */
 
-.chat-suggest-item {
+.chat-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0;
-  font: 500 var(--text-sm) / 1.3 var(--font-body);
-  text-align: left;
-  color: var(--warm-black);
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: rgba(245, 240, 235, 0.05);
+  border: 1px solid rgba(196, 162, 101, 0.4);
+  border-radius: 1.125rem;
 }
 
-.chat-suggest-item::after {
-  content: '→';
-  content: '→' / '';
+.chat-card-cover {
   flex: none;
-  color: var(--gold);
-  transition: transform var(--transition-fast);
+  align-self: flex-start;
+  width: 5.25rem;
+  height: 6.5625rem;
+  overflow: hidden;
+  background: var(--chat-fill);
+  border-radius: 0.75rem;
 }
 
-.chat-suggest-item:hover::after {
-  transform: translateX(3px);
+.chat-card-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.chat-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chat-card-title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--cream);
+}
+
+.chat-card-meta {
+  margin-top: 0.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  color: var(--chat-dim);
+}
+
+/* «Купить» и «Превью» стоят в одну строку на 390 px; на 360 px «Превью» уходит на вторую */
+.chat-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+
+.chat-card-actions .chat-btn {
+  padding-right: 0.875rem;
+  padding-left: 0.875rem;
 }
 
 /* ---------- Поле ввода ---------- */
 
 .chat-form {
   flex: none;
+  padding: 0.75rem 1rem 0.375rem;
+}
+
+.chat-compose {
   display: flex;
   align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem 0.5rem;
-  border-top: 1px solid var(--border);
+  gap: 0.375rem;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.4375rem 0.375rem 1.375rem;
+  background: rgba(245, 240, 235, 0.09);
+  border: 1px solid rgba(245, 240, 235, 0.2);
+  border-radius: 1.75rem;
+  transition: border-color var(--transition-fast);
+}
+
+.chat-compose:focus-within {
+  border-color: var(--gold);
 }
 
 .chat-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 2.625rem;
   max-height: 7.5rem;
   /* не меньше 16 px: иначе iPhone приближает страницу при вводе */
   font: 500 1.25rem/1.3 var(--font-body);
   font-variant-numeric: lining-nums;
-  color: var(--warm-black);
-  background: var(--white);
-  border: 1px solid var(--text-muted);
-  border-radius: 2px;
-  padding: 0.5rem 0.75rem;
+  color: var(--cream);
+  background: transparent;
+  border: 0;
+  padding: 0.5rem 0;
   resize: none;
 }
 
 .chat-input::placeholder {
-  color: var(--text-muted);
+  color: rgba(245, 240, 235, 0.55);
   opacity: 1;
 }
 
 .chat-send {
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.625rem;
+  height: 2.625rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--warm-black);
   background: var(--gold);
   border: 0;
-  border-radius: 2px;
+  border-radius: 50%;
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
@@ -364,34 +711,39 @@ html.chat-open body {
 
 .chat-foot {
   flex: none;
-  padding: 0 1.25rem calc(0.625rem + env(safe-area-inset-bottom));
-  font-size: 0.9375rem;
+  padding: 0 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  font-size: 1.03125rem;
   line-height: 1.3;
-  color: var(--text-muted);
+  color: var(--chat-dim);
 }
 
 .chat-foot a,
 .chat-foot button {
   font: inherit;
-  color: var(--warm-black);
+  color: var(--cream);
   text-decoration: underline;
   text-decoration-color: var(--gold);
   text-underline-offset: 3px;
   background: none;
   border: 0;
-  padding: 0.375rem 0;
+  padding: 0.5rem 0;
   cursor: pointer;
 }
 
 .chat-foot-links {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0 1rem;
 }
 
 /* Клавиатура открыта: место нужно переписке, низ окна прячется */
 .chat-dialog.is-keyboard .chat-foot {
   display: none;
+}
+
+.chat-dialog.is-keyboard .chat-form {
+  padding-bottom: 0.625rem;
 }
 
 /* ---------- Форма «Вопрос Лиле» ---------- */
@@ -403,13 +755,14 @@ html.chat-open body {
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  gap: 0.875rem;
+  padding: 1.25rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
 }
 
 .chat-lead-text {
   font-size: var(--text-sm);
   line-height: 1.35;
+  color: var(--chat-ink);
 }
 
 .chat-label {
@@ -419,18 +772,18 @@ html.chat-open body {
   font-weight: 600;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--chat-dim);
 }
 
 .chat-field {
   width: 100%;
   font: 500 1.25rem/1.3 var(--font-body);
   font-variant-numeric: lining-nums;
-  color: var(--warm-black);
-  background: var(--white);
-  border: 1px solid var(--text-muted);
-  border-radius: 2px;
-  padding: 0.625rem 0.75rem;
+  color: var(--cream);
+  background: var(--chat-fill);
+  border: 1px solid rgba(245, 240, 235, 0.2);
+  border-radius: 0.875rem;
+  padding: 0.75rem 1rem;
 }
 
 textarea.chat-field {
@@ -439,9 +792,10 @@ textarea.chat-field {
 }
 
 .chat-hint {
+  margin-top: 0.375rem;
   font-size: var(--text-xs);
   line-height: 1.3;
-  color: var(--text-muted);
+  color: var(--chat-dim);
 }
 
 .chat-error {
@@ -460,15 +814,16 @@ textarea.chat-field {
 
 .chat-lead-actions .chat-btn--primary {
   width: 100%;
-  min-height: 3rem;
+  min-height: 3.25rem;
   letter-spacing: 0.12em;
+  border-radius: 1.625rem;
 }
 
 .chat-back {
   align-self: center;
   min-height: 2.75rem;
   font: 500 var(--text-sm) / 1.3 var(--font-body);
-  color: var(--warm-black);
+  color: var(--cream);
   text-decoration: underline;
   text-decoration-color: var(--gold);
   text-underline-offset: 3px;
@@ -480,20 +835,19 @@ textarea.chat-field {
 /* ---------- Фокус ---------- */
 
 .chat-dialog :focus-visible {
-  outline: 2px solid var(--olive);
+  outline: 2px solid var(--gold-light);
   outline-offset: 3px;
 }
 
 .chat-dialog .chat-input:focus,
-.chat-dialog .chat-field:focus {
+.chat-dialog .chat-input:focus-visible {
   outline: none;
-  border-color: var(--warm-black);
-  box-shadow: 0 0 0 1px var(--warm-black);
 }
 
-.chat-dialog .chat-close:focus-visible {
-  outline: 1px solid var(--olive);
-  outline-offset: -8px;
+.chat-dialog .chat-field:focus,
+.chat-dialog .chat-field:focus-visible {
+  outline: none;
+  border-color: var(--gold);
 }
 
 .chat-log:focus-visible {

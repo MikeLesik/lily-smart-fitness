@@ -12,7 +12,8 @@ import {
 } from './catalog';
 import { articlesFacts, catalogFacts, fullDate, recipesFacts, SITE_FACTS } from './chat-facts';
 import { fetchT } from './http';
-import { formatPrice, loc } from './pages/i18n';
+import { STRINGS, accessText, formatPrice, loc, plural } from './pages/i18n';
+import { coverOf } from './pages/program';
 
 /**
  * Чат-помощник на сайте: окно «Задать вопрос» (src/js/chat.js) → POST /api/chat → Claude → ответ потоком.
@@ -80,10 +81,18 @@ export function chatProgram(slug: unknown): CatalogCategory | null {
 
 /* ---------- кнопки под ответом ---------- */
 
+/** Карточка программы под ответом: окно собирает кнопки одной программы в карточку с обложкой и этой строкой. */
+interface ProgramCard {
+  /** Обложка программы 4:5, путь на сайте. */
+  cover: string;
+  /** «8 тренировок, доступ 2 месяца»; у программы «Скоро» вместо срока «скоро». */
+  meta: string;
+}
+
 export type ChatAction =
-  | { kind: 'buy'; slug: string; title: string; price: string }
-  | { kind: 'program'; slug: string; title: string }
-  | { kind: 'preview'; slug: string; title: string }
+  | ({ kind: 'buy'; slug: string; title: string; price: string } & ProgramCard)
+  | ({ kind: 'program'; slug: string; title: string } & ProgramCard)
+  | ({ kind: 'preview'; slug: string; title: string } & ProgramCard)
   | { kind: 'account'; slug?: string }
   | { kind: 'free' | 'programs' | 'coaching' | 'login' | 'ask_lily' | 'telegram' };
 
@@ -110,23 +119,32 @@ function freeLessonReady(): boolean {
   return Boolean(free) && !isComingSoon(free as CatalogCategory);
 }
 
+function programCard(cat: CatalogCategory, lang: ChatLang): ProgramCard {
+  const t = STRINGS[lang];
+  const n = cat.videos.filter(isMainVideo).length;
+  const count = n ? `${n} ${plural(n, t.workoutForms, lang)}` : '';
+  const term = isComingSoon(cat) ? t.soon.toLowerCase() : accessText(cat, lang);
+  return { cover: coverOf(cat), meta: [count, term].filter(Boolean).join(', ') };
+}
+
 /** Один код из строки <next> → кнопка, если она сейчас уместна; иначе null. */
 function resolveCode(code: string, ctx: ChatContext): ChatAction | null {
   const [name, rawSlug] = code.split(':').map((s) => s.trim().toLowerCase());
   // Код программы можно не писать, если окно открыто на её странице
   const cat = rawSlug ? chatProgram(rawSlug) : ctx.program;
   const title = cat ? loc(cat.title, ctx.lang) : '';
+  const about = (c: CatalogCategory): ChatAction => ({ kind: 'program', slug: c.slug, title, ...programCard(c, ctx.lang) });
   switch (name) {
     case 'buy':
       if (!cat) return null;
       if (owns(ctx, cat.slug)) return { kind: 'account', slug: cat.slug };
-      if (isComingSoon(cat) || !cat.price) return { kind: 'program', slug: cat.slug, title };
-      return { kind: 'buy', slug: cat.slug, title, price: formatPrice(cat.price, ctx.lang) };
+      if (isComingSoon(cat) || !cat.price) return about(cat);
+      return { kind: 'buy', slug: cat.slug, title, price: formatPrice(cat.price, ctx.lang), ...programCard(cat, ctx.lang) };
     case 'program':
-      return cat ? { kind: 'program', slug: cat.slug, title } : null;
+      return cat ? about(cat) : null;
     case 'preview':
       if (!cat) return null;
-      return !isComingSoon(cat) && hasPreview(cat) ? { kind: 'preview', slug: cat.slug, title } : { kind: 'program', slug: cat.slug, title };
+      return !isComingSoon(cat) && hasPreview(cat) ? { kind: 'preview', slug: cat.slug, title, ...programCard(cat, ctx.lang) } : about(cat);
     case 'free':
       return freeLessonReady() ? { kind: 'free' } : null;
     case 'account':

@@ -525,6 +525,246 @@ describe('вопрос Лиле', () => {
   });
 });
 
+// 24.12.2026, Михаил выбрал из макетов вариант 5 «во весь экран»: тёмный экран с фото Лили и крупным «Привет!»,
+// вопросы лентой карточек, в ответе карточка программы. До этого окно было белой карточкой со списком вопросов.
+describe('экран приветствия с фото Лили', () => {
+  const hero = () => dialog()?.classList.contains('is-hero');
+
+  it('пока переписки нет: фото, крупное «Привет!», подпись «AI-помощник Лили», под ними текст и подпись к вопросам', async () => {
+    fakeApi();
+    await boot();
+    await open();
+    expect(hero()).toBe(true);
+    const photo = $('.chat-hero img');
+    expect(photo?.getAttribute('src')).toBe('/assets/images/lily-about.jpg?v=4');
+    expect($('.chat-hero source')?.getAttribute('srcset')).toBe('/assets/images/lily-about.webp?v=4');
+    expect(photo?.getAttribute('alt')).toBe('Лиля Лесик');
+    expect(text($('.chat-hello'))).toBe('Привет!');
+    // Рядом с фото Лили сказано, что отвечает не она
+    expect(text($('.chat-tag'))).toBe('AI-помощник Лили');
+    // «Привет!» стоит один раз: в тексте под ним его нет
+    expect(text($('.chat-intro .chat-text'))).toBe(
+      'Я AI-помощник Лили. Отвечу про программу «Круглые ягодицы», оплату и вход в кабинет. Личный вопрос передам Лиле.',
+    );
+    expect(text($('.chat-suggest-label'))).toBe('Частые вопросы');
+    expect(($('.chat-intro') as Field).hidden).toBe(false);
+  });
+
+  it('по-английски и без программы', async () => {
+    fakeApi({ config: { enabled: true, suggestions: ['Which program should I choose?'] } });
+    await boot({ path: '/en/', lang: 'en', title: '' });
+    await open();
+    expect(text($('.chat-hello'))).toBe('Hi!');
+    expect(text($('.chat-tag'))).toBe('Lily’s AI assistant');
+    expect($('.chat-hero img')?.getAttribute('alt')).toBe('Lily Lesik');
+    expect(text($('.chat-intro .chat-text'))).toBe(
+      'I’m Lily’s AI assistant. I can help you choose a program and explain payment and signing in. A personal question I’ll pass on to Lily.',
+    );
+    expect(text($('.chat-suggest-label'))).toBe('Common questions');
+  });
+
+  it('после первого вопроса экран приветствия убран, в шапке маленькое фото; «Очистить переписку» его возвращает', async () => {
+    const stream = new Stream();
+    fakeApi({ chat: [stream] });
+    await boot();
+    await open();
+    await ask('Сколько стоит?');
+    expect(hero()).toBe(false);
+    expect(($('.chat-intro') as Field).hidden).toBe(true);
+    expect($('.chat-avatar img')?.getAttribute('src')).toBe('/assets/images/lily-about.jpg?v=4');
+    // Фото в шапке украшение: кто отвечает, сказано строкой рядом
+    expect($('.chat-avatar img')?.getAttribute('alt')).toBe('');
+    expect(text($('.chat-sub'))).toBe('Отвечает AI-помощник Лили');
+    stream.event({ type: 'done', text: '€69.', actions: [] });
+    stream.end();
+    await flush();
+
+    await click($('.chat-foot button'));
+    expect(hero()).toBe(true);
+    expect(($('.chat-intro') as Field).hidden).toBe(false);
+  });
+
+  it('помощник выключен: экрана с фото нет, строка «не на связи» с кнопками на месте', async () => {
+    fakeApi({ config: { enabled: false, suggestions: [] } });
+    await boot();
+    await open();
+    await flush();
+    expect(hero()).toBe(false);
+    expect(($('.chat-intro') as Field).hidden).toBe(false);
+    expect(($('.chat-hero') as Field).hidden).toBe(true);
+    expect(text($('.chat-intro .chat-text'))).toContain('не на связи');
+  });
+
+  it('форма «Вопрос Лиле» открывается без экрана с фото, «Назад к переписке» его возвращает', async () => {
+    fakeApi({ config: { enabled: false, suggestions: [] } });
+    await boot();
+    await open();
+    await flush();
+    await click(Array.from($('.chat-intro')!.querySelectorAll('.chat-actions > *'))[0]);
+    expect(hero()).toBe(false);
+    expect(($('.chat-lead') as Field).hidden).toBe(false);
+  });
+
+  it('клавиатура на телефоне: экран с фото сворачивается, поле ввода и вопросы остаются на виду', async () => {
+    const handlers: Record<string, () => void> = {};
+    const vv = {
+      height: 800,
+      offsetTop: 0,
+      addEventListener: (type: string, fn: () => void) => void (handlers[type] = fn),
+      removeEventListener: (type: string) => void delete handlers[type],
+    };
+    vi.stubGlobal('visualViewport', vv);
+    Object.defineProperty(doc.documentElement, 'clientHeight', { configurable: true, value: 800 });
+    try {
+      fakeApi();
+      await boot();
+      await open();
+      expect(hero()).toBe(true);
+
+      vv.height = 460;
+      handlers.resize();
+      expect(dialog()?.classList.contains('is-keyboard')).toBe(true);
+      expect(hero()).toBe(false);
+      // Приветствие и вопросы не пропали: убрано только фото
+      expect(($('.chat-intro') as Field).hidden).toBe(false);
+      expect($$('.chat-suggest-item')).toHaveLength(2);
+
+      vv.height = 800;
+      handlers.resize();
+      expect(hero()).toBe(true);
+    } finally {
+      await click($('.chat-close'));
+      vi.stubGlobal('visualViewport', undefined);
+      delete (doc.documentElement as unknown as { clientHeight?: number }).clientHeight;
+    }
+  });
+});
+
+describe('карточка программы в ответе', () => {
+  const CARD = { cover: '/assets/images/programs/glutes.jpg', meta: '8 тренировок, доступ 2 месяца' };
+  const GLUTES = { slug: 'glutes', title: 'Круглые ягодицы', ...CARD };
+  const cards = () => Array.from(last()?.querySelectorAll('.chat-card') ?? []);
+  const inCard = (card: HappyElement) => Array.from(card.querySelectorAll('.chat-card-actions > *'));
+
+  async function answer(actions: unknown[], path?: string): Promise<void> {
+    const stream = new Stream();
+    fakeApi({ chat: [stream] });
+    await boot(path ? { path, title: '' } : {});
+    await open();
+    await ask('Что нужно для тренировок?');
+    stream.event({ type: 'done', text: 'Нужны резинка и гантель.', actions });
+    stream.end();
+    await flush();
+  }
+
+  it('кнопки программы собраны в карточку: обложка, название, строка о ней, «Купить» и «Превью»; остальные кнопки под ней', async () => {
+    await answer([{ kind: 'preview', ...GLUTES }, { kind: 'buy', price: '€69', ...GLUTES }, { kind: 'ask_lily' }]);
+    expect(cards()).toHaveLength(1);
+    const card = cards()[0];
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('/assets/images/programs/glutes.jpg');
+    expect(card.querySelector('source')?.getAttribute('srcset')).toBe('/assets/images/programs/glutes.webp');
+    // Название стоит рядом текстом: диктору фото повторять нечего
+    expect(card.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(text(card.querySelector('.chat-card-title'))).toBe('Круглые ягодицы');
+    expect(text(card.querySelector('.chat-card-meta'))).toBe('8 тренировок, доступ 2 месяца');
+
+    const row = inCard(card);
+    expect(row.map((b) => text(b))).toEqual(['Купить · €69', 'Превью']);
+    expect(row[0].className).toBe('chat-btn chat-btn--primary');
+    expect(row[0].getAttribute('data-buy')).toBe('glutes');
+    expect(row[0].getAttribute('data-buy-title')).toBe('Круглые ягодицы');
+    expect(row[0].getAttribute('data-buy-price')).toBe('€69');
+    expect(row[1].getAttribute('href')).toBe('#preview');
+    expect(row[1].hasAttribute('data-preview-play')).toBe(true);
+    // Вне карточки остаётся только то, что не про программу
+    expect(buttons(last()).map((b) => text(b))).toEqual(['Передать Лиле']);
+  });
+
+  it('«Купить» в карточке: событие в статистику и окно закрывается', async () => {
+    await answer([{ kind: 'buy', price: '€69', ...GLUTES }]);
+    await click(inCard(cards()[0])[0]);
+    expect(track).toHaveBeenCalledWith('chat_buy_click', { slug: 'glutes' });
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('две программы в одном ответе: две карточки, каждая со своими кнопками', async () => {
+    const post = { slug: 'postpartum', title: 'Послеродовое восстановление', cover: '/assets/images/programs/postpartum.jpg', meta: '7 тренировок, скоро' };
+    await answer([{ kind: 'buy', price: '€69', ...GLUTES }, { kind: 'program', ...post }], '/');
+    expect(cards().map((c) => text(c.querySelector('.chat-card-title')))).toEqual(['Круглые ягодицы', 'Послеродовое восстановление']);
+    expect(cards().map((c) => inCard(c).map((b) => text(b)))).toEqual([['Купить · €69'], ['О программе']]);
+    expect(inCard(cards()[1])[0].getAttribute('href')).toBe('/programs/postpartum/');
+    expect(buttons(last())).toHaveLength(0);
+  });
+
+  it('на странице самой программы «О программе» не нужна: карточки без кнопок нет', async () => {
+    await answer([{ kind: 'program', ...GLUTES }]);
+    expect(cards()).toHaveLength(0);
+    expect(buttons(last())).toHaveLength(0);
+  });
+
+  it('обложка не с этого сайта: карточки нет, кнопки стоят обычным рядом', async () => {
+    await answer([{ kind: 'buy', price: '€69', ...GLUTES, cover: 'https://example.com/x.jpg' }, { kind: 'ask_lily' }]);
+    expect(cards()).toHaveLength(0);
+    expect(buttons(last()).map((b) => text(b))).toEqual(['Купить · €69', 'Передать Лиле']);
+  });
+
+  it('та же программа в следующем ответе: карточка не повторяется, её кнопки стоят обычным рядом', async () => {
+    const first = new Stream();
+    const second = new Stream();
+    fakeApi({ chat: [first, second] });
+    await boot();
+    await open();
+    await ask('Что нужно для тренировок?');
+    first.event({ type: 'done', text: 'Резинка и гантель.', actions: [{ kind: 'buy', price: '€69', ...GLUTES }] });
+    first.end();
+    await flush();
+    await ask('Подойдёт ли новичку?');
+    second.event({ type: 'done', text: 'Да.', actions: [{ kind: 'preview', ...GLUTES }, { kind: 'buy', price: '€69', ...GLUTES }] });
+    second.end();
+    await flush();
+
+    expect($$('.chat-log .chat-card')).toHaveLength(1);
+    expect(cards()).toHaveLength(0);
+    expect(buttons(last()).map((b) => text(b))).toEqual(['Купить · €69', 'Смотреть превью']);
+    expect(buttons(last())[0].getAttribute('data-buy')).toBe('glutes');
+    // После перезагрузки страницы картина та же: карточка у первого ответа, у второго кнопки
+    fakeApi();
+    await boot();
+    await open();
+    expect($$('.chat-log .chat-card')).toHaveLength(1);
+    expect(messages()[1].querySelector('.chat-card')).not.toBeNull();
+    expect(cards()).toHaveLength(0);
+  });
+
+  it('карточка остаётся после перехода на другую страницу вкладки', async () => {
+    await answer([{ kind: 'buy', price: '€69', ...GLUTES }, { kind: 'preview', ...GLUTES }]);
+    fakeApi();
+    await boot({ path: '/', title: '' });
+    await open();
+    expect(text(cards()[0].querySelector('.chat-card-meta'))).toBe('8 тренировок, доступ 2 месяца');
+    // С другой страницы превью ведёт на страницу программы
+    expect(inCard(cards()[0])[1].getAttribute('href')).toBe('/programs/glutes/#preview');
+  });
+});
+
+describe('вид окна в chat.css', () => {
+  const css = read('src/css/chat.css');
+
+  it('окно тёмное, на телефоне во весь экран и держится над клавиатурой', () => {
+    expect(css).toMatch(/\.chat-dialog \{[^}]*background: var\(--warm-black\);/);
+    expect(css).toMatch(/\.chat-dialog \{[^}]*color: var\(--cream\);/);
+    expect(css).toMatch(/@media \(max-width: 599px\) \{\s*\.chat-dialog \{[^}]*inset: auto 0 var\(--chat-bottom, 0px\) 0;[^}]*height: var\(--chat-vh, 100dvh\);/);
+  });
+
+  it('поле ввода не меньше 16 px: iPhone не приближает страницу при вводе', () => {
+    expect(css).toMatch(/\.chat-input \{[^}]*font: 500 1\.25rem\//);
+  });
+
+  it('экран с фото показан только в виде is-hero', () => {
+    expect(css).toMatch(/\.chat-dialog:not\(\.is-hero\) \.chat-hero[^{]*\{\s*display: none;/);
+  });
+});
+
 describe('подключение на страницах', () => {
   const version = (html: string, file: string) => Number(html.match(new RegExp(`${file}\\?v=(\\d+)`))?.[1]);
 
