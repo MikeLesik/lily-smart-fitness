@@ -52,52 +52,123 @@ async function send(env: Env, msg: Message): Promise<void> {
   }
 }
 
-// Вёрстка писем (общая у всех): кремовый фон, белая карточка до 480 px, сверху LILY. Системный шрифт, цвета сайта.
-// Строки карточки собираются из row-функций ниже; тексты в них должны быть уже готовым HTML.
+// Вёрстка писем (общая у всех, вид с 24.12.2026: Михаил выбрал макет «код на плашке»). Кремовый фон, белая карточка
+// до 480 px, сверху по центру знак, LILY и золотая линия. Шрифт сайта Cormorant Garamond грузится со своего сервера
+// (его показывает почта Apple; Gmail шрифты не грузит и ставит Georgia, поэтому размеры выбраны годными для обоих).
+// Светлая тема целиком во встроенных стилях: почта, которая вырежет <style>, покажет правильное светлое письмо.
+// Тёмная тема в <style> по классам lm-*: у каждого элемента с цветом текста должен быть такой класс (сверяет
+// tests/email-design.test.ts). Строки карточки собираются из row-функций ниже; тексты в них должны быть уже готовым HTML.
 
-/** Основной текст письма: 15 px. */
-export const TEXT_STYLE = 'font-size:15px;line-height:1.6;color:#746A61;';
-/** Мелкий текст (пояснения, подвал): 14 px. */
-export const SMALL_STYLE = 'font-size:14px;line-height:1.6;color:#746A61;';
+/** Шрифт писем и ровные цифры (у Cormorant по умолчанию цифры старого стиля). */
+const FONT = "font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-variant-numeric:lining-nums;font-feature-settings:'lnum';";
 
-/** Каркас письма. rows: строки <tr> карточки после LILY. preheader: скрытая строка, которую почта показывает рядом с темой. */
-export function letterShell(locale: 'ru' | 'en', rows: string[], preheader = ''): string {
-  const hidden = preheader
-    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F5F0EB;">${preheader}</div>\n`
+/** Основной текст письма: 18 px. */
+export const TEXT_STYLE = `${FONT}font-size:18px;line-height:1.5;color:#746A61;`;
+/** Мелкий текст (пояснения, подвал): 17 px. */
+export const SMALL_STYLE = `${FONT}font-size:17px;line-height:1.5;color:#746A61;`;
+/** Строка тёмным цветом (срок доступа). */
+const INK_STYLE = `${FONT}font-size:18px;line-height:1.5;color:#1A1714;`;
+
+/**
+ * Сайт, с которого письмо берёт шрифт и знак: тот, что его отправил. Предпросмотр шлёт письма со своими файлами,
+ * чтобы новый вид можно было проверить до выкладки на lily.coach.
+ */
+export function mailAssets(env: Env): string {
+  return env.APP_ENV === 'preview' ? 'https://cabinet.lily-smart-fitness.pages.dev' : 'https://lily.coach';
+}
+
+/** Блок <style>: шрифт (те же файлы и наборы знаков, что в src/css/fonts.css, один файл на веса 300–700) и тёмная тема. */
+function headStyle(assets: string): string {
+  const face = (set: string, range: string) =>
+    `@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300 700;font-display:swap;` +
+    `src:url(${assets}/assets/fonts/cormorant-garamond-normal-${set}.woff2) format('woff2');unicode-range:${range}}`;
+  const dark = [
+    '.lm-bg{background:#1A1714!important}',
+    '.lm-card{background:#1A1714!important;border-color:rgba(196,162,101,0.34)!important}',
+    '.lm-ink{color:#F5F0EB!important}',
+    '.lm-muted{color:rgba(245,240,235,0.68)!important}',
+    '.lm-link{color:#8A9A7A!important}',
+    '.lm-hr{border-top-color:rgba(245,240,235,0.12)!important}',
+    '.lm-code{background:rgba(245,240,235,0.04)!important;border-color:#C4A265!important;color:#D4B87A!important}',
+    '.lm-btn{background:#C4A265!important;color:#1A1714!important}',
+    '.lm-pre{color:#1A1714!important}',
+    '.lm-mark{display:none!important}',
+    '.lm-mark-dark{display:block!important;max-height:none!important;overflow:visible!important}',
+  ];
+  return [
+    face('cyrillic', 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116'),
+    face('latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'),
+    ':root{color-scheme:light dark;supported-color-schemes:light dark}',
+    `@media (prefers-color-scheme: dark){${dark.join('')}}`,
+  ].join('\n');
+}
+
+/**
+ * Каркас письма. rows: строки <tr> карточки под шапкой. assets: сайт, с которого берутся шрифт и знак (mailAssets
+ * или адрес сайта, который собрал письмо). preheader: скрытая строка, которую почта показывает рядом с темой.
+ */
+export function letterShell(locale: 'ru' | 'en', rows: string[], opts: { assets: string; preheader?: string }): string {
+  const hidden = opts.preheader
+    ? `<div class="lm-pre" style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F5F0EB;">${opts.preheader}</div>\n`
     : '';
-  return `<!doctype html><html lang="${locale}"><body style="margin:0;padding:0;background:#F5F0EB;">
-${hidden}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0EB;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;color:#1A1714;">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);padding:32px 28px;">
-<tr><td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.15em;">LILY</td></tr>
+  const img = (file: string) => `src="${opts.assets}/assets/images/mail/${file}" width="28" height="30" alt="" style="display:block;margin:0 auto 12px;border:0;"`;
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>
+${headStyle(opts.assets)}
+</style></head><body class="lm-bg" style="margin:0;padding:0;background:#F5F0EB;">
+${hidden}<table role="presentation" class="lm-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F5F0EB;">
+<tr><td align="center" style="padding:28px 14px 40px;">
+<table role="presentation" class="lm-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background:#FDFCFA;border:1px solid rgba(26,23,20,0.08);">
+<tr><td style="padding:36px 24px 28px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="text-align:center;"><img class="lm-mark" ${img('mark.png')}><div class="lm-mark-dark" style="display:none;max-height:0;overflow:hidden;mso-hide:all;"><img ${img('mark-light.png')}></div><div class="lm-ink" style="${FONT}font-size:22px;font-weight:600;line-height:1;letter-spacing:0.34em;padding-left:0.34em;color:#1A1714;">LILY</div><div style="width:40px;height:1px;margin:20px auto 24px;background:#C4A265;font-size:1px;line-height:1px;">&nbsp;</div></td></tr>
 ${rows.join('\n')}
+</table>
+</td></tr>
 </table>
 </td></tr>
 </table>
 </body></html>`;
 }
 
-/** Строка карточки с заданным стилем ячейки. */
+/** Строка карточки с заданным стилем ячейки. Класс тёмной темы ставится по цвету текста строки. */
 export function row(style: string, html: string): string {
-  return `<tr><td style="${style}">${html}</td></tr>`;
+  const cls = /(?:^|;)color:#1A1714/i.test(style) ? 'lm-ink' : /(?:^|;)color:#746A61/i.test(style) ? 'lm-muted' : '';
+  return `<tr><td${cls ? ` class="${cls}"` : ''} style="${style}">${html}</td></tr>`;
 }
 
-/** Заголовок письма: крупный шрифт с засечками. */
+/** Заголовок письма. */
 export function titleRow(html: string): string {
-  return row("padding-top:24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#1A1714;", html);
+  return row(`${FONT}font-size:28px;font-weight:500;line-height:1.15;color:#1A1714;`, html);
 }
 
 /** Золотая кнопка-ссылка, как на сайте. */
-export function buttonRow(href: string, text: string, padding = '24px 0'): string {
+export function buttonRow(href: string, text: string, padding = '26px 0 24px'): string {
   return row(
     `padding:${padding};`,
-    `<a href="${href}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;font-size:12px;font-weight:bold;letter-spacing:0.2em;text-transform:uppercase;padding:14px 24px;border-radius:2px;">${text}</a>`,
+    `<a class="lm-btn" href="${href}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;${FONT}font-size:14px;font-weight:700;line-height:1.2;letter-spacing:0.14em;text-transform:uppercase;padding:15px 26px;border-radius:2px;">${text}</a>`,
   );
 }
 
-/** Последняя строка: «Вопросы можно задать Лиле в Telegram: @LilyLesik». */
-export function helpRow(text: string): string {
-  return row(`padding-top:20px;${SMALL_STYLE}`, `${text} <a href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a>`);
+/**
+ * Тёмная плашка с золотыми знаками: код входа, код подарка. В тёмной теме плашка прозрачная с золотой рамкой
+ * (рамка есть и в светлой, цветом плашки, чтобы размер не менялся).
+ */
+function plateRow(inner: string, fontSize: number, spacing: string, padding: string): string {
+  return (
+    `<tr><td style="padding:${padding};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
+    `<td class="lm-code" align="center" style="background:#1A1714;border:1px solid #1A1714;border-radius:2px;padding:${Math.round(fontSize * 0.6)}px 0 ${Math.round(fontSize * 0.56)}px;` +
+    `font-family:'Cormorant Garamond','Times New Roman',Times,serif;font-variant-numeric:lining-nums;font-feature-settings:'lnum';` +
+    `font-size:${fontSize}px;font-weight:600;line-height:1;letter-spacing:${spacing};color:#D4B87A;text-align:center;white-space:nowrap;">${inner}</td>` +
+    `</tr></table></td></tr>`
+  );
+}
+
+/** Последние строки: тонкий разделитель и «Вопросы можно задать Лиле в Telegram: @LilyLesik». */
+export function helpRow(text: string, center = false): string {
+  return (
+    `<tr><td style="padding-top:24px;"><div class="lm-hr" style="border-top:1px solid rgba(26,23,20,0.08);font-size:1px;line-height:1px;">&nbsp;</div></td></tr>\n` +
+    row(`padding-top:18px;${center ? 'text-align:center;' : ''}${SMALL_STYLE}`, `${text} <a class="lm-link" href="${TELEGRAM_URL}" style="color:#6B7B5E;">@LilyLesik</a>`)
+  );
 }
 
 /** Адрес отписки в один клик (POST /api/unsubscribe, RFC 8058) из адреса страницы отписки: те же u и t. */
@@ -125,16 +196,22 @@ export async function sendLetter(env: Env, to: string, r: { subject: string; tex
 }
 
 // Тексты писем: черновик до согласования с Лилей.
+// intro идёт в текстовую версию письма; в HTML он разбит на заголовок (title) и строку под ним (where: слова до
+// адреса сайта и после него, сам адрес стоит ссылкой, иначе почта красит его в свой синий).
 const LOGIN_CODE = {
   ru: {
     subject: (code: string) => `Код для входа: ${code}`,
     intro: 'Твой код для входа в личный кабинет lily.coach:',
+    title: 'Твой код для входа',
+    where: ['в личный кабинет ', ''],
     ttl: 'Код действует 10 минут. Если ты не запрашивала вход, просто проигнорируй это письмо.',
     help: 'Вопросы можно задать Лиле в Telegram:',
   },
   en: {
     subject: (code: string) => `Your sign-in code: ${code}`,
     intro: 'Your code to sign in to your lily.coach account:',
+    title: 'Your sign-in code',
+    where: ['for your ', ' account'],
     ttl: 'The code is valid for 10 minutes. If you did not ask to sign in, just ignore this email.',
     help: 'Questions? Message Lily on Telegram:',
   },
@@ -142,13 +219,25 @@ const LOGIN_CODE = {
 
 export async function sendLoginCode(env: Env, email: string, code: string, locale: 'ru' | 'en' = 'ru'): Promise<void> {
   const t = LOGIN_CODE[locale];
+  const site = mailAssets(env);
   const text = `${t.intro}\n\n${code}\n\n${t.ttl}\n\n${t.help} ${TELEGRAM_URL}\n`;
-  const html = letterShell(locale, [
-    row(`padding-top:24px;${TEXT_STYLE}`, t.intro),
-    row('padding:16px 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:bold;letter-spacing:0.25em;color:#1A1714;', code),
-    row(SMALL_STYLE, t.ttl),
-    helpRow(t.help),
-  ]);
+  // Цифры кода стоят в письме подряд, без пробела: так их находят кнопка «Скопировать код» в Gmail и автоподстановка
+  // Apple. Зазор между половинами кода нарисован отступом. Первый отступ уравновешивает разрядку после последней цифры.
+  const half = Math.ceil(code.length / 2);
+  const digits = `<span style="padding-left:0.14em;">${code.slice(0, half)}</span><span style="padding-left:0.26em;">${code.slice(half)}</span>`;
+  const center = 'text-align:center;';
+  const link = `<a class="lm-muted" href="${site}${locale === 'en' ? '/en' : ''}/login/" style="color:#746A61;text-decoration:none;">lily.coach</a>`;
+  const html = letterShell(
+    locale,
+    [
+      row(`${center}${FONT}font-size:29px;font-weight:500;line-height:1.15;color:#1A1714;`, t.title),
+      row(`padding-top:5px;${center}${FONT}font-size:19px;line-height:1.3;color:#746A61;`, `${t.where[0]}${link}${t.where[1]}`),
+      plateRow(digits, 50, '0.14em', '24px 0'),
+      row(`${center}${TEXT_STYLE}`, t.ttl),
+      helpRow(t.help, true),
+    ],
+    { assets: site },
+  );
   await send(env, { to: email, subject: t.subject(code), text, html });
 }
 
@@ -196,15 +285,19 @@ export async function sendPurchaseEmail(
           help: 'Вопросы можно задать Лиле в Telegram:',
         };
   const text = `${lines.thanks}\n\n${lines.ready}${lines.until ? ` ${lines.until}` : ''}\n\n${lines.button}: ${loginUrl}\n\n${lines.how}\n\n${lines.receipt}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = letterShell(locale, [
-    titleRow(lines.thanks),
-    row(`padding-top:12px;${TEXT_STYLE}`, lines.ready),
-    lines.until ? row('padding-top:8px;font-size:15px;line-height:1.6;color:#1A1714;', lines.until) : '',
-    buttonRow(loginUrl, lines.button),
-    row(SMALL_STYLE, lines.how),
-    row(`padding-top:12px;${SMALL_STYLE}`, lines.receipt),
-    helpRow(lines.help),
-  ]);
+  const html = letterShell(
+    locale,
+    [
+      titleRow(lines.thanks),
+      row(`padding-top:14px;${TEXT_STYLE}`, lines.ready),
+      lines.until ? row(`padding-top:8px;${INK_STYLE}`, lines.until) : '',
+      buttonRow(loginUrl, lines.button),
+      row(SMALL_STYLE, lines.how),
+      row(`padding-top:12px;${SMALL_STYLE}`, lines.receipt),
+      helpRow(lines.help),
+    ],
+    { assets: mailAssets(env) },
+  );
   await send(env, { to: email, subject, text, html });
 }
 
@@ -230,13 +323,17 @@ export async function sendWaitlistEmail(env: Env, email: string, programTitle: s
           help: 'Вопросы можно задать Лиле в Telegram:',
         };
   const text = `${lines.title}\n\n${lines.text}\n\n${lines.button}: ${url}\n\n${lines.why}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = letterShell(locale, [
-    titleRow(lines.title),
-    row(`padding-top:12px;${TEXT_STYLE}`, lines.text),
-    buttonRow(url, lines.button),
-    row(SMALL_STYLE, lines.why),
-    helpRow(lines.help),
-  ]);
+  const html = letterShell(
+    locale,
+    [
+      titleRow(lines.title),
+      row(`padding-top:14px;${TEXT_STYLE}`, lines.text),
+      buttonRow(url, lines.button),
+      row(SMALL_STYLE, lines.why),
+      helpRow(lines.help),
+    ],
+    { assets: mailAssets(env) },
+  );
   await send(env, { to: email, subject: lines.subject, text, html });
 }
 
@@ -311,14 +408,19 @@ export async function sendGiftEmail(env: Env, email: string, g: GiftEmailData, l
   const text =
     `${lines.thanks}\n\n${lines.what}\n\n${g.code}\n\n${lines.button}: ${g.certificateUrl}\n${lines.certificate}\n\n` +
     `${lines.how}${term ? ` ${term}` : ''} ${lines.until}\n\n${lines.help} ${TELEGRAM_URL}\n`;
-  const html = letterShell(locale, [
-    titleRow(lines.thanks),
-    row(`padding-top:12px;${TEXT_STYLE}`, lines.what),
-    row('padding:16px 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:bold;letter-spacing:0.12em;color:#1A1714;', g.code),
-    buttonRow(g.certificateUrl, lines.button, '16px 0 8px'),
-    row(SMALL_STYLE, lines.certificate),
-    row(`padding-top:16px;${SMALL_STYLE}`, `${lines.how}${term ? ` ${term}` : ''} ${lines.until}`),
-    helpRow(lines.help),
-  ]);
+  const html = letterShell(
+    locale,
+    [
+      titleRow(lines.thanks),
+      row(`padding-top:14px;${TEXT_STYLE}`, lines.what),
+      // код длиннее кода входа (LILY-XXXX-XXXX), поэтому знаки мельче: плашка должна помещаться на телефоне 360 px
+      plateRow(g.code, 25, '0.08em', '18px 0 4px'),
+      buttonRow(g.certificateUrl, lines.button, '16px 0 12px'),
+      row(SMALL_STYLE, lines.certificate),
+      row(`padding-top:16px;${SMALL_STYLE}`, `${lines.how}${term ? ` ${term}` : ''} ${lines.until}`),
+      helpRow(lines.help),
+    ],
+    { assets: mailAssets(env) },
+  );
   await send(env, { to: email, subject: lines.subject, text, html });
 }

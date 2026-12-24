@@ -8,5 +8,8 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com" "https://checkout.stripe.com")
 
 # Файлы шрифта не меняются: имя файла = начертание и набор знаков.
+# Access-Control-Allow-Origin: шрифт берут и письма сайта (server/email.ts), а почтовая программа грузит его
+# с чужой страницы; без этого заголовка она шрифт не применит.
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *

@@ -512,7 +512,8 @@ describe('язык, подвал, тексты', () => {
         expect(t.button.text.trim(), `${letter} ${locale}`).not.toBe('');
         expect(t.button.href, `${letter} ${locale}`).toMatch(locale === 'en' ? /^\/en\// : /^\/(?!en\/)/);
         const r = renderLetter(letter, locale, sampleVars(letter, locale), ORIGIN, `${ORIGIN}/unsubscribe/?u=x&t=y`);
-        for (const part of [r.subject, r.text, r.html]) expect(part, `${letter} ${locale}`).not.toMatch(/[{}]/);
+        // фигурные скобки есть только в блоке <style> каркаса письма (шрифт и тёмная тема)
+        for (const part of [r.subject, r.text, r.html.replace(/<style>[\s\S]*?<\/style>/, '')]) expect(part, `${letter} ${locale}`).not.toMatch(/[{}]/);
         expect(r.text).toContain('utm_source=email&utm_medium=chain');
         expect(r.html).toContain('#C4A265');
         // Строки «почему пришло письмо» в подвале нет (Михаил 06.12.2026: «Это из писем удали»)
