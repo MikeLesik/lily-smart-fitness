@@ -11,6 +11,11 @@
         "ru": "Челлендж с резинкой и гантелью",
         "en": "A challenge with a band and a dumbbell"
       },
+      "heroText": {
+        "ru": "8 тренировок дома по 25 минут.\nБез зала и тренажёров.",
+        "en": "8 home workouts, 25 minutes each.\nNo gym, no machines."
+      },
+      "heroPoster": "/assets/images/programs/glutes/hero.jpg?v=1",
       "cover": "/assets/images/programs/glutes.jpg",
       "photo": {
         "src": "/assets/images/programs/glutes/lily-stairs.jpg?v=1",
