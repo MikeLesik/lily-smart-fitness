@@ -192,6 +192,18 @@ describe('превью-плеер: браузеры Apple, плеер стави
     expect($$('[data-preview] iframe')).toHaveLength(1);
   });
 
+  it('наверх плеер поднимает сам скрипт, без правила в файле стилей', async () => {
+    // В секунды выкладки браузер может получить новый скрипт со старым файлом стилей:
+    // плеер, оставшийся под обложкой, нельзя было бы нажать
+    await page(UA.iphoneInstagram, { touch: 5 });
+    const style = () => (frame() as unknown as { style: { zIndex: string } }).style;
+    // пока плеер грузится, он под обложкой и нашей кнопкой
+    expect(style().zIndex).toBe('');
+    await frameLoaded();
+    expect(style().zIndex).toBe('1');
+    expect(read('src/css/programs.css')).not.toContain('is-ready');
+  });
+
   it('плеер не сообщил о загрузке за 8 секунд: открываем его всё равно', async () => {
     await page(UA.iphoneSafari, { touch: 5 });
     await flush(7900);

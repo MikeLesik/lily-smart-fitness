@@ -137,12 +137,15 @@
     });
   }
 
-  /** Плеер под обложкой загрузился: убираем нашу кнопку, плеер выходит наверх (is-ready), обложка остаётся под ним. */
+  /** Плеер под обложкой загрузился: убираем нашу кнопку, плеер выходит наверх, обложка остаётся под ним. */
   function ready(iframe) {
     state = 'ready';
     asked = false;
     box.classList.remove('is-loading');
     box.classList.add('is-ready');
+    // Поднимаем плеер над обложкой здесь, а не правилом в файле стилей: скрипт и стили браузер получает порознь,
+    // и со старыми стилями плеер остался бы под обложкой, его нельзя было бы нажать
+    iframe.style.zIndex = '1';
     if (button) {
       var focused = document.activeElement === button;
       button.removeAttribute('aria-busy');
