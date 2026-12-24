@@ -443,6 +443,98 @@ html {
 }
 
 /* ============================================
+   Первый экран с плеером (программа с горизонтальным видео, server/pages/program.ts: heroPlayerSection)
+   Телефон, сверху вниз: заголовок и строка из рекламы, плеер 16:9, «Превью бесплатно», «Купить», условия,
+   строка о Лиле. Всё в один экран: 521 px на 390 и 504 на 360.
+   ============================================ */
+
+.prg-hero--player {
+  display: block;
+}
+
+.prg-hero--player .prg-title {
+  margin-bottom: 0.5rem;
+}
+
+/* Якорь #preview (ссылка «Смотреть превью» из окна чата): страница остаётся наверху, заголовок над плеером виден */
+.prg-hero-video {
+  margin-top: 0.875rem;
+  scroll-margin-top: 14rem;
+}
+
+.prg-hero--player .prg-player {
+  margin: 0;
+}
+
+/* Метка ▶ слева внизу: в кадре Лиля стоит справа и по центру */
+.prg-hero--player .prg-player .prg-play {
+  place-items: end start;
+  padding: 0 0 4% 4%;
+}
+
+.prg-hero--player .prg-play-chip {
+  min-height: 3rem;
+}
+
+.prg-hero--player .prg-player-msg {
+  margin-left: 0;
+}
+
+.prg-hero-note,
+.prg-hero-terms {
+  margin-top: 0.5rem;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.prg-hero--player .prg-hero-offer {
+  margin-top: 0.875rem;
+}
+
+.prg-hero-by {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.prg-hero-by picture {
+  flex: 0 0 auto;
+}
+
+.prg-hero-by-img {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: var(--radius-md);
+  background: var(--blush);
+}
+
+.prg-hero-by p {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.prg-hero-by strong {
+  font-weight: 600;
+  color: var(--warm-black);
+}
+
+/* Узкий телефон: справа внизу круглая кнопка чата, текст строки о Лиле под неё не заходит */
+@media (max-width: 374px) {
+  .prg-hero-by {
+    padding-right: 3.75rem;
+  }
+}
+
+/* ============================================
    Для кого, что внутри
    ============================================ */
 
@@ -1238,6 +1330,36 @@ a.prg-item:hover .prg-item-title {
   .prg-player-msg {
     grid-column: 2;
     margin-left: 0;
+  }
+
+  /* Первый экран с плеером: слева заголовок, «Купить» и строка о Лиле по центру высоты плеера, справа плеер.
+     Два класса в селекторе: колонки обычного первого экрана ниже, в блоке 1024+, сюда попадать не должны */
+  .prg-hero.prg-hero--player {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto auto auto 1fr;
+    grid-template-areas: none;
+  }
+
+  .prg-hero--player .prg-hero-head {
+    grid-area: 2 / 1;
+  }
+
+  .prg-hero--player .prg-hero-offer {
+    grid-area: 3 / 1;
+    margin-top: 1.5rem;
+  }
+
+  .prg-hero--player .prg-hero-by {
+    grid-area: 4 / 1;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+  }
+
+  .prg-hero-video {
+    grid-area: 1 / 2 / 6 / 3;
+    align-self: center;
+    margin-top: 0;
   }
 
   .prg-buy-box {

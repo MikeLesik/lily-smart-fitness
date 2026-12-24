@@ -14,7 +14,7 @@ import {
   type CatalogCategory,
   type CatalogVideo,
 } from '../catalog';
-import { ICON_LOCK, ICON_PLAY, esc, picture } from './html';
+import { ICON_LOCK, ICON_PLAY, esc, picture, webpOf } from './html';
 import {
   SITE,
   STRINGS,
@@ -118,12 +118,12 @@ function mainOf(cat: CatalogCategory, preview: CatalogVideo): CatalogVideo | nul
  * Обложка тренировки: уменьшенная копия -480 и полная в srcset.
  * Вертикальная 9:16 (480×854 и 1080×1920) или, в программе с landscape, горизонтальная 16:9 (854×480 и 1920×1080).
  */
-function coverImg(src: string, alt: string, className: string, sizes: string, wide = false): string {
+function coverImg(src: string, alt: string, className: string, sizes: string, wide = false, eager = false): string {
   const small = coverSmall(src);
   const [sw, sh, fw] = wide ? [854, 480, 1920] : [480, 854, 1080];
   return (
     `<img class="${esc(className)}" src="${esc(small)}" srcset="${esc(small)} ${sw}w, ${esc(src)} ${fw}w" sizes="${esc(sizes)}"` +
-    ` alt="${esc(alt)}" width="${sw}" height="${sh}" loading="lazy" decoding="async">`
+    ` alt="${esc(alt)}" width="${sw}" height="${sh}"${eager ? '' : ' loading="lazy"'} decoding="async">`
   );
 }
 
@@ -220,6 +220,55 @@ function longestWord(text: string): number {
   return Math.max(0, ...text.split(/\s+/).map((w) => w.length));
 }
 
+/**
+ * Первый экран с плеером: программа с горизонтальным видео и готовым превью (не «Скоро»).
+ * Вертикальный плеер 9:16 вместе с заголовком и кнопкой в один экран телефона не помещается.
+ */
+function heroHasPlayer(cat: CatalogCategory, preview: ReadyVideo | null): preview is ReadyVideo {
+  return Boolean(preview && cat.landscape);
+}
+
+/** Кадр первого экрана и его уменьшенная копия (hero.jpg?v=2 → hero-480.jpg?v=2): наборы srcset в jpg и в webp. */
+function heroFrame(src: string): { small: string; jpg: string; webp: string } {
+  const small = src.replace(/(\.[a-z0-9]+)(\?[^#]*)?$/i, '-480$1$2');
+  const set = (a: string, b: string) => `${a} 854w, ${b} 1280w`;
+  return { small, jpg: set(small, src), webp: set(webpOf(small) ?? small, webpOf(src) ?? src) };
+}
+
+/**
+ * Первый экран с плеером (24.12.2026, вариант 1 из двух макетов, выбрал Михаил): реклама обещает превью, поэтому
+ * плеер стоит сразу под заголовком, а не экраном ниже. Порядок на телефоне: заголовок и строка из рекламы, плеер,
+ * «Превью бесплатно», «Купить», условия, строка о Лиле. Отдельного блока «Посмотри превью» у такой страницы нет:
+ * якорь #preview стоит здесь. Крупной цены нет, она на кнопке.
+ */
+function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): string {
+  const t = STRINGS[lang];
+  const title = loc(cat.title, lang);
+  const price = formatPrice(cat.price, lang);
+  const text = loc(cat.heroText, lang) || loc(cat.subtitle, lang);
+  return (
+    `<section class="prg-hero prg-hero--player" aria-labelledby="prg-title">` +
+    `<div class="prg-hero-head">` +
+    `<h1 class="prg-title${longestWord(title) >= 12 ? ' prg-title--long' : ''}" id="prg-title">${esc(title)}</h1>` +
+    (text ? `<p class="prg-sub">${text.split('\n').map((line) => esc(line.trim())).join('<br>')}</p>` : '') +
+    `</div>` +
+    `<div class="prg-hero-video" id="preview">` +
+    playerBox(cat, lang, preview, true) +
+    `<p class="prg-hero-note">${esc(t.heroNote)}</p>` +
+    `</div>` +
+    `<div class="prg-hero-offer">` +
+    `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}</div>` +
+    `<p class="prg-hero-terms">${esc(fmt(t.heroTerms, { access: accessText(cat, lang) }))}</p>` +
+    `</div>` +
+    `<div class="prg-hero-by">` +
+    // Портрет из «Обо мне» маленькой копией: на экране он 48 px
+    picture({ src: '/assets/images/lily-about-144.jpg?v=1', alt: '', width: 144, height: 180, className: 'prg-hero-by-img' }) +
+    `<p><strong>${esc(t.heroByName)}</strong>${esc(t.heroByText)}</p>` +
+    `</div>` +
+    `</section>`
+  );
+}
+
 function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | null): string {
   const t = STRINGS[lang];
   const title = loc(cat.title, lang);
@@ -260,11 +309,45 @@ const PLAYER_SIZES = '(min-width: 768px) 20rem, 17.5rem';
 /** Горизонтальный плеер: на телефоне во всю ширину, с 768 px до 34rem. */
 const PLAYER_SIZES_WIDE = '(min-width: 768px) 34rem, 100vw';
 
-function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): string {
+/**
+ * Плеер превью с постером, кнопкой запуска и строкой для сообщений (js/program.js).
+ * hero: плеер первого экрана. Постер грузится сразу, а если у программы задан кадр первого экрана (heroPoster),
+ * он стоит вместо обложки тренировки.
+ */
+function playerBox(cat: CatalogCategory, lang: Lang, preview: ReadyVideo, hero = false): string {
   const t = STRINGS[lang];
   const d = duration(preview.durationSec, lang);
-  const poster = previewPosterOf(cat, preview);
+  const frame = hero ? cat.heroPoster : undefined;
+  const poster = frame ? { src: frame, isCover: false } : previewPosterOf(cat, preview);
   const isTall = poster.isCover || Boolean(cat.previewPoster);
+  let img: string;
+  if (frame) {
+    const set = heroFrame(frame);
+    img =
+      `<picture><source type="image/webp" srcset="${esc(set.webp)}" sizes="${esc(PLAYER_SIZES_WIDE)}">` +
+      `<img class="prg-player-poster" src="${esc(set.small)}" srcset="${esc(set.jpg)}" sizes="${esc(PLAYER_SIZES_WIDE)}"` +
+      ` alt="" width="1280" height="720" decoding="async" fetchpriority="high"></picture>`;
+  } else if (poster.isCover) {
+    img = coverImg(poster.src, '', 'prg-player-poster', cat.landscape ? PLAYER_SIZES_WIDE : PLAYER_SIZES, Boolean(cat.landscape), hero);
+  } else {
+    img = picture({ src: poster.src, alt: '', width: isTall ? 540 : 480, height: isTall ? 960 : 600, className: 'prg-player-poster' });
+  }
+  return (
+    `<div class="prg-player${poster.isCover ? ' prg-player--card' : ''}${cat.landscape ? ' prg-player--wide' : ''}" data-preview="${esc(preview.id)}" data-poster="${esc(poster.src)}"` +
+    ` data-frame-title="${esc(previewFrameTitle(cat, preview, lang))}"` +
+    captionedAttr(cat) +
+    ` data-msg-loading="${esc(t.previewLoading)}" data-msg-unavailable="${esc(t.previewUnavailable)}" data-msg-network="${esc(t.previewNetwork)}">` +
+    img +
+    `<button type="button" class="prg-play" aria-label="${esc(fmt(t.playPreview, { d }))}">` +
+    `<span class="prg-play-chip" aria-hidden="true">${ICON_PLAY}<span class="prg-play-label">${esc(fmt(t.playChip, { d }))}</span></span>` +
+    `</button>` +
+    `</div>` +
+    `<p class="prg-player-msg" role="status" data-preview-msg hidden></p>`
+  );
+}
+
+function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): string {
+  const t = STRINGS[lang];
   // Превью тренировки (previewOf) не обязательно начало: другой заголовок
   const each = Boolean(preview.previewOf);
   return (
@@ -273,24 +356,7 @@ function previewSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): 
     `<h2 class="prg-h2" id="prg-preview-title">${esc(each ? t.previewTitleEach : t.previewTitle)}</h2>` +
     `<p class="prg-lead">${esc(each ? t.previewTextEach : fmt(t.previewText, { part: previewPart(preview.durationSec, lang) }))}</p>` +
     `</div>` +
-    `<div class="prg-player${poster.isCover ? ' prg-player--card' : ''}${cat.landscape ? ' prg-player--wide' : ''}" data-preview="${esc(preview.id)}" data-poster="${esc(poster.src)}"` +
-    ` data-frame-title="${esc(previewFrameTitle(cat, preview, lang))}"` +
-    captionedAttr(cat) +
-    ` data-msg-loading="${esc(t.previewLoading)}" data-msg-unavailable="${esc(t.previewUnavailable)}" data-msg-network="${esc(t.previewNetwork)}">` +
-    (poster.isCover
-      ? coverImg(poster.src, '', 'prg-player-poster', cat.landscape ? PLAYER_SIZES_WIDE : PLAYER_SIZES, Boolean(cat.landscape))
-      : picture({
-          src: poster.src,
-          alt: '',
-          width: isTall ? 540 : 480,
-          height: isTall ? 960 : 600,
-          className: 'prg-player-poster',
-        })) +
-    `<button type="button" class="prg-play" aria-label="${esc(fmt(t.playPreview, { d }))}">` +
-    `<span class="prg-play-chip" aria-hidden="true">${ICON_PLAY}<span class="prg-play-label">${esc(fmt(t.playChip, { d }))}</span></span>` +
-    `</button>` +
-    `</div>` +
-    `<p class="prg-player-msg" role="status" data-preview-msg hidden></p>` +
+    playerBox(cat, lang, preview) +
     `</section>`
   );
 }
@@ -645,9 +711,10 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
   const price = cat.price!;
   const image = `${SITE}${cover}`;
 
+  // Горизонтальная программа с превью: плеер на первом экране, отдельного блока превью нет
+  const playerFirst = heroHasPlayer(cat, preview);
   const body =
-    heroSection(cat, lang, preview) +
-    (preview ? previewSection(cat, lang, preview) : '') +
+    (playerFirst ? heroPlayerSection(cat, lang, preview) : heroSection(cat, lang, preview) + (preview ? previewSection(cat, lang, preview) : '')) +
     // Лента карточек идёт на всю ширину, «Для кого» тогда без пары
     (hasWorkoutCovers(cat)
       ? forWhomSection(cat, lang) + insideSection(cat, lang, preview)
@@ -668,7 +735,13 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
     head:
       `<meta property="product:price:amount" content="${schemaPrice(price)}">\n` +
       `<meta property="product:price:currency" content="${esc(price.currency.toUpperCase())}">\n` +
-      `<link rel="preload" as="image" type="image/webp" href="${esc(cover.replace(/\.jpe?g$/i, '.webp'))}" fetchpriority="high">`,
+      // Заранее грузится картинка первого экрана: обложка программы или, у страницы с плеером, его кадр
+      // (обложка тренировки лежит только в jpg и заранее не грузится)
+      (playerFirst
+        ? cat.heroPoster
+          ? `<link rel="preload" as="image" type="image/webp" imagesrcset="${esc(heroFrame(cat.heroPoster).webp)}" imagesizes="${esc(PLAYER_SIZES_WIDE)}" fetchpriority="high">`
+          : ''
+        : `<link rel="preload" as="image" type="image/webp" href="${esc(cover.replace(/\.jpe?g$/i, '.webp'))}" fetchpriority="high">`),
     // Google принимает Product только с offers, review или aggregateRating (Search Console 12.12.2026, «Описания товара»).
     // «Скоро»: купить нельзя (PreOrder обещал бы заказ, которого нет), отзывов о самой программе нет,
     // поэтому такая страница в разметке обычная страница. Продажа открылась: разметка товара с ценой возвращается сама.

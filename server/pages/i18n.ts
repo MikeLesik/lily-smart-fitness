@@ -58,6 +58,12 @@ const ru = {
   more: 'Подробнее',
   morePrefix: 'Подробнее о программе',
   watchPreview: 'Смотреть превью',
+  // Первый экран с плеером (программа с горизонтальным видео): строка под плеером, под кнопкой и строка о Лиле.
+  // Цифры в heroByText те же, что в aboutText (сверяет tests/program-hero.test.ts).
+  heroNote: 'Превью бесплатно, без регистрации',
+  heroTerms: 'Одна оплата, {access}',
+  heroByName: 'Лиля Лесик',
+  heroByText: ', тренер и нутрициолог. 5+\u00a0лет практики, 360+\u00a0клиенток',
   playPreview: 'Смотреть превью, {d}',
   playChip: 'Смотреть · {d}',
 
@@ -273,6 +279,10 @@ const en: Strings = {
   more: 'Details',
   morePrefix: 'About the program',
   watchPreview: 'Watch preview',
+  heroNote: 'Free preview, no sign-up',
+  heroTerms: 'One payment, {access}',
+  heroByName: 'Lily Lesik',
+  heroByText: ', trainer and nutritionist. 5+\u00a0years of practice, 360+\u00a0clients',
   playPreview: 'Watch preview, {d}',
   playChip: 'Watch · {d}',
 
