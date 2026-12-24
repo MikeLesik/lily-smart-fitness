@@ -17,6 +17,8 @@
    chat_message, chat_lead, chat_buy_click (без текста вопросов),
    и buy_open: нажали «Купить», открылось окно покупки (js/buy.js).
    purchase отправляет сервер из вебхука Stripe.
+   Замер (раздел в конце файла): page_time и page_scroll,
+   сколько были на странице и докуда долистали.
    ============================================ */
 
 (function () {
@@ -24,7 +26,8 @@
 
   var ALLOWED = [
     'page_view', 'lead_submit', 'login_code_sent', 'login_success', 'preview_play', 'checkout_start', 'video_start', 'video_complete',
-    'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click', 'buy_open'
+    'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click', 'buy_open',
+    'page_time', 'page_scroll'
   ];
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
   var STORE_KEY = 'lily_utm';
@@ -107,6 +110,55 @@
 
   window.track = send;
   send('page_view', { referrer: document.referrer || undefined });
+
+  /* ---------- замер: сколько были на странице и докуда долистали ----------
+     page_time: страница была на экране 5, 15, 30, 60, 120 и 300 секунд (скрытая вкладка не считается).
+     page_scroll: пролистано 10, 25, 50, 75 и 100% того, что можно пролистать; уходит самая дальняя
+     новая отметка. Каждая отметка один раз на страницу. Отметками по ходу, а не одним событием при
+     уходе: встроенный браузер Instagram при закрытии страницы ничего отправить не даёт.
+     Числа те же, что в MARKS в functions/api/events.ts: другое число сервер не примет.
+     В кабинете, на входе и на возврате из оплаты замера нет: там он ни о чём не говорит. */
+
+  var TIME_MARKS = [5, 15, 30, 60, 120, 300];
+  var SCROLL_MARKS = [10, 25, 50, 75, 100];
+  var NO_MEASURE = /^\/(?:en\/)?(?:account|login|checkout)(?:\/|$)/;
+
+  if (!NO_MEASURE.test(location.pathname)) {
+    var seconds = 0;
+    var nextTime = 0;
+    var clock = setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      seconds += 1;
+      if (seconds < TIME_MARKS[nextTime]) return;
+      send('page_time', { seconds: TIME_MARKS[nextTime] });
+      nextTime += 1;
+      if (nextTime === TIME_MARKS.length) clearInterval(clock);
+    }, 1000);
+
+    var reached = 0;
+    var waiting = false;
+    var measureScroll = function () {
+      waiting = false;
+      var root = document.documentElement;
+      // Сколько можно пролистать. Страницу в один экран не считаем
+      var room = root.scrollHeight - window.innerHeight;
+      if (!(room >= 200)) return;
+      var y = window.pageYOffset || root.scrollTop || 0;
+      var percent = y >= room - 40 ? 100 : Math.floor((y / room) * 100);
+      var mark = 0;
+      for (var i = 0; i < SCROLL_MARKS.length; i++) {
+        if (SCROLL_MARKS[i] <= percent) mark = SCROLL_MARKS[i];
+      }
+      if (mark <= reached) return;
+      reached = mark;
+      send('page_scroll', { percent: mark });
+    };
+    window.addEventListener('scroll', function () {
+      if (waiting) return;
+      waiting = true;
+      setTimeout(measureScroll, 150);
+    }, { passive: true });
+  }
 
   /* ---------- «Не учитывать мои посещения» на странице политики ---------- */
 

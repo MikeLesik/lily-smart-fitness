@@ -31,6 +31,10 @@ function memoryStorage() {
 
 let store = memoryStorage();
 
+/** Обработчики, которые скрипт повесил на окно за тест (прокрутка): после теста их снимаем, иначе они доживут до следующего. */
+let listeners: unknown[][] = [];
+const START_PATH = win.location.pathname;
+
 /** Что ушло на /api/events с начала теста. */
 async function sent(): Promise<Sent[]> {
   return Promise.all(bodies.map(async (b) => JSON.parse(await b.text()) as Sent));
@@ -56,6 +60,32 @@ function click(el: HappyElement | null): void {
   el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
+/** События замера с начала теста: всё, кроме просмотра страницы. */
+async function measured(): Promise<[string, unknown][]> {
+  return (await sent()).filter((e) => e.event !== 'page_view').map((e) => [e.event, e.props.seconds ?? e.props.percent]);
+}
+
+function setVisibility(state: 'visible' | 'hidden'): void {
+  Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+}
+
+function setScroll(y: number): void {
+  Object.defineProperty(win, 'pageYOffset', { configurable: true, writable: true, value: y });
+}
+
+/** Страница высотой height на экране высотой screen. */
+function setPage(height: number, screen: number): void {
+  Object.defineProperty(doc.documentElement, 'scrollHeight', { configurable: true, get: () => height });
+  Object.defineProperty(win, 'innerHeight', { configurable: true, writable: true, value: screen });
+}
+
+/** Пролистали до y: событие прокрутки и пауза, за которую скрипт успевает замерить. */
+function scrollTo(y: number): void {
+  setScroll(y);
+  win.dispatchEvent(new win.Event('scroll'));
+  vi.advanceTimersByTime(300);
+}
+
 const POLICY =
   '<p data-stats-box hidden>5.4. Учёт можно отключить. <span data-stats-state role="status"></span> <button type="button" data-stats-toggle>…</button></p>';
 
@@ -69,11 +99,22 @@ beforeEach(() => {
     if (url === '/api/events') bodies.push(body);
     return true;
   }) as never);
+  listeners = [];
+  const add = win.addEventListener as unknown as (...args: unknown[]) => void;
+  vi.spyOn(win, 'addEventListener').mockImplementation(((...args: unknown[]) => {
+    listeners.push(args);
+    return add.apply(win, args);
+  }) as never);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  for (const args of listeners) (win.removeEventListener as unknown as (...a: unknown[]) => void)(...args);
+  delete (doc as unknown as { visibilityState?: string }).visibilityState;
+  delete (doc.documentElement as unknown as { scrollHeight?: number }).scrollHeight;
+  setScroll(0);
+  win.history.replaceState({}, '', START_PATH);
   doc.body.innerHTML = '';
   delete (win as unknown as { track?: unknown }).track;
   vi.useRealTimers();
@@ -226,5 +267,145 @@ describe('отказ от учёта', () => {
       expect(box).toMatch(/<span data-stats-state role="status">/);
       expect(html).toContain('/js/analytics.js?v=');
     }
+  });
+});
+
+describe('замер: сколько были на странице и докуда долистали', () => {
+  // Стенд открыт на странице кабинета (vitest.ui.config.ts), а там замера нет: тесты идут на главной
+  beforeEach(() => win.history.replaceState({}, '', '/'));
+
+  it('через 5, 15 и 30 секунд на странице уходит page_time с числом секунд', async () => {
+    load();
+    vi.advanceTimersByTime(4_000);
+    expect(await measured()).toEqual([]);
+    vi.advanceTimersByTime(1_000);
+    expect(await measured()).toEqual([['page_time', 5]]);
+    vi.advanceTimersByTime(26_000);
+    expect(await measured()).toEqual([
+      ['page_time', 5],
+      ['page_time', 15],
+      ['page_time', 30],
+    ]);
+    // Тот же посетитель и та же страница, что у просмотра
+    const [view, first] = await sent();
+    expect(first.props.vid).toBe(view.props.vid);
+    expect(first.props.path).toBe(view.props.path);
+  });
+
+  it('пока вкладка скрыта, секунды не идут', async () => {
+    load();
+    vi.advanceTimersByTime(3_000);
+    setVisibility('hidden');
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(await measured()).toEqual([]);
+    setVisibility('visible');
+    vi.advanceTimersByTime(1_000);
+    expect(await measured()).toEqual([]);
+    vi.advanceTimersByTime(1_000);
+    expect(await measured()).toEqual([['page_time', 5]]);
+  });
+
+  it('после пяти минут замер времени кончается: шесть отметок на страницу', async () => {
+    load();
+    vi.advanceTimersByTime(3 * 60 * 60_000);
+    expect(await measured()).toEqual([
+      ['page_time', 5],
+      ['page_time', 15],
+      ['page_time', 30],
+      ['page_time', 60],
+      ['page_time', 120],
+      ['page_time', 300],
+    ]);
+  });
+
+  it('прокрутка: уходит самая дальняя новая отметка, каждая один раз', async () => {
+    // Листать можно 4000 px: 10% это 400 px от верха
+    setPage(4800, 800);
+    load();
+    scrollTo(200);
+    expect(await measured()).toEqual([]);
+    scrollTo(450);
+    expect(await measured()).toEqual([['page_scroll', 10]]);
+    // Вернулась наверх и снова вниз до того же места: новой отметки нет
+    scrollTo(0);
+    scrollTo(450);
+    expect(await measured()).toEqual([['page_scroll', 10]]);
+    // Сразу до 60%: уходит одна отметка 50, без 25
+    scrollTo(2400);
+    expect(await measured()).toEqual([
+      ['page_scroll', 10],
+      ['page_scroll', 50],
+    ]);
+    // До самого низа (с запасом в несколько пикселей): 100
+    scrollTo(3990);
+    expect(await measured()).toEqual([
+      ['page_scroll', 10],
+      ['page_scroll', 50],
+      ['page_scroll', 100],
+    ]);
+  });
+
+  it('несколько прокруток подряд замеряются один раз, по последнему месту', async () => {
+    setPage(4800, 800);
+    load();
+    for (const y of [100, 600, 1100]) {
+      setScroll(y);
+      win.dispatchEvent(new win.Event('scroll'));
+    }
+    vi.advanceTimersByTime(300);
+    expect(await measured()).toEqual([['page_scroll', 25]]);
+  });
+
+  it('страницу в один экран листать некуда: прокрутка не считается', async () => {
+    setPage(850, 800);
+    load();
+    scrollTo(50);
+    expect(await measured()).toEqual([]);
+  });
+
+  it('в кабинете, на входе и на возврате из оплаты замера нет, просмотр страницы уходит', async () => {
+    for (const path of ['/account/', '/en/account/', '/login/', '/en/login/', '/checkout/success/', '/en/checkout/cancel/']) {
+      win.history.replaceState({}, '', path);
+      setPage(4800, 800);
+      load();
+      scrollTo(3000);
+      vi.advanceTimersByTime(60_000);
+    }
+    const events = await sent();
+    expect(events.map((e) => e.event)).toEqual(Array(6).fill('page_view'));
+    expect(events[0].props.path).toBe('/account/');
+  });
+
+  it('на странице программы замер есть', async () => {
+    win.history.replaceState({}, '', '/programs/glutes/');
+    setPage(4800, 800);
+    load();
+    scrollTo(3000);
+    vi.advanceTimersByTime(5_000);
+    expect(await measured()).toEqual([
+      ['page_scroll', 75],
+      ['page_time', 5],
+    ]);
+    expect((await sent())[1].props.path).toBe('/programs/glutes/');
+  });
+
+  it('отметки в скрипте те же, что принимает сервер', () => {
+    const server = read('functions/api/events.ts');
+    const list = (text: string, re: RegExp): number[] => JSON.parse(text.match(re)?.[1] ?? '[]');
+    const time = list(SCRIPT, /var TIME_MARKS = (\[[^\]]+\]);/);
+    const scroll = list(SCRIPT, /var SCROLL_MARKS = (\[[^\]]+\]);/);
+    expect(time).toHaveLength(6);
+    expect(scroll).toHaveLength(5);
+    expect(list(server, /page_time: \{ prop: 'seconds', values: (\[[^\]]+\]) \}/)).toEqual(time);
+    expect(list(server, /page_scroll: \{ prop: 'percent', values: (\[[^\]]+\]) \}/)).toEqual(scroll);
+  });
+
+  it('отказ от учёта выключает и замер', async () => {
+    store.setItem('lily_stats_off', '1');
+    setPage(4800, 800);
+    load();
+    scrollTo(3000);
+    vi.advanceTimersByTime(60_000);
+    expect(await sent()).toEqual([]);
   });
 });

@@ -1,5 +1,8 @@
+import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequestPost as events } from '../functions/api/events';
+import { hmacHex } from '../server/crypto';
+import type { Env } from '../server/env';
 import { call, freshIp, loginAs } from './helpers';
 
 afterEach(() => vi.restoreAllMocks());
@@ -149,6 +152,83 @@ describe('POST /api/events', () => {
     expect(sent[0].properties.robot).toBe('meta');
     expect(sent[1].properties.robot).toBeUndefined();
     expect(sent[2].properties.robot).toBeUndefined();
+  });
+
+  describe('замер: сколько были на странице и докуда долистали', () => {
+    const VID = 'b4e19d2c6f8a43799e1d2a3b4c5d6e7f';
+
+    /** Счётчик запросов этого адреса за текущий час доведён до упора: следующий запрос уже сверх лимита. */
+    async function exhaust(key: string): Promise<void> {
+      const now = Math.floor(Date.now() / 1000);
+      await env.DB.prepare('INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES (?, ?, ?)')
+        .bind(await hmacHex((env as unknown as Env).AUTH_SECRET, `rl:${key}`), now - (now % 3600), 1_000_000)
+        .run();
+    }
+
+    it('page_time уходит с числом секунд, page_scroll с процентом; страница, метки и посетитель как у просмотра', async () => {
+      const sent = posthogMock();
+      const page = { path: '/programs/glutes/', vid: VID, locale: 'ru', utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_test_1' };
+      expect((await call(events, { env: PH, body: { event: 'page_time', props: { ...page, seconds: 15 } } })).status).toBe(204);
+      expect((await call(events, { env: PH, body: { event: 'page_scroll', props: { ...page, percent: 50 } } })).status).toBe(204);
+      expect(sent.map((e) => e.event)).toEqual(['page_time', 'page_scroll']);
+      expect(sent.map((e) => e.distinct_id)).toEqual([`v_${VID}`, `v_${VID}`]);
+      expect(sent[0].properties).toMatchObject({ seconds: 15, slug: 'glutes', $pathname: '/programs/glutes/', utm_source: 'meta_ads', utm_campaign: 'glutes_test_1', visitor: VID });
+      expect(sent[0].properties.percent).toBeUndefined();
+      expect(sent[1].properties).toMatchObject({ percent: 50, slug: 'glutes', utm_source: 'meta_ads' });
+      expect(sent[1].properties.seconds).toBeUndefined();
+    });
+
+    it('принимаются все отметки, которые шлёт скрипт', async () => {
+      const sent = posthogMock();
+      for (const seconds of [5, 15, 30, 60, 120, 300]) await call(events, { env: PH, body: { event: 'page_time', props: { path: '/', seconds } } });
+      for (const percent of [10, 25, 50, 75, 100]) await call(events, { env: PH, body: { event: 'page_scroll', props: { path: '/', percent } } });
+      expect(sent.map((e) => e.properties.seconds ?? e.properties.percent)).toEqual([5, 15, 30, 60, 120, 300, 10, 25, 50, 75, 100]);
+    });
+
+    it('другое число, строка или пусто: 400, в PostHog ничего не уходит', async () => {
+      const sent = posthogMock();
+      for (const props of [{ seconds: 7 }, { seconds: '15' }, { seconds: -5 }, { seconds: 15.5 }, { seconds: null }, {}, { percent: 50 }]) {
+        expect((await call(events, { env: PH, body: { event: 'page_time', props: { path: '/', ...props } } })).status).toBe(400);
+      }
+      for (const props of [{ percent: 33 }, { percent: '50' }, { percent: 1000 }, { percent: 0 }, {}, { seconds: 15 }]) {
+        expect((await call(events, { env: PH, body: { event: 'page_scroll', props: { path: '/', ...props } } })).status).toBe(400);
+      }
+      expect((await call(events, { env: PH, body: { event: 'page_time' } })).status).toBe(400);
+      expect(sent).toEqual([]);
+    });
+
+    it('у остальных событий секунды и процент в PostHog не попадают', async () => {
+      const sent = posthogMock();
+      await call(events, { env: PH, body: { event: 'page_view', props: { path: '/', seconds: 15, percent: 50 } } });
+      await call(events, { env: PH, body: { event: 'page_time', props: { path: '/', seconds: 15, percent: 50 } } });
+      expect(sent[0].properties.seconds).toBeUndefined();
+      expect(sent[0].properties.percent).toBeUndefined();
+      expect(sent[1].properties.seconds).toBe(15);
+      expect(sent[1].properties.percent).toBeUndefined();
+    });
+
+    it('у замера свой счётчик запросов: он не съедает лимит просмотров и покупок', async () => {
+      const sent = posthogMock();
+      const ip = freshIp();
+      // Замер с адреса сверх своего лимита: молча отбрасывается, остальные события с того же адреса идут
+      await exhaust(`events:engage:ip:${ip}`);
+      expect((await call(events, { env: PH, ip, body: { event: 'page_time', props: { path: '/', seconds: 5 } } })).status).toBe(204);
+      expect((await call(events, { env: PH, ip, body: { event: 'page_scroll', props: { path: '/', percent: 25 } } })).status).toBe(204);
+      expect(sent).toEqual([]);
+      await call(events, { env: PH, ip, body: { event: 'page_view', props: { path: '/' } } });
+      await call(events, { env: PH, ip, body: { event: 'checkout_start', props: { slug: 'glutes' } } });
+      expect(sent.map((e) => e.event)).toEqual(['$pageview', 'checkout_start']);
+    });
+
+    it('и наоборот: лимит остальных событий исчерпан, замер с того же адреса идёт своим счётчиком', async () => {
+      const sent = posthogMock();
+      const ip = freshIp();
+      await exhaust(`events:ip:${ip}`);
+      await call(events, { env: PH, ip, body: { event: 'page_view', props: { path: '/' } } });
+      expect(sent).toEqual([]);
+      await call(events, { env: PH, ip, body: { event: 'page_time', props: { path: '/', seconds: 5 } } });
+      expect(sent.map((e) => e.event)).toEqual(['page_time']);
+    });
   });
 
   it('только события из плана; лишние свойства отбрасываются', async () => {
