@@ -43,6 +43,8 @@ const ru = {
     'Сейчас открыто {n} тренировок из {total}.',
   ],
   rollingMore: 'Новые появляются в кабинете по мере выхода.',
+  /** Дней недели у программы нет, а день выхода следующей тренировки назначен (releaseDate). */
+  rollingNext: 'Следующая выйдет {date}.',
   buyPointRolling: 'Новые тренировки появляются в кабинете по мере выхода',
   /** У программы с днями выхода (releaseDays): «Новые выходят по понедельникам и четвергам, следующая 7 декабря.» */
   rollingDays: 'Новые выходят {days}.',
@@ -258,6 +260,7 @@ const en: Strings = {
     '{n} workouts of {total} are open now.',
   ],
   rollingMore: 'New ones appear in your account as they come out.',
+  rollingNext: 'The next one comes out on {date}.',
   buyPointRolling: 'New workouts appear in your account as they come out',
   rollingDays: 'New ones come out {days}.',
   rollingDaysNext: 'New ones come out {days}, the next one on {date}.',
