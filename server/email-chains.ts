@@ -540,7 +540,8 @@ function withUtm(url: string, letter: LetterKey): string {
   return `${base}${base.includes('?') ? '&' : '?'}${utm}${tail}`;
 }
 
-const UNSUB_STYLE = 'padding-top:16px;font-size:12px;line-height:1.5;color:#746A61;';
+// Единственная строка письма системным шрифтом: 12 px у Cormorant не прочесть, а ссылка обязана быть видна.
+const UNSUB_STYLE = 'padding-top:16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#746A61;';
 
 /** Тема, текст и HTML письма. Вёрстка как у «Доступ открыт» (server/email.ts). Неизвестная подстановка остаётся как есть. */
 export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Record<string, string>, origin: string, unsubscribeUrl: string): Rendered {
@@ -560,12 +561,14 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
     [
       titleRow(esc(subject)),
       ...paragraphs.map((p, i) => row(`padding-top:${i === 0 ? 16 : 12}px;${TEXT_STYLE}`, esc(p))),
-      buttonRow(esc(href), esc(t.button.text)),
+      // под кнопкой сразу разделитель и строка помощи: нижний отступ кнопки меньше обычного
+      buttonRow(esc(href), esc(t.button.text), '26px 0 6px'),
       helpRow(esc(c.help)),
       // Отписка мелко в самом низу (Михаил 06.12.2026: «Мелким внизу оставь»)
-      row(UNSUB_STYLE, `<a href="${esc(unsubscribeUrl)}" style="color:#746A61;">${esc(c.unsubscribe)}</a>`),
+      row(UNSUB_STYLE, `<a class="lm-muted" href="${esc(unsubscribeUrl)}" style="color:#746A61;">${esc(c.unsubscribe)}</a>`),
     ],
-    esc(preheader),
+    // шрифт и знак письмо берёт с того же сайта, что и ссылки в нём
+    { assets: origin, preheader: esc(preheader) },
   );
   return { subject, text, html };
 }
