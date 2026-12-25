@@ -37,7 +37,7 @@ describe('отзывы страницы программы совпадают с
     expect(PROGRAM_REVIEWS).toHaveLength(3);
     for (const [lang, path] of [['ru', 'src/index.html'], ['en', 'src/en/index.html']] as const) {
       const cards = homeCards(path);
-      expect(cards).toHaveLength(8);
+      expect(cards).toHaveLength(9);
       for (const r of PROGRAM_REVIEWS) {
         const card = cards.find((c) => c.photo[1] === r.photo);
         expect(card, `${lang} ${r.photo}`).toBeDefined();
@@ -47,6 +47,22 @@ describe('отзывы страницы программы совпадают с
         expect(norm(r.alt[lang] as string)).toBe(norm(card!.alt));
       }
     }
+  });
+
+  // 25.12.2026, Михаил: «Добавить как первый отзыв и фото до/после». Имени клиентки он не дал, на карточке его нет.
+  it('первой на главной RU и EN стоит отзыв о диастазе с фото 09, без имени; порядок карточек на двух языках один', () => {
+    const ru = homeCards('src/index.html');
+    const en = homeCards('src/en/index.html');
+    expect(ru.map((c) => c.photo[1])).toEqual(en.map((c) => c.photo[1]));
+    for (const cards of [ru, en]) {
+      expect(cards[0].photo[1]).toBe('09');
+      expect(cards[0].author).toBe('');
+    }
+    expect(ru[0].text).toContain('диастаз в 2,5 см нужно только оперировать');
+    expect(ru[0].text).toContain('Спустя 4 месяца диастаз стал 0,8 см');
+    expect(en[0].text).toContain('2.5 cm');
+    expect(en[0].text).toContain('0.8 cm');
+    for (const name of ['09.jpg', '09.webp']) expect(read(`src/assets/images/reviews/${name}`).length).toBeGreaterThan(1000);
   });
 });
 
