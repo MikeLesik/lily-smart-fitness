@@ -448,3 +448,54 @@ describe('профиль: галочка «Письма от Лили»', () => 
     expect(text(app())).toContain('anna@example.com');
   });
 });
+
+describe('под бесплатным видео: предложение программы (с 25.12.2026)', () => {
+  const offer = () => $('.cab-offer');
+  const offered = () => offer()?.querySelector('[data-buy]')?.getAttribute('data-buy') ?? null;
+
+  it('программы ещё нет: блок с первой программой, которую можно купить, кнопка «Купить» и ссылка на программу', async () => {
+    fakeStream();
+    await boot(FakeServer.with(me(), catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    const words = text(offer()?.querySelector('.cab-text'));
+    // В тестовом каталоге первой стоит «Послеродовое восстановление»
+    expect(words).toMatch(/^Хочешь заниматься дальше\? Программа «Послеродовое восстановление»: \d+\sтренир/);
+    expect(offered()).toBe('postpartum');
+    expect(text(offer()?.querySelector('[data-buy]'))).toBe('Купить · €69');
+    expect(offer()?.querySelector('a.cab-secondary')?.getAttribute('href')).toBe('#/c/postpartum');
+    expect(text(offer()?.querySelector('a.cab-secondary'))).toBe('О программе');
+  });
+
+  it('купленную программу не предлагает: берёт следующую; куплены все, блока нет', async () => {
+    fakeStream();
+    await boot(FakeServer.with(me({ entitlements: [owns('postpartum', GLUTES_UNTIL)] }), catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    expect(offered()).toBe('glutes');
+
+    const both = me({ entitlements: [owns('glutes', GLUTES_UNTIL), owns('postpartum', GLUTES_UNTIL)] });
+    await boot(FakeServer.with(both, catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    expect(offer()).toBeNull();
+  });
+
+  it('программу «Скоро» не предлагает', async () => {
+    fakeStream();
+    const cat = catalog();
+    cat.categories.find((c) => c.slug === 'postpartum')!.comingSoon = true;
+    await boot(FakeServer.with(me(), cat).playable('free-01'), { hash: '#/v/free-01' });
+    expect(offered()).toBe('glutes');
+  });
+
+  it('на платной тренировке и на превью блока нет', async () => {
+    fakeStream();
+    await boot(FakeServer.with(OWNER, catalog()).playable('glutes-01'), { hash: '#/v/glutes-01' });
+    expect(offer()).toBeNull();
+    await boot(FakeServer.with(me(), catalog()).playable('glutes-01-preview'), { hash: '#/v/glutes-01-preview' });
+    expect(offer()).toBeNull();
+  });
+
+  it('английский кабинет', async () => {
+    fakeStream();
+    await boot(FakeServer.with(me(), catalog()).playable('free-01'), { lang: 'en', hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-text'))).toMatch(/^Want to keep going\? The “Postpartum recovery” program: \d+\sworkout/);
+    expect(text(offer()?.querySelector('[data-buy]'))).toBe('Buy · €69');
+    expect(text(offer()?.querySelector('a.cab-secondary'))).toBe('About the program');
+  });
+});

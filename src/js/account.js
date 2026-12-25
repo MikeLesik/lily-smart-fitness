@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 27;
+  var VERSION = 28;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -53,6 +53,8 @@
       bundleInstead: 'вместо\u00a0{price}',
       back: 'Мои программы',
       toProgram: 'К программе',
+      offerText: 'Хочешь заниматься дальше? Программа «{title}»: {meta}.',
+      offerAbout: 'О программе',
       toAll: 'Ко всем программам',
       next: 'Следующее: {title}',
       lockedVideo: 'Эта тренировка входит в программу «{title}».',
@@ -165,6 +167,8 @@
       bundleInstead: 'instead of\u00a0{price}',
       back: 'My programs',
       toProgram: 'Back to the program',
+      offerText: 'Want to keep going? The “{title}” program: {meta}.',
+      offerAbout: 'About the program',
       toAll: 'Back to my programs',
       next: 'Next: {title}',
       lockedVideo: 'This workout is part of the “{title}” program.',
@@ -1237,6 +1241,23 @@
       esc(L(w.title) + ', ' + duration(w.durationSec)) + '</a></p>';
   }
 
+  /**
+   * Под бесплатным видео: первая по порядку каталога программа, которую можно купить и которой у неё ещё нет,
+   * с кнопкой «Купить» (окно покупки открывает buy.js) и ссылкой на программу. Всё куплено или продавать нечего: пусто.
+   */
+  function programOffer(v, cat) {
+    if (!cat.free || v.preview) return '';
+    var p = state.catalog.categories.find(function (c) {
+      return !c.free && c.price && !isSoon(c) && !hasCategory(c);
+    });
+    if (!p) return '';
+    return '<section class="cab-panel cab-offer">' +
+      '<p class="cab-text">' + esc(fmt(t.offerText, { title: L(p.title), meta: countMeta(p) })) + '</p>' +
+      '<div class="cab-actions">' + buyButton(p.slug, L(p.title), p.price, !!endedAt(p)) +
+        '<a class="cab-secondary" href="#/c/' + esc(p.slug) + '">' + esc(t.offerAbout) + '</a></div>' +
+      '</section>';
+  }
+
   function renderVideo(id) {
     var found = findVideo(id);
     // Видео ещё не загружено (ready: false): как будто его нет, сервер ответит 404
@@ -1267,6 +1288,7 @@
             : '') +
           (paid && WATERMARK ? '<div class="cab-actions cab-fs-actions" id="fs" hidden><button type="button" class="cab-secondary" data-action="fullscreen">' + esc(t.fullscreen) + '</button></div>' : '') +
           '<div class="cab-actions" id="after">' + afterLink(v, cat) + '</div>' +
+          programOffer(v, cat) +
         '</div>' +
       '</div>';
 
