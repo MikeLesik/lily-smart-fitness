@@ -170,28 +170,6 @@
   margin-bottom: 0.5rem;
 }
 
-/* Согласие на письма: вся строка нажимается, 44 px */
-.lead-consent {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
-  margin-top: 0.5rem;
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--warm-black);
-  cursor: pointer;
-}
-
-.lead-consent input {
-  flex: 0 0 auto;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0;
-  accent-color: var(--olive);
-  cursor: pointer;
-}
-
 .lead-action .cab-submit {
   margin-top: 0.75rem;
 }

@@ -15,7 +15,10 @@ function cleanUtm(raw: unknown): Record<'utm_source' | 'utm_medium' | 'utm_campa
 /**
  * POST { email, consent, turnstileToken, utm, locale, video } → 200 { ok: true } и письмо с кодом.
  * Лид из /free/: пользователь (согласие на письма, UTM первого касания, язык) и право на бесплатную категорию.
- * Согласие не снимается повторной заявкой, UTM не перезаписывается. Дальше вход по коду: /api/auth/verify-code.
+ * Согласие на письма заявка даёт сама: с 25.12.2026 галочки на форме нет (решение Михаила: «галочку надо по умолчанию
+ * делать и не показывать, но возможность отключить в личном кабинете»), форма шлёт consent: true. Согласие по умолчанию
+ * даётся один раз, тем, у кого его ещё не было (consent_at пуст): снятое в кабинете и отписку заявка не возвращает.
+ * Повторной заявкой согласие не снимается, UTM не перезаписывается. Дальше вход по коду: /api/auth/verify-code.
  * video: id видео бесплатного раздела со страницы одной тренировки (/free/glutes/). Запоминается в users.lead_video:
  * от него зависят первые два письма после заявки (server/email-chains.ts). Чужой id и мусор молча пропускаются.
  * Урока ещё нет (в бесплатной категории нет видео): 409 coming_soon, без письма и без записи в базу.
@@ -32,13 +35,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return startLogin(env, request, { email: body.email, turnstileToken: body.turnstileToken, locale, ipKey: 'lead' }, async (email) => {
     const user = await getOrCreateUser(env, email, locale);
-    // Новое согласие (галочки ещё не было): когда и где дано. От него считаются письма после урока (server/email-chains.ts).
-    // Отписку (unsubscribed_at) повторная заявка не снимает: галочку на /free/ может поставить и не владелица почты.
+    // Согласия ещё не было (consent_at пуст): когда дано и что оно по умолчанию ('default'; 'free' у прежних заявок значит
+    // галочку, поставленную на форме). От consent_at считаются письма после урока (server/email-chains.ts).
+    // Было и снято (галочка в кабинете, отписка из письма): заявка его не возвращает, форму заполняет и не владелица почты.
     await env.DB.prepare(
       `UPDATE users SET
-         consent_at = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN ?6 ELSE consent_at END,
-         consent_source = CASE WHEN ?2 = 1 AND marketing_consent = 0 THEN 'free' ELSE consent_source END,
-         marketing_consent = MAX(marketing_consent, ?2),
+         consent_at = CASE WHEN ?2 = 1 AND consent_at IS NULL THEN ?6 ELSE consent_at END,
+         consent_source = CASE WHEN ?2 = 1 AND consent_at IS NULL THEN 'default' ELSE consent_source END,
+         marketing_consent = CASE WHEN ?2 = 1 AND consent_at IS NULL THEN 1 ELSE marketing_consent END,
          utm_source = COALESCE(utm_source, ?3),
          utm_medium = COALESCE(utm_medium, ?4),
          utm_campaign = COALESCE(utm_campaign, ?5),
