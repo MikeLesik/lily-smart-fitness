@@ -1,0 +1,107 @@
+// Страницы «email → код → кабинет» (src/js/lead.js) в браузерной среде: бесплатный урок /free/ и страница одной
+// бесплатной тренировки для рекламы /free/glutes/ (с 25.12.2026). Разметка берётся из настоящих файлов страниц.
+import { describe, expect, it, vi } from 'vitest';
+import { $, $$, doc, FakeServer, flush, read, setup, text } from './harness';
+import { catalog, GUEST, me, video, type FxCatalog } from './fixtures';
+
+setup();
+
+const SCRIPT = read('src/js/lead.js');
+const PAGES = {
+  lesson: 'src/free/index.html',
+  lessonEn: 'src/en/free/index.html',
+  workout: 'src/free/glutes/index.html',
+  workoutEn: 'src/en/free/glutes/index.html',
+};
+
+function memoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => (map.has(k) ? (map.get(k) as string) : null),
+    setItem: (k: string, v: string) => void map.set(k, String(v)),
+    removeItem: (k: string) => void map.delete(k),
+    clear: () => map.clear(),
+  };
+}
+
+/** Каталог, где в бесплатном разделе вертикальный урок и горизонтальная тренировка на 5 минут. */
+function withWorkout(): FxCatalog {
+  const cat = catalog();
+  cat.categories.find((c) => c.slug === 'free')!.videos.push(
+    video('free-02', { ru: 'Тренировка для ягодиц: 5 минут', en: 'Glutes workout: 5 minutes' }, {
+      durationSec: 301,
+      description: { ru: 'Короткая тренировка из программы «Круглые ягодицы».', en: 'A short workout from the Round glutes program.' },
+      landscape: true,
+    }),
+  );
+  return cat;
+}
+
+async function page(file: string, server: FakeServer): Promise<void> {
+  const html = read(file);
+  doc.documentElement.setAttribute('lang', /<html lang="en"/.test(html) ? 'en' : 'ru');
+  // Теги script страницы happy-dom не грузит: убираем их, скрипт формы запускаем сами
+  doc.body.innerHTML = html
+    .slice(html.indexOf('<body'), html.indexOf('</body>'))
+    .replace(/^<body[^>]*>/, '')
+    .replace(/<script\b[^>]*><\/script>/g, '');
+  vi.stubGlobal('fetch', server.fetch);
+  vi.stubGlobal('localStorage', memoryStorage());
+  new Function(SCRIPT)();
+  await flush();
+}
+
+const titles = () => $$('[data-free="videos"] .cab-video-title').map((el) => text(el));
+const step = () => $('#lead')?.getAttribute('data-step');
+
+describe('страница бесплатной тренировки для рекламы /free/glutes/', () => {
+  it('гостья видит форму: галочка писем уже стоит, в «Что внутри» только эта тренировка', async () => {
+    await page(PAGES.workout, FakeServer.with(GUEST, withWorkout()));
+    expect(step()).toBe('email');
+    expect(text($('h1'))).toBe('Бесплатная тренировка');
+    expect(text($('#lead-form button[type="submit"]'))).toBe('Получить тренировку');
+    expect(($('#lead-consent') as unknown as { checked: boolean }).checked).toBe(true);
+    expect(titles()).toEqual(['Тренировка для ягодиц: 5 минут']);
+    expect(text($('[data-free="videos"] .cab-video-meta'))).toBe('5 мин');
+  });
+
+  it('вошедшую ведёт прямо на эту тренировку, а не в раздел', async () => {
+    await page(PAGES.workout, FakeServer.with(me(), withWorkout()));
+    expect(step()).toBe('member');
+    expect($('[data-lesson-link]')?.getAttribute('href')).toBe('/account/#/v/free-02');
+    const jump = $('[data-lead-jump]');
+    expect(jump?.getAttribute('href')).toBe('/account/#/v/free-02');
+    expect(text(jump)).toBe('Смотреть тренировку');
+  });
+
+  it('тренировки в каталоге нет: вместо формы «скоро»', async () => {
+    await page(PAGES.workout, FakeServer.with(GUEST, catalog()));
+    expect(step()).toBe('soon');
+    expect(text($('[data-lead-step="soon"] .lead-soon'))).toBe('Тренировка скоро появится.');
+  });
+
+  it('английская страница: те же правила, ссылка в английский кабинет', async () => {
+    await page(PAGES.workoutEn, FakeServer.with(me(), withWorkout()));
+    expect(text($('h1'))).toBe('Free workout');
+    expect(titles()).toEqual(['Glutes workout: 5 minutes']);
+    expect($('[data-lesson-link]')?.getAttribute('href')).toBe('/en/account/#/v/free-02');
+    expect(text($('[data-lead-jump]'))).toBe('Watch the workout');
+  });
+
+  it('страница закрыта от поиска и подключает тот же скрипт, что и /free/', () => {
+    const version = (file: string) => read(file).match(/<script src="\/js\/lead\.js\?v=(\d+)"><\/script>/)?.[1];
+    expect(version(PAGES.lesson)).toBeTruthy();
+    for (const file of [PAGES.lessonEn, PAGES.workout, PAGES.workoutEn]) expect(version(file)).toBe(version(PAGES.lesson));
+    for (const file of [PAGES.workout, PAGES.workoutEn]) expect(read(file)).toContain('<meta name="robots" content="noindex">');
+  });
+});
+
+describe('страница бесплатного урока /free/ с двумя видео в разделе', () => {
+  it('показывает оба видео и ведёт в раздел', async () => {
+    await page(PAGES.lesson, FakeServer.with(me(), withWorkout()));
+    expect(titles()).toEqual(['Диастаз: 3 причины', 'Тренировка для ягодиц: 5 минут']);
+    expect(text($('[data-free="video"]'))).toBe('2 видео');
+    expect($('[data-lesson-link]')?.getAttribute('href')).toBe('/account/#/c/free');
+    expect(text($('[data-lead-jump]'))).toBe('Смотреть урок');
+  });
+});

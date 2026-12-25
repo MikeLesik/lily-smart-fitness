@@ -810,6 +810,28 @@
           "provider": "stream",
           "providerVideoId": "205e7496399395380a9e87ecc70e6f6f",
           "captions": ["en"]
+        },
+        {
+          "id": "free-02",
+          "title": {
+            "ru": "Тренировка для ягодиц: 5 минут",
+            "en": "Glutes workout: 5 minutes"
+          },
+          "description": {
+            "ru": "Короткая тренировка из программы «Круглые ягодицы»: четыре точки опоры стопы и раскрытие таза у стены на обе ноги, одно из любимых упражнений Лили. Можно без веса.",
+            "en": "A short workout from the Round glutes program: the four support points of the foot and a hip opener at the wall on both legs, one of Lily's favourite exercises. Works without a weight."
+          },
+          "equipment": {
+            "ru": "стена для опоры, по желанию гантель или бутылка воды",
+            "en": "a wall for support, optionally a dumbbell or a water bottle"
+          },
+          "durationSec": 301,
+          "preview": false,
+          "landscape": true,
+          "cover": "/assets/images/programs/free/02.jpg",
+          "provider": "stream",
+          "providerVideoId": "9bb9e8b1d7e148b8f699530120aa1139",
+          "captions": ["en"]
         }
       ]
     }

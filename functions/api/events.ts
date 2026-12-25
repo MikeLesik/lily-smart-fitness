@@ -62,6 +62,8 @@ const META_EVENTS: Record<string, MetaEventName> = {
   page_view: 'PageView',
   buy_open: 'AddToCart',
   checkout_start: 'InitiateCheckout',
+  // Заявка на бесплатный урок или тренировку (почта принята сервером): у события нет товара и суммы
+  lead_submit: 'Lead',
 };
 
 /** Номер посетителя из браузера (analytics.js: 16 случайных байт в hex, хранится до 13 месяцев). */

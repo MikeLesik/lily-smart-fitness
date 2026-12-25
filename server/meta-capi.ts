@@ -6,7 +6,7 @@ import { alert } from './telegram';
  * События сайта для Meta (Conversions API), с 25.12.2026: чтобы рекламу можно было оптимизировать на покупку.
  * Отправка только с сервера: скрипта Meta и её cookie в браузере нет, политика содержимого не меняется.
  *
- * Что уходит: событие (PageView, ViewContent, AddToCart, InitiateCheckout, Purchase), время, адрес страницы без параметров,
+ * Что уходит: событие (PageView, ViewContent, AddToCart, InitiateCheckout, Purchase, Lead: заявка на бесплатный урок или тренировку), время, адрес страницы без параметров,
  * строка браузера, IP (у покупки его нет), метка рекламного клика fbc и, где есть программа, её slug, цена и валюта.
  * Почта, телефон, номер посетителя и метки UTM не уходят.
  *
@@ -53,7 +53,7 @@ export function validFbc(value: unknown, nowMs: number = Date.now()): string | n
   return age <= FBC_MAX_AGE_MS && age >= -FBC_AHEAD_MS ? value : null;
 }
 
-export type MetaEventName = 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase';
+export type MetaEventName = 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase' | 'Lead';
 
 export interface MetaEvent {
   name: MetaEventName;

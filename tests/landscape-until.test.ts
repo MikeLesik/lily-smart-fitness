@@ -51,6 +51,27 @@ describe('горизонтальная программа (landscape)', () => {
     expect(body.categories.find((c) => c.slug === 'free')!.landscape).toBe(false);
   });
 
+  it('горизонтальное видео в вертикальной программе (landscape у видео): признак отдаётся у каждого видео', async () => {
+    type Body = { categories: Array<{ slug: string; landscape: boolean; videos: Array<{ id: string; landscape: boolean }> }> };
+    const next = structuredClone(fixture);
+    const free = next.categories.find((c) => c.slug === 'free')!;
+    const first = free.videos[0];
+    free.videos.push({ ...first, id: 'free-wide', landscape: true });
+    setCatalogForTests(next);
+    let body = (await (await call(getCatalog)).json()) as Body;
+    const cat = body.categories.find((c) => c.slug === 'free')!;
+    // сама программа остаётся вертикальной, горизонтально только отмеченное видео
+    expect(cat.landscape).toBe(false);
+    expect(cat.videos.find((v) => v.id === first.id)!.landscape).toBe(false);
+    expect(cat.videos.find((v) => v.id === 'free-wide')!.landscape).toBe(true);
+    // в горизонтальной программе горизонтальны все видео
+    setCatalogForTests(withProgram({ landscape: true }));
+    body = (await (await call(getCatalog)).json()) as Body;
+    const wide = body.categories.find((c) => c.slug === 'postpartum')!.videos;
+    expect(wide.length).toBeGreaterThan(0);
+    expect(wide.every((v) => v.landscape === true)).toBe(true);
+  });
+
   it('страница программы: плеер и обложки 16:9 с размерами 854×480 и полной копией 1920', async () => {
     setCatalogForTests(withProgram({ landscape: true }));
     const html = await page(programRu, '/programs/postpartum/');

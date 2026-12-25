@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 26;
+  var VERSION = 27;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -734,7 +734,15 @@
   }
 
   /**
-   * Миниатюра обложки тренировки (копия -480): 9:16, в горизонтальной программе (landscape) 16:9.
+   * Видео горизонтальное 16:9. Сервер отдаёт признак у каждого видео (с 25.12.2026: горизонтальная тренировка
+   * в вертикальном бесплатном разделе); без поля решает landscape программы.
+   */
+  function isWide(v, cat) {
+    return Boolean(v && typeof v.landscape === 'boolean' ? v.landscape : cat.landscape);
+  }
+
+  /**
+   * Миниатюра обложки тренировки (копия -480): 9:16, у горизонтального видео (isWide) 16:9.
    * Название рядом текстом, поэтому alt пустой.
    */
   function videoThumb(v, wide) {
@@ -856,7 +864,7 @@
       ? '<span class="cab-video-bar" style="width:' + Math.round(Math.min(p.seconds / v.durationSec, 1) * 100) + '%" aria-hidden="true"></span>'
       : '';
     var about = L(v.description).trim();
-    var inner = videoThumb(v, Boolean(cat.landscape)) +
+    var inner = videoThumb(v, isWide(v, cat)) +
       '<span class="cab-video-body"><span class="cab-video-title">' + esc(L(v.title)) + '</span>' +
       equipmentLine(v, 'cab-video-equip') +
       '<span class="cab-video-meta">' + esc(meta) + '</span>' +
@@ -876,7 +884,7 @@
    */
   function warmupItem(w, open, cat) {
     var about = L(w.description).trim();
-    var inner = videoThumb(w, Boolean(cat.landscape)) +
+    var inner = videoThumb(w, isWide(w, cat)) +
       '<span class="cab-video-body"><span class="cab-video-title">' + esc(L(w.title)) + '</span>' +
       '<span class="cab-video-meta">' + esc(duration(w.durationSec) + SEP + (w.intro ? t.introBefore : t.warmupBefore)) + '</span>' +
       (about ? '<span class="cab-video-about">' + esc(about) + '</span>' : '') +
@@ -1243,9 +1251,9 @@
     document.body.classList.add('cab-wide');
     app.innerHTML =
       back('#/c/' + cat.slug, L(cat.title)) +
-      '<div class="cab-watch' + (cat.landscape ? ' cab-watch--wide' : '') + '">' +
-        // Горизонтальная программа (landscape в каталоге): плеер 16:9
-        '<div class="cab-player' + (cat.landscape ? ' cab-player--wide' : '') + '" id="player"><p class="cab-player-msg" role="status">' + esc(t.loadingVideo) + '</p></div>' +
+      '<div class="cab-watch' + (isWide(v, cat) ? ' cab-watch--wide' : '') + '">' +
+        // Горизонтальное видео (landscape у видео или у программы в каталоге): плеер 16:9
+        '<div class="cab-player' + (isWide(v, cat) ? ' cab-player--wide' : '') + '" id="player"><p class="cab-player-msg" role="status">' + esc(t.loadingVideo) + '</p></div>' +
         '<div class="cab-watch-info">' +
           '<h1 class="cab-title cab-watch-title">' + esc(L(v.title)) + '</h1>' +
           equipmentLine(v, 'cab-watch-equip') +

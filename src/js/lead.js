@@ -1,5 +1,7 @@
 /* ============================================
    LEAD — /free/ и /en/free/: бесплатный урок за email
+   И /free/glutes/ (с 25.12.2026, страница для рекламы): одна тренировка из бесплатного раздела,
+   её id стоит в data-lead-video у #lead; в «Что внутри» только она, после входа сразу на неё.
    Шаг 1: email (+ согласие на письма, Turnstile) → POST /api/leads.
    Шаг 2: код из письма → POST /api/auth/verify-code → кабинет, бесплатная программа.
    Уже вошла: строка и кнопка сразу к уроку.
@@ -75,7 +77,14 @@
   var UTM_KEY = 'lily_utm';
 
   var freeSlug = 'free';
-  function lessonUrl() { return BASE + '/account/#/c/' + encodeURIComponent(freeSlug); }
+  // Страница одной тренировки (/free/glutes/): id видео из бесплатного раздела и своя подпись кнопки «Смотреть …»
+  var leadRoot = document.getElementById('lead');
+  var onlyVideo = (leadRoot && leadRoot.getAttribute('data-lead-video')) || '';
+  var watchLabel = (leadRoot && leadRoot.getAttribute('data-lead-watch')) || t.watch;
+  function lessonUrl() {
+    if (onlyVideo) return BASE + '/account/#/v/' + encodeURIComponent(onlyVideo);
+    return BASE + '/account/#/c/' + encodeURIComponent(freeSlug);
+  }
 
   /* ---------- UTM первого касания (формат как в buy.js) ---------- */
 
@@ -322,6 +331,8 @@
       if (cats[i].free) { free = cats[i]; break; }
     }
     var videos = free ? (free.videos || []).filter(function (v) { return !v.preview; }) : [];
+    // Страница одной тренировки: только она, и только готовая; нет её в каталоге, значит «скоро»
+    if (onlyVideo) videos = videos.filter(function (v) { return v.id === onlyVideo && v.ready !== false; });
     if (!free || free.comingSoon || !videos.length) return setLesson('soon');
     freeSlug = free.slug || freeSlug;
     var total = videos.reduce(function (s, v) { return s + (v.durationSec || 0); }, 0);
@@ -344,7 +355,7 @@
     if (current !== 'member') return;
     document.querySelectorAll('[data-lead-jump]').forEach(function (a) {
       a.href = lessonUrl();
-      a.textContent = t.watch;
+      a.textContent = watchLabel;
     });
   }
 

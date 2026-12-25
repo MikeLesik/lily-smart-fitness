@@ -23,6 +23,8 @@ export interface FxVideo {
   cover: string | null;
   /** Языки субтитров; в ответе сервера до 06.12.2026 поля нет. */
   captions?: string[];
+  /** Горизонтальное видео 16:9; в ответе сервера до 25.12.2026 поля нет (тогда решает landscape программы). */
+  landscape?: boolean;
   ready: boolean;
 }
 
