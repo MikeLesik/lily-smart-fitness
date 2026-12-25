@@ -47,9 +47,31 @@
         "en": "The Round Glutes challenge with Lily Lesik: 8 home workouts with a band and a dumbbell. 2 months of access after payment."
       },
       "equipment": {
-        "ru": "коврик, резинка и гантель (вместо гантели подойдёт бутылка воды)",
-        "en": "a mat, a resistance band and a dumbbell (a water bottle works instead of the dumbbell)"
+        "ru": "коврик, резинка и гантель (вместо гантели подойдёт бутылка воды); в части тренировок ещё стул и слайдер (подойдут носки на гладком полу)",
+        "en": "a mat, a resistance band and a dumbbell (a water bottle works instead of the dumbbell); some workouts also use a chair and a slider (socks on a smooth floor work)"
       },
+      "faq": [
+        {
+          "q": {
+            "ru": "Подойдёт ли новичку?",
+            "en": "Is it suitable for beginners?"
+          },
+          "a": {
+            "ru": "Программы Лили подойдут даже тем, кто никогда не брал в руки гантели, потому что каждое движение сопровождается чёткими инструкциями.",
+            "en": "Lily’s programs suit even those who have never picked up a dumbbell, because every movement comes with clear instructions."
+          }
+        },
+        {
+          "q": {
+            "ru": "Сколько времени нужно?",
+            "en": "How much time do I need?"
+          },
+          "a": {
+            "ru": "Около 25 минут на тренировку плюс короткая разминка. Достаточно трёх раз в неделю.",
+            "en": "About 25 minutes per workout plus a short warm-up. Three times a week is enough."
+          }
+        }
+      ],
       "forWhom": {
         "ru": [
           "Хочешь округлить и подтянуть ягодицы дома, без зала",

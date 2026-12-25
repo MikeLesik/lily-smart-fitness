@@ -67,6 +67,9 @@ const ru = {
   heroTermsRise: '{price} до {date} · {access}',
   /** Ссылка на бесплатную тренировку-пробу под кнопкой «Купить» (freeWorkout у программы). */
   heroFree: 'Бесплатная тренировка: {length}',
+  /** Язык видео на первом экране английской страницы; в русской версии строки нет. */
+  heroLanguage: '',
+  heroLanguageSubtitles: '',
   heroByName: 'Лиля Лесик',
   heroByText: ', тренер и нутрициолог. 5+\u00a0лет практики, 360+\u00a0клиенток',
   playPreview: 'Смотреть превью, {d}',
@@ -221,7 +224,8 @@ const ru = {
   unsubDocTitle: 'Отписка от писем · Lily',
   unsubDescription: 'Отписка от писем Лили Лесик.',
   unsubTitle: 'Отписаться от писем',
-  unsubText: 'Нажми «Отписаться», и письма от Лили на адрес {email} больше не будут приходить.',
+  unsubText:
+    'Нажми «Отписаться», и письма от Лили на адрес {email} больше не будут приходить: ни советы, ни письма о твоей программе (новые тренировки, конец доступа). Код входа и письмо о покупке приходить будут. Вернуть письма можно галочкой в профиле кабинета.',
   unsubButton: 'Отписаться',
   unsubNote: 'Код входа и письмо о покупке будут приходить как раньше.',
   unsubDoneTitle: 'Готово',
@@ -292,6 +296,8 @@ const en: Strings = {
   heroTerms: 'One payment, {access}',
   heroTermsRise: '{price} until {date} · {access}',
   heroFree: 'Free workout: {length}',
+  heroLanguage: 'In Russian, without English subtitles',
+  heroLanguageSubtitles: 'In Russian with English subtitles',
   heroByName: 'Lily Lesik',
   heroByText: ', trainer and nutritionist. 5+\u00a0years of practice, 360+\u00a0clients',
   playPreview: 'Watch preview, {d}',
@@ -428,7 +434,8 @@ const en: Strings = {
   unsubDocTitle: 'Unsubscribe · Lily',
   unsubDescription: 'Unsubscribe from Lily Lesik’s emails.',
   unsubTitle: 'Unsubscribe from emails',
-  unsubText: 'Press “Unsubscribe” and emails from Lily to {email} will stop.',
+  unsubText:
+    'Press “Unsubscribe” and emails from Lily to {email} will stop: both tips and emails about your program (new workouts, access ending). Sign-in codes and purchase emails will still arrive. You can turn emails back on with the checkbox in your account profile.',
   unsubButton: 'Unsubscribe',
   unsubNote: 'Sign-in codes and purchase emails will still arrive.',
   unsubDoneTitle: 'Done',

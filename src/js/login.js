@@ -12,7 +12,7 @@
     ru: {
       help: 'Помощь',
       emailTitle: 'Вход в кабинет',
-      emailText: 'Введи email, который указывала при покупке. Пришлём код, пароль не нужен.',
+      emailText: 'Введи email, который оставляла на сайте: при покупке или ради бесплатного видео. Пришлём код, пароль не нужен.',
       emailLabel: 'Email',
       emailSubmit: 'Получить код',
       sending: 'Отправляем…',
@@ -45,7 +45,7 @@
     en: {
       help: 'Help',
       emailTitle: 'Sign in to your account',
-      emailText: 'Enter the email you used at checkout. We will send you a code, no password needed.',
+      emailText: 'Enter the email you left on the site: at checkout or for a free video. We will send you a code, no password needed.',
       emailLabel: 'Email',
       emailSubmit: 'Get a code',
       sending: 'Sending…',

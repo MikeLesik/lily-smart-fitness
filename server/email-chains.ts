@@ -165,6 +165,8 @@ interface LetterText {
    */
   style?: 'personal';
   signature?: string;
+  /** Строка под подписью личного письма, как у письма с телефона: «Отправлено с iPhone» (Михаил 25.12.2026). */
+  sentFrom?: string;
   /** После какого по счёту абзаца стоит фото письма (подстановки image и imageAlt); без поля фото нет. */
   imageAfter?: number;
 }
@@ -293,6 +295,11 @@ function lead3Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
     ...programVars(cat, l),
     count: workouts(mainVideos(cat).length, l),
     open: fmt(plural(ready.length, STRINGS[l].openForms, l), { n: ready.length }),
+    // «, сейчас открыто 7» только пока открыты не все: «8 тренировок, сейчас открыто 8» звучало машинно
+    openTail:
+      ready.length < mainVideos(cat).length
+        ? (l === 'ru' ? ', сейчас ' : ', ') + fmt(plural(ready.length, STRINGS[l].openForms, l), { n: ready.length })
+        : '',
     length: lengthOf(ready, l),
     equipment: equipmentOf(cat, null, l),
   };
@@ -381,6 +388,9 @@ function endingVars(cat: CatalogCategory, expiresAt: number, done: number, l: La
     date: formatDate(expiresAt, l),
     done: String(done),
     count: workoutsOf(readyMainVideos(cat).length, l),
+    // цена повторной покупки на день письма: к концу доступа она может быть уже выше, чем при покупке
+    price: priceWithRise(cat, l),
+    access: accessText(cat, l),
   };
 }
 
@@ -850,7 +860,7 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const paragraphs = t.paragraphs.map((p) => fill(p).trim()).filter(Boolean);
   const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
   const image = t.imageAfter ? vars.image : '';
-  if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, t.signature ?? '', c.unsubscribe, unsubscribeUrl);
+  if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, [t.signature ?? '', t.sentFrom ?? ''], c.unsubscribe, unsubscribeUrl);
 
   const text =
     `${paragraphs.join('\n\n')}\n\n${t.button.text}: ${href}\n\n` +
@@ -890,14 +900,15 @@ function personalLetter(
   subject: string,
   paragraphs: string[],
   link: { text: string; href: string },
-  signature: string,
+  /** Подпись и, если задана, строка телефона под ней. */
+  signature: [string, string],
   unsubscribeLabel: string,
   unsubscribeUrl: string,
 ): Rendered {
   const isUrl = (p: string) => /^https:\/\/\S+$/.test(p);
   const text =
     `${paragraphs.join('\n\n')}\n\n${link.text} ${link.href}\n\n` +
-    `${signature}\n\n\n${unsubscribeLabel}: ${unsubscribeUrl}\n`;
+    `${signature.filter(Boolean).join('\n\n')}\n\n\n${unsubscribeLabel}: ${unsubscribeUrl}\n`;
   const p = (inner: string) => `<p style="margin:0 0 16px;">${inner}</p>`;
   const html =
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
@@ -905,7 +916,7 @@ function personalLetter(
     `<body style="margin:0;padding:16px;${PERSONAL_FONT}">` +
     paragraphs.map((x) => p(isUrl(x) ? `<a href="${esc(x)}">${esc(x.replace(/^https:\/\//, ''))}</a>` : esc(x))).join('') +
     p(`<a href="${esc(link.href)}">${esc(link.text)}</a>`) +
-    p(esc(signature)) +
+    signature.filter(Boolean).map((x) => p(esc(x))).join('') +
     `<p style="margin:40px 0 0;font-size:12px;line-height:1.5;opacity:0.7;"><a href="${esc(unsubscribeUrl)}" style="color:inherit;">${esc(unsubscribeLabel)}</a></p>` +
     `</body></html>`;
   return { subject, text, html };
