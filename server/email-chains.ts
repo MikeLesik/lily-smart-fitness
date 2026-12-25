@@ -43,6 +43,8 @@ export const LETTERS = [
   'lead-2-workout',
   'lead-3',
   'lead-4',
+  'checkout-1',
+  'checkout-2',
   'start-nudge',
   'new-workout',
   'access-ending',
@@ -54,9 +56,11 @@ export interface DueLetter {
   email: string;
   locale: 'ru' | 'en';
   letter: LetterKey;
-  /** Ключ в email_log: lead-1, start-nudge:glutes, new-workout:glutes-04, access-ending:<id права> */
+  /** Ключ в email_log: lead-1, start-nudge:glutes, new-workout:glutes-04, access-ending:<id права>, checkout-1:glutes */
   logKey: string;
   vars: Record<string, string>;
+  /** Письмо в ответ на её действие (checkout-1): не ждёт 20 часов после другого письма цепочки. */
+  urgent?: boolean;
 }
 
 export interface Rendered {
@@ -92,6 +96,10 @@ const WORKOUT_TWIN: Partial<Record<LeadKey, LetterKey>> = { 'lead-1': 'lead-1-wo
 const LEAD_WINDOW = 3 * DAY;
 const LEAD_FIRST = LEAD_DAYS['lead-1'] * DAY;
 const LEAD_LAST_END = LEAD_DAYS['lead-4'] * DAY + LEAD_WINDOW;
+/** Брошенная оплата: первое письмо через час после начала оплаты, второе через сутки; через трое суток окно закрыто. */
+const CHECKOUT_FIRST = 3600;
+const CHECKOUT_SECOND = DAY;
+const CHECKOUT_END = 3 * DAY;
 const NUDGE_AFTER = 3 * DAY;
 const NUDGE_WINDOW = 4 * DAY;
 const NEW_WORKOUT_WINDOW = 3 * DAY;
@@ -102,13 +110,26 @@ export function letterKind(letter: LetterKey): 'marketing' | 'service' {
   return letter.startsWith('lead-') ? 'marketing' : 'service';
 }
 
+/** Личное письмо от Лили простым текстом (style: personal в content/emails.json), а не в общем виде с карточкой. */
+export function isPersonal(letter: LetterKey): boolean {
+  return TEXTS[letter].ru.style === 'personal';
+}
+
 type Lang = 'ru' | 'en';
 
 interface LetterText {
   subject: string;
-  preheader: string;
+  /** Скрытая строка рядом с темой. У личного письма её нет: рядом с темой почта показывает начало самого письма. */
+  preheader?: string;
   paragraphs: string[];
   button: { text: string; href: string };
+  /**
+   * personal: письмо от Лили простым текстом, как написанное от руки: без знака, карточки и кнопки, одна ссылка
+   * текстом и подпись (Михаил 25.12.2026 прислал такое письмо магазина о брошенной оплате: «внедрим у себя»).
+   * Абзац, в котором только адрес, становится ссылкой. Без поля письмо в общем виде (letterShell).
+   */
+  style?: 'personal';
+  signature?: string;
 }
 
 interface CommonText {
@@ -243,6 +264,18 @@ function lead4Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
   return { ...programVars(cat, l), price: priceWithRise(cat, l), access: accessText(cat, l) };
 }
 
+/** Письма о брошенной оплате: программа, сколько тренировок и сколько длится одна, цена (со сроком) и срок доступа. */
+function checkoutVars(cat: CatalogCategory, l: Lang): Record<string, string> {
+  return {
+    ...programVars(cat, l),
+    count: workouts(mainVideos(cat).length, l),
+    length: lengthOf(readyMainVideos(cat), l),
+    price: priceWithRise(cat, l),
+    access: accessText(cat, l),
+    telegram: TELEGRAM,
+  };
+}
+
 /** С чего начать: вступление, разминка, первая готовая тренировка (что из этого есть в программе). */
 function startVars(cat: CatalogCategory, l: Lang): Record<string, string> {
   const ready = cat.videos.filter(isVideoReady);
@@ -308,6 +341,9 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
       return lead3Vars(cat, locale);
     case 'lead-4':
       return lead4Vars(cat, locale);
+    case 'checkout-1':
+    case 'checkout-2':
+      return checkoutVars(cat, locale);
     case 'start-nudge':
       return startVars(cat, locale);
     case 'new-workout':
@@ -353,8 +389,8 @@ function sentKeys(row: UserCols): Set<string> {
   return new Set(row.sent ? row.sent.split(',') : []);
 }
 
-function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: number, vars: Record<string, string>): Candidate {
-  return { due: { userId: row.id, email: row.email, locale: localeOf(row.locale), letter, logKey, vars }, deadline };
+function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: number, vars: Record<string, string>, urgent = false): Candidate {
+  return { due: { userId: row.id, email: row.email, locale: localeOf(row.locale), letter, logKey, vars, ...(urgent ? { urgent } : {}) }, deadline };
 }
 
 /** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». Вход по коду не нужен (LEAD_NEEDS_VERIFIED). */
@@ -405,6 +441,44 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
                 ? lead4Vars(program!, l)
                 : {};
       out.push(candidate(r, letter, letter, end, vars));
+    }
+  }
+  return out;
+}
+
+/**
+ * checkout-1 и checkout-2: начала оплату программы (checkout_starts) и не оплатила. Первое через час, второе через сутки,
+ * каждое один раз на программу. Не пишем, если доступ к программе уже есть (оплата, ручная выдача, право на всё),
+ * если программу сейчас нельзя купить и если отписалась. Галочка «Письма от Лили» не нужна: это ответ на её действие.
+ * Первое письмо не ждёт 20 часов после другого письма цепочки (urgent), второе ждёт.
+ */
+async function checkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${USER_COLS}, s.scope, s.created_at AS started_at,
+            EXISTS (SELECT 1 FROM email_log r WHERE r.user_id = u.id AND r.sent_at > ?1 - ${GAP_SEC}) AS recent
+     FROM checkout_starts s JOIN users u ON u.id = s.user_id
+     WHERE ${SERVICE_OK}
+       AND s.created_at <= ?1 - ${CHECKOUT_FIRST} AND s.created_at > ?1 - ${CHECKOUT_END}
+       AND NOT EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id = u.id AND (e.scope = s.scope OR e.scope = 'all')
+                       AND ${ACCESS_SOURCE} AND e.status = 'active' AND (e.expires_at IS NULL OR e.expires_at > ?1))
+     ORDER BY s.created_at`,
+  )
+    .bind(now)
+    .all<UserCols & { scope: string; started_at: number; recent: number }>();
+
+  const out: Candidate[] = [];
+  for (const r of results) {
+    const cat = paidCategories().find((c) => c.slug === r.scope);
+    if (!cat || findSellable(cat.slug)?.comingSoon !== false) continue;
+    const sent = sentKeys(r);
+    const vars = checkoutVars(cat, localeOf(r.locale));
+    const second = r.started_at + CHECKOUT_SECOND;
+    if (now < second) {
+      const key = `checkout-1:${r.scope}`;
+      if (!sent.has(key)) out.push(candidate(r, 'checkout-1', key, second, vars, true));
+    } else {
+      const key = `checkout-2:${r.scope}`;
+      if (!sent.has(key) && !r.recent) out.push(candidate(r, 'checkout-2', key, r.started_at + CHECKOUT_END, vars));
     }
   }
   return out;
@@ -521,6 +595,7 @@ async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
 export async function dueLetters(env: Env, now: number, limit: number): Promise<DueLetter[]> {
   const all = [
     ...(await leadCandidates(env, now)),
+    ...(await checkoutCandidates(env, now)),
     ...(await nudgeCandidates(env, now)),
     ...(await newWorkoutCandidates(env, now)),
     ...(await endingCandidates(env, now)),
@@ -569,11 +644,12 @@ export async function runEmailChains(env: Env, origin: string, now: number = now
   for (const d of due) {
     // Запись до отправки: первичный ключ не даст второго такого же письма, условие не даст второго письма за 20 часов,
     // даже если два запуска идут одновременно.
+    // Срочное письмо (ответ на её действие) 20 часов не ждёт: от второго такого же защищает первичный ключ.
     const claim = await env.DB.prepare(
       `INSERT OR IGNORE INTO email_log (user_id, letter, sent_at)
-       SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM email_log WHERE user_id = ?1 AND sent_at > ?3 - ${GAP_SEC})`,
+       SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM email_log WHERE user_id = ?1 AND sent_at > ?3 - ?4)`,
     )
-      .bind(d.userId, d.logKey, now)
+      .bind(d.userId, d.logKey, now, d.urgent ? 0 : GAP_SEC)
       .run();
     if (!claim.meta.changes) continue;
     const release = () => env.DB.prepare('DELETE FROM email_log WHERE user_id = ? AND letter = ? AND sent_at = ?').bind(d.userId, d.logKey, now).run();
@@ -616,10 +692,11 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const c = TEXTS._common[locale];
   const fill = (s: string) => s.replace(/\{(\w+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m));
   const subject = fill(t.subject);
-  const preheader = fill(t.preheader);
+  const preheader = fill(t.preheader ?? '');
   // Пустая подстановка в конце абзаца (у видео нет описания, в русском письме нет строки о языке) не оставляет пробел
   const paragraphs = t.paragraphs.map((p) => fill(p).trim());
   const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
+  if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, t.signature ?? '', c.unsubscribe, unsubscribeUrl);
 
   const text =
     `${paragraphs.join('\n\n')}\n\n${t.button.text}: ${href}\n\n` +
@@ -638,6 +715,39 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
     // шрифт и знак письмо берёт с того же сайта, что и ссылки в нём
     { assets: origin, preheader: esc(preheader) },
   );
+  return { subject, text, html };
+}
+
+const PERSONAL_FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;";
+
+/**
+ * Личное письмо: обычный текст системным шрифтом, без знака, карточки, кнопки и своих цветов (почта сама красит его
+ * в светлой и тёмной теме). Абзац, в котором только адрес, стоит ссылкой. Ссылка письма одна, текстом; под ней подпись
+ * и мелко «Отписаться».
+ */
+function personalLetter(
+  locale: 'ru' | 'en',
+  subject: string,
+  paragraphs: string[],
+  link: { text: string; href: string },
+  signature: string,
+  unsubscribeLabel: string,
+  unsubscribeUrl: string,
+): Rendered {
+  const isUrl = (p: string) => /^https:\/\/\S+$/.test(p);
+  const text =
+    `${paragraphs.join('\n\n')}\n\n${link.text} ${link.href}\n\n` +
+    `${signature}\n\n\n${unsubscribeLabel}: ${unsubscribeUrl}\n`;
+  const p = (inner: string) => `<p style="margin:0 0 16px;">${inner}</p>`;
+  const html =
+    `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<meta name="color-scheme" content="light dark"><title>${esc(subject)}</title></head>` +
+    `<body style="margin:0;padding:16px;${PERSONAL_FONT}">` +
+    paragraphs.map((x) => p(isUrl(x) ? `<a href="${esc(x)}">${esc(x.replace(/^https:\/\//, ''))}</a>` : esc(x))).join('') +
+    p(`<a href="${esc(link.href)}">${esc(link.text)}</a>`) +
+    p(esc(signature)) +
+    `<p style="margin:40px 0 0;font-size:12px;line-height:1.5;opacity:0.7;"><a href="${esc(unsubscribeUrl)}" style="color:inherit;">${esc(unsubscribeLabel)}</a></p>` +
+    `</body></html>`;
   return { subject, text, html };
 }
 

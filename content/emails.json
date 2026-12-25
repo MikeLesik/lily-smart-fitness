@@ -1,5 +1,5 @@
 {
-  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson} (название видео урока); lead-1-workout {workout} {about} {length} {equipment} {language} {videoId}: уходит вместо lead-1 тем, кто пришёл за бесплатной тренировкой (страница /free/glutes/); lead-2-workout без подстановок: уходит им же вместо lead-2, первые три абзаца обязаны совпадать с lead-2 (сверяет тест), отличаются последний абзац и кнопка; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова.",
+  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson} (название видео урока); lead-1-workout {workout} {about} {length} {equipment} {language} {videoId}: уходит вместо lead-1 тем, кто пришёл за бесплатной тренировкой (страница /free/glutes/); lead-2-workout без подстановок: уходит им же вместо lead-2, первые три абзаца обязаны совпадать с lead-2 (сверяет тест), отличаются последний абзац и кнопка; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова. checkout-1 и checkout-2 (брошенная оплата, с 25.12.2026) {program} {slug} {count} {length} {price} {access} {telegram}: checkout-1 личное письмо от Лили простым текстом (style: personal: без знака, карточки и кнопки, ссылка текстом, подпись signature; абзац, в котором только адрес, становится ссылкой), её слова в нём черновик до неё самой.",
   "_common": {
     "ru": {
       "unsubscribe": "Отписаться",
@@ -193,6 +193,70 @@
       "button": {
         "text": "See the program",
         "href": "/en/programs/{slug}/"
+      }
+    }
+  },
+  "checkout-1": {
+    "ru": {
+      "style": "personal",
+      "subject": "привет, это Лиля",
+      "paragraphs": [
+        "Привет!",
+        "Это Лиля. Ты дошла до оплаты программы «{program}», но не закончила. Хочу спросить: что-то помешало?",
+        "Если не прошла карта или остался вопрос, напиши мне в Telegram, я отвечу и помогу:",
+        "{telegram}",
+        "А если просто отвлеклась, программа ждёт тебя:"
+      ],
+      "button": {
+        "text": "Хорошо, возвращаюсь >",
+        "href": "/programs/{slug}/#buy"
+      },
+      "signature": "Лиля"
+    },
+    "en": {
+      "style": "personal",
+      "subject": "hey, it's Lily",
+      "paragraphs": [
+        "Hey!",
+        "It’s Lily. You made it all the way to checkout for “{program}” and then stopped. So I wanted to ask: did something get in the way?",
+        "If your card didn’t go through or you still have a question, message me on Telegram and I’ll help:",
+        "{telegram}",
+        "And if you just got distracted, the program is still waiting for you:"
+      ],
+      "button": {
+        "text": "Okay, take me back >",
+        "href": "/en/programs/{slug}/#buy"
+      },
+      "signature": "Lily"
+    }
+  },
+  "checkout-2": {
+    "ru": {
+      "subject": "Остались вопросы о программе «{program}»?",
+      "preheader": "Коротко о главном перед покупкой",
+      "paragraphs": [
+        "Недавно ты начала оплату программы «{program}». Если ещё думаешь, вот коротко о главном.",
+        "Программа подойдёт и новичку: каждое движение сопровождается чёткими инструкциями. В ней {count}, одна занимает {length}, достаточно трёх раз в неделю.",
+        "Программа откроется в личном кабинете сразу после оплаты. Стоит {price}, {access}.",
+        "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, например из России, напиши Лиле в Telegram: она откроет доступ вручную."
+      ],
+      "button": {
+        "text": "Смотреть программу",
+        "href": "/programs/{slug}/#buy"
+      }
+    },
+    "en": {
+      "subject": "Any questions about “{program}”?",
+      "preheader": "The essentials before you buy",
+      "paragraphs": [
+        "You recently started paying for “{program}”. If you are still deciding, here are the essentials.",
+        "It works for beginners too: every movement comes with clear instructions. There are {count}, each takes {length}, and three times a week is enough.",
+        "The program opens in your account right after payment. It costs {price}, {access}.",
+        "You can watch workout previews on the program page for free. If your card doesn’t go through, message Lily on Telegram and she will help."
+      ],
+      "button": {
+        "text": "See the program",
+        "href": "/en/programs/{slug}/#buy"
       }
     }
   },

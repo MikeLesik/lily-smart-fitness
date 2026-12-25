@@ -7,6 +7,7 @@ import { getSessionUser } from '../../../server/session';
 import { hit } from '../../../server/ratelimit';
 import { createCheckoutSession, StripeError, walletConfig } from '../../../server/stripe';
 import { metaConfig, validFbc } from '../../../server/meta-capi';
+import { recordCheckoutStart } from '../../../server/checkout-starts';
 
 const HOUR = 60 * 60;
 
@@ -91,6 +92,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
       return json({ clientSecret: session.client_secret });
     }
     if (!session.url) throw new StripeError(0, undefined, 'no session url');
+    // Покупка себе с известной почтой: запоминаем начало оплаты для писем о брошенной оплате. Сбой записи оплате не мешает.
+    if (!gift && email) {
+      waitUntil(
+        recordCheckoutStart(env, email, item.scope, body.locale === 'en' ? 'en' : 'ru').catch((err) => console.error('[checkout] start not recorded', String(err))),
+      );
+    }
     return json({ url: session.url });
   } catch (err) {
     const detail = err instanceof StripeError ? `${err.status} ${err.code} ${err.message}` : String(err);

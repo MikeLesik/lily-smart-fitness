@@ -8,6 +8,7 @@ import {
   LETTERS,
   chainsEnabled,
   dueLetters,
+  isPersonal,
   renderLetter,
   runEmailChains,
   sampleVars,
@@ -675,7 +676,7 @@ describe('язык, подвал, тексты', () => {
   });
 
   it('в каждом письме из content/emails.json есть RU и EN, нет длинного тире и незакрытых подстановок', () => {
-    const all = emails as unknown as Record<string, Record<string, { subject: string; preheader: string; paragraphs: string[]; button: { text: string; href: string } }>>;
+    const all = emails as unknown as Record<string, Record<string, { subject: string; preheader?: string; style?: string; paragraphs: string[]; button: { text: string; href: string } }>>;
     expect(JSON.stringify(emails)).not.toContain('—');
     expect(JSON.stringify(emails)).not.toMatch(/возврат|скидк|промокод|refund|discount|promo/i);
     for (const letter of LETTERS) {
@@ -683,7 +684,10 @@ describe('язык, подвал, тексты', () => {
         const t = all[letter]?.[locale];
         expect(t, `${letter} ${locale}`).toBeTruthy();
         expect(t.subject.trim(), `${letter} ${locale}`).not.toBe('');
-        expect(t.preheader.trim(), `${letter} ${locale}`).not.toBe('');
+        // Личное письмо (style: personal) идёт простым текстом: скрытой строки и золотой кнопки у него нет
+        const personal = t.style === 'personal';
+        expect(personal, `${letter} ${locale}`).toBe(isPersonal(letter));
+        if (!personal) expect((t.preheader ?? '').trim(), `${letter} ${locale}`).not.toBe('');
         expect(t.paragraphs.length, `${letter} ${locale}`).toBeGreaterThan(0);
         expect(t.button.text.trim(), `${letter} ${locale}`).not.toBe('');
         expect(t.button.href, `${letter} ${locale}`).toMatch(locale === 'en' ? /^\/en\// : /^\/(?!en\/)/);
@@ -691,7 +695,8 @@ describe('язык, подвал, тексты', () => {
         // фигурные скобки есть только в блоке <style> каркаса письма (шрифт и тёмная тема)
         for (const part of [r.subject, r.text, r.html.replace(/<style>[\s\S]*?<\/style>/, '')]) expect(part, `${letter} ${locale}`).not.toMatch(/[{}]/);
         expect(r.text).toContain('utm_source=email&utm_medium=chain');
-        expect(r.html).toContain('#C4A265');
+        if (personal) expect(r.html, `${letter} ${locale}`).not.toMatch(/<img|<table|#C4A265/);
+        else expect(r.html).toContain('#C4A265');
         // Строки «почему пришло письмо» в подвале нет (Михаил 06.12.2026: «Это из писем удали»)
         for (const part of [r.text, r.html]) expect(part, `${letter} ${locale}`).not.toMatch(/получила это письмо|getting this email/);
         // «Отписаться» мелко в самом низу, после строки про Telegram (Михаил 06.12.2026: «Мелким внизу оставь»)
