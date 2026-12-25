@@ -133,12 +133,16 @@ export function catalogFacts(): string {
   );
 
   const free = publishedCategories().find((c) => c.free);
-  parts.push('## Бесплатный урок');
+  parts.push('## Бесплатные видео');
   if (free && !isComingSoon(free)) {
-    const lesson = free.videos.find((v) => isVideoReady(v));
+    // Все готовые видео бесплатного раздела: урок и, если есть, короткая тренировка
+    const videos = free.videos.filter((v) => !v.preview && isVideoReady(v));
+    const lines = videos.map((v) => {
+      const about = loc(v.description, 'ru').trim();
+      return `- «${loc(v.title, 'ru')}», ${duration(v.durationSec as number, 'ru')}${about ? `: ${about}` : ''}`;
+    });
     parts.push(
-      `«${loc(free.subtitle, 'ru') || free.title.ru}»${lesson ? `: видео «${loc(lesson.title, 'ru')}», ${duration(lesson.durationSec as number, 'ru')}` : ''}. ` +
-        'Короткий урок про диастаз: три причины и что с этим делать. Нужно оставить email, урок откроется в личном кабинете. Это бесплатно.',
+      [...lines, 'Нужно оставить email на странице бесплатного урока, видео откроются в личном кабинете. Это бесплатно.'].join('\n'),
     );
   } else {
     parts.push('Бесплатный урок пока не готов, предлагать его не нужно.');

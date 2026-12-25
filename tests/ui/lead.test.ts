@@ -1,7 +1,7 @@
 // Страницы «email → код → кабинет» (src/js/lead.js) в браузерной среде: бесплатный урок /free/ и страница одной
 // бесплатной тренировки для рекламы /free/glutes/ (с 25.12.2026). Разметка берётся из настоящих файлов страниц.
 import { describe, expect, it, vi } from 'vitest';
-import { $, $$, doc, FakeServer, flush, read, setup, text } from './harness';
+import { $, $$, doc, FakeServer, flush, read, setup, text, win } from './harness';
 import { catalog, GUEST, me, video, type FxCatalog } from './fixtures';
 
 setup();
@@ -88,6 +88,19 @@ describe('страница бесплатной тренировки для ре
     expect(text($('[data-lead-jump]'))).toBe('Watch the workout');
   });
 
+  it('заявка несёт id тренировки (сервер запомнит, за чем пришли); с /free/ id не уходит', async () => {
+    const submit = async (file: string) => {
+      const s = FakeServer.with(GUEST, withWorkout()).on('POST /api/leads', { body: { ok: true } });
+      await page(file, s);
+      ($('#lead-email') as unknown as { value: string }).value = 'anna@example.com';
+      $('#lead-form')!.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+      return s.calls.find((c) => c.path === '/api/leads')!.body as Record<string, unknown>;
+    };
+    expect(await submit(PAGES.workout)).toMatchObject({ email: 'anna@example.com', consent: true, video: 'free-02' });
+    expect(await submit(PAGES.lesson)).not.toHaveProperty('video');
+  });
+
   it('страница закрыта от поиска и подключает тот же скрипт, что и /free/', () => {
     const version = (file: string) => read(file).match(/<script src="\/js\/lead\.js\?v=(\d+)"><\/script>/)?.[1];
     expect(version(PAGES.lesson)).toBeTruthy();
@@ -103,5 +116,17 @@ describe('страница бесплатного урока /free/ с двум�
     expect(text($('[data-free="video"]'))).toBe('2 видео');
     expect($('[data-lesson-link]')?.getAttribute('href')).toBe('/account/#/c/free');
     expect(text($('[data-lead-jump]'))).toBe('Смотреть урок');
+  });
+
+  it('заголовок страницы остаётся «Бесплатный урок», как бы ни назывался раздел в кабинете', async () => {
+    const renamed = () => {
+      const cat = withWorkout();
+      cat.categories.find((c) => c.slug === 'free')!.title = { ru: 'Бесплатные видео', en: 'Free videos' };
+      return cat;
+    };
+    await page(PAGES.lesson, FakeServer.with(GUEST, renamed()));
+    expect(text($('#lead-title'))).toBe('Бесплатный урок');
+    await page(PAGES.lessonEn, FakeServer.with(GUEST, renamed()));
+    expect(text($('#lead-title'))).toBe('Free lesson');
   });
 });

@@ -13,19 +13,22 @@ function cleanUtm(raw: unknown): Record<'utm_source' | 'utm_medium' | 'utm_campa
 }
 
 /**
- * POST { email, consent, turnstileToken, utm, locale } → 200 { ok: true } и письмо с кодом.
+ * POST { email, consent, turnstileToken, utm, locale, video } → 200 { ok: true } и письмо с кодом.
  * Лид из /free/: пользователь (согласие на письма, UTM первого касания, язык) и право на бесплатную категорию.
  * Согласие не снимается повторной заявкой, UTM не перезаписывается. Дальше вход по коду: /api/auth/verify-code.
+ * video: id видео бесплатного раздела со страницы одной тренировки (/free/glutes/). Запоминается в users.lead_video:
+ * от него зависят первые два письма после заявки (server/email-chains.ts). Чужой id и мусор молча пропускаются.
  * Урока ещё нет (в бесплатной категории нет видео): 409 coming_soon, без письма и без записи в базу.
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const free = publishedCategories().find((c) => c.free);
   if (!free || isComingSoon(free)) return json({ error: 'coming_soon' }, 409);
 
-  const body = await readJson<{ email: string; consent: boolean; turnstileToken: string; utm: unknown; locale: string }>(request);
+  const body = await readJson<{ email: string; consent: boolean; turnstileToken: string; utm: unknown; locale: string; video: unknown }>(request);
   const locale = localeOf(body.locale);
   const utm = cleanUtm(body.utm);
   const consent = body.consent === true ? 1 : 0;
+  const video = typeof body.video === 'string' && free.videos.some((v) => v.id === body.video && !v.preview) ? body.video : null;
 
   return startLogin(env, request, { email: body.email, turnstileToken: body.turnstileToken, locale, ipKey: 'lead' }, async (email) => {
     const user = await getOrCreateUser(env, email, locale);
@@ -38,10 +41,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
          marketing_consent = MAX(marketing_consent, ?2),
          utm_source = COALESCE(utm_source, ?3),
          utm_medium = COALESCE(utm_medium, ?4),
-         utm_campaign = COALESCE(utm_campaign, ?5)
+         utm_campaign = COALESCE(utm_campaign, ?5),
+         lead_video = COALESCE(?7, lead_video)
        WHERE id = ?1`,
     )
-      .bind(user.id, consent, utm.utm_source, utm.utm_medium, utm.utm_campaign, nowSec())
+      .bind(user.id, consent, utm.utm_source, utm.utm_medium, utm.utm_campaign, nowSec(), video)
       .run();
     await env.DB.prepare(
       `INSERT INTO entitlements (id, user_id, scope, source, status, created_at)

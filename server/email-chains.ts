@@ -19,7 +19,9 @@ import { esc } from './pages/html';
 /**
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
  *
- * Семь писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили».
+ * Девять писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили».
+ * Пришедшей за бесплатной тренировкой (страница /free/glutes/, users.lead_video) первые два письма свои:
+ * lead-1-workout и lead-2-workout вместо lead-1 и lead-2, в те же дни; lead-3 и lead-4 общие.
  * Служебные (start-nudge, new-workout, access-ending) всем, у кого есть доступ к программе и кто не отписался
  * (решение 2 Михаила). Доступ это оплата на сайте или ручная выдача: вручную доступ получают и те, кто платит
  * переводом, например в рублях (Михаил 14.12.2026: «все у кого есть доступ должны получать письма»).
@@ -33,7 +35,17 @@ import { esc } from './pages/html';
  * письмо уйдёт в следующий запуск.
  */
 
-export const LETTERS = ['lead-1', 'lead-2', 'lead-3', 'lead-4', 'start-nudge', 'new-workout', 'access-ending'] as const;
+export const LETTERS = [
+  'lead-1',
+  'lead-1-workout',
+  'lead-2',
+  'lead-2-workout',
+  'lead-3',
+  'lead-4',
+  'start-nudge',
+  'new-workout',
+  'access-ending',
+] as const;
 export type LetterKey = (typeof LETTERS)[number];
 
 export interface DueLetter {
@@ -70,6 +82,8 @@ const DAY = 86400;
 type LeadKey = 'lead-1' | 'lead-2' | 'lead-3' | 'lead-4';
 /** На какой день после якоря уходит письмо; окно у всех 3 дня. */
 const LEAD_DAYS: Record<LeadKey, number> = { 'lead-1': 1, 'lead-2': 3, 'lead-3': 5, 'lead-4': 8 };
+/** Письмо того же дня для пришедшей за бесплатной тренировкой. У lead-3 и lead-4 пары нет: они о программе. */
+const WORKOUT_TWIN: Partial<Record<LeadKey, LetterKey>> = { 'lead-1': 'lead-1-workout', 'lead-2': 'lead-2-workout' };
 const LEAD_WINDOW = 3 * DAY;
 const LEAD_FIRST = LEAD_DAYS['lead-1'] * DAY;
 const LEAD_LAST_END = LEAD_DAYS['lead-4'] * DAY + LEAD_WINDOW;
@@ -97,6 +111,9 @@ interface CommonText {
   help: string;
   equipmentFallback: string;
   and: string;
+  /** Строка о языке видео в письме о бесплатной тренировке: с субтитрами и без (в русском письме пусто). */
+  workoutLanguageSubtitles: string;
+  workoutLanguage: string;
 }
 
 const TEXTS = texts as unknown as Record<LetterKey, Record<Lang, LetterText>> & { _common: Record<Lang, CommonText> };
@@ -171,9 +188,34 @@ export function leadProgram(): CatalogCategory | null {
   return paidCategories().find((c) => findSellable(c.slug)?.comingSoon === false) ?? null;
 }
 
+/** Готовые видео бесплатного раздела без превью: первым идёт урок, за ним короткие тренировки. */
+function freeVideos(): CatalogVideo[] {
+  return (freeLesson()?.videos ?? []).filter((v) => !v.preview && isVideoReady(v));
+}
+
+/** Бесплатная тренировка, за которой пришла лид (users.lead_video): готовое видео бесплатного раздела, иначе null. */
+function freeWorkout(id: string | null): CatalogVideo | null {
+  return (id && freeVideos().find((v) => v.id === id)) || null;
+}
+
+/** Урок называем по его видео: название и подзаголовок раздела описывают весь раздел (урок и тренировку). */
 function lessonVars(l: Lang): Record<string, string> {
   const free = freeLesson();
-  return { lesson: (free && (loc(free.subtitle, l) || loc(free.title, l))) || (l === 'en' ? 'Free lesson' : 'Бесплатный урок') };
+  const lesson = loc(freeVideos()[0]?.title, l);
+  return { lesson: lesson || (free && (loc(free.subtitle, l) || loc(free.title, l))) || (l === 'en' ? 'Free lesson' : 'Бесплатный урок') };
+}
+
+/** Письмо о бесплатной тренировке: название, о чём она, длина, что понадобится, язык видео и id для ссылки. */
+function freeWorkoutVars(video: CatalogVideo, l: Lang): Record<string, string> {
+  const c = TEXTS._common[l];
+  return {
+    workout: loc(video.title, l),
+    about: loc(video.description, l).trim(),
+    length: lengthOf([video], l),
+    equipment: loc(video.equipment, l).trim() || c.equipmentFallback,
+    language: video.captions?.includes('en') ? c.workoutLanguageSubtitles : c.workoutLanguage,
+    videoId: video.id,
+  };
 }
 
 function programVars(cat: CatalogCategory, l: Lang): Record<string, string> {
@@ -249,7 +291,12 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
   switch (letter) {
     case 'lead-1':
       return lessonVars(locale);
+    case 'lead-1-workout': {
+      const videos = freeVideos();
+      return freeWorkoutVars(videos[videos.length - 1] ?? SAMPLE_PROGRAM.videos[0], locale);
+    }
     case 'lead-2':
+    case 'lead-2-workout':
       return {};
     case 'lead-3':
       return lead3Vars(cat, locale);
@@ -311,7 +358,7 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   const program = leadProgram();
   const anchor = 'MAX(f.free_at, COALESCE(u.consent_at, 0))';
   const { results } = await env.DB.prepare(
-    `SELECT ${USER_COLS}, ${anchor} AS anchor
+    `SELECT ${USER_COLS}, u.lead_video, ${anchor} AS anchor
      FROM users u
      JOIN (SELECT user_id, MIN(created_at) AS free_at FROM entitlements
            WHERE scope = ?2 AND source = 'free' AND status = 'active' GROUP BY user_id) f ON f.user_id = u.id
@@ -324,19 +371,32 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
        AND ${anchor} > ?1 - ${LEAD_LAST_END}`,
   )
     .bind(now, free.slug)
-    .all<UserCols & { anchor: number }>();
+    .all<UserCols & { anchor: number; lead_video: string | null }>();
 
   const out: Candidate[] = [];
   for (const r of results) {
     const sent = sentKeys(r);
     const l = localeOf(r.locale);
-    for (const letter of Object.keys(LEAD_DAYS) as LeadKey[]) {
-      const start = r.anchor + LEAD_DAYS[letter] * DAY;
+    // Пришла за бесплатной тренировкой, и она есть в каталоге: первые два письма о ней, а не об уроке
+    const workout = freeWorkout(r.lead_video);
+    for (const slot of Object.keys(LEAD_DAYS) as LeadKey[]) {
+      const start = r.anchor + LEAD_DAYS[slot] * DAY;
       const end = start + LEAD_WINDOW;
-      if (now < start || now >= end || sent.has(letter)) continue;
-      if ((letter === 'lead-3' || letter === 'lead-4') && !program) continue;
+      const twin = WORKOUT_TWIN[slot];
+      // Письмо этого дня у женщины одно: общее или о тренировке
+      if (now < start || now >= end || sent.has(slot) || (twin && sent.has(twin))) continue;
+      if ((slot === 'lead-3' || slot === 'lead-4') && !program) continue;
+      const letter: LetterKey = workout && twin ? twin : slot;
       const vars =
-        letter === 'lead-1' ? lessonVars(l) : letter === 'lead-2' ? {} : letter === 'lead-3' ? lead3Vars(program!, l) : lead4Vars(program!, l);
+        letter === 'lead-1-workout'
+          ? freeWorkoutVars(workout!, l)
+          : letter === 'lead-1'
+            ? lessonVars(l)
+            : letter === 'lead-3'
+              ? lead3Vars(program!, l)
+              : letter === 'lead-4'
+                ? lead4Vars(program!, l)
+                : {};
       out.push(candidate(r, letter, letter, end, vars));
     }
   }
@@ -550,7 +610,8 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const fill = (s: string) => s.replace(/\{(\w+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m));
   const subject = fill(t.subject);
   const preheader = fill(t.preheader);
-  const paragraphs = t.paragraphs.map(fill);
+  // Пустая подстановка в конце абзаца (у видео нет описания, в русском письме нет строки о языке) не оставляет пробел
+  const paragraphs = t.paragraphs.map((p) => fill(p).trim());
   const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
 
   const text =

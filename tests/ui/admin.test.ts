@@ -476,6 +476,19 @@ describe('админка: письма', () => {
     ]);
   });
 
+  it('письма для пришедших за бесплатной тренировкой подписаны своим сроком', async () => {
+    const workout = (key: string, ru: string) => ({ key, kind: 'marketing', subject: { ru, en: ru }, sent: 0, lastSentAt: null });
+    const letters = [
+      workout('lead-1-workout', 'Твоя бесплатная тренировка ждёт в кабинете'),
+      workout('lead-2-workout', 'Как Лиля прошла путь от боли до сильного тела'),
+    ];
+    await boot(server().on('GET /api/admin/emails', { body: { ...EMAILS, letters } }));
+    expect($$('#emails .adm-mail').map((row) => text(row.querySelector('.adm-row-sub')))).toEqual([
+      'советы · через день после бесплатной тренировки',
+      'советы · на 3-й день после тренировки',
+    ]);
+  });
+
   it('цепочка включена', async () => {
     await boot(server().on('GET /api/admin/emails', { body: { ...EMAILS, state: 'on', sentToday: 7 } }));
     expect(text($('#emails .adm-status'))).toBe('Цепочка включена: письма уходят сами.');
