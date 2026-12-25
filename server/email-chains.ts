@@ -4,16 +4,21 @@ import { nowSec } from './db';
 import { hmacHex, safeEqual } from './crypto';
 import { hit } from './ratelimit';
 import {
+  endOfDay,
   findSellable,
   isMainVideo,
   isVideoReady,
   paidCategories,
+  priceRise,
   publishedCategories,
   type CatalogCategory,
   type CatalogVideo,
+  type Price,
 } from './catalog';
+import { recipeGroups, recipePhoto, recipes, recipesInGroup, type Recipe } from './recipes';
+import { nextDay } from './chat-facts';
 import { SMALL_STYLE, TEXT_STYLE, buttonRow, formatDate, helpRow, letterShell, row, sendLetter, titleRow } from './email';
-import { accessText, duration, fmt, loc, plural, priceWithRise, STRINGS, TELEGRAM } from './pages/i18n';
+import { accessText, dayMonth, duration, fmt, formatPrice, loc, plural, priceWithRise, STRINGS, TELEGRAM } from './pages/i18n';
 import { esc } from './pages/html';
 
 /**
@@ -39,10 +44,14 @@ import { esc } from './pages/html';
 export const LETTERS = [
   'lead-1',
   'lead-1-workout',
+  'lead-recipe',
   'lead-2',
   'lead-2-workout',
+  'lead-review',
   'lead-3',
+  'lead-faq',
   'lead-4',
+  'price-rise',
   'checkout-1',
   'checkout-2',
   'start-nudge',
@@ -88,14 +97,40 @@ export const DAY_LIMIT = 50;
 export const GAP_SEC = 20 * 3600;
 
 const DAY = 86400;
-type LeadKey = 'lead-1' | 'lead-2' | 'lead-3' | 'lead-4';
-/** На какой день после якоря уходит письмо; окно у всех 3 дня. */
-const LEAD_DAYS: Record<LeadKey, number> = { 'lead-1': 1, 'lead-2': 3, 'lead-3': 5, 'lead-4': 8 };
-/** Письмо того же дня для пришедшей за бесплатной тренировкой. У lead-3 и lead-4 пары нет: они о программе. */
-const WORKOUT_TWIN: Partial<Record<LeadKey, LetterKey>> = { 'lead-1': 'lead-1-workout', 'lead-2': 'lead-2-workout' };
+const WEEK = 7 * DAY;
+
+interface LeadSlot {
+  letter: LetterKey;
+  /** На какой день после якоря уходит письмо; окно у всех 3 дня. */
+  day: number;
+  /** Письмо того же дня для пришедшей за бесплатной тренировкой (страница /free/glutes/). */
+  twin?: LetterKey;
+  /** Письмо о программе: не уходит, если купить сейчас нечего. */
+  program?: boolean;
+}
+
+/**
+ * Первая неделя после заявки: письмо каждый день (Михаил 25.12.2026: «долбить каждый день до следующего действия»,
+ * «это сделай»: «письмо каждый день первую неделю, дальше раз в неделю рецепт»). До этого было четыре письма за 8 дней.
+ * Дальше раз в неделю (14-й, 21-й… день) письмо с рецептом, пока рецепты не кончатся: см. recipeOrder.
+ * Покупка, ручная выдача доступа и отписка останавливают всё.
+ */
+const LEAD_WEEK: LeadSlot[] = [
+  { letter: 'lead-1', day: 1, twin: 'lead-1-workout' },
+  { letter: 'lead-recipe', day: 2 },
+  { letter: 'lead-2', day: 3, twin: 'lead-2-workout' },
+  { letter: 'lead-review', day: 4, program: true },
+  { letter: 'lead-3', day: 5, program: true },
+  { letter: 'lead-faq', day: 6, program: true },
+  { letter: 'lead-4', day: 7, program: true },
+];
 const LEAD_WINDOW = 3 * DAY;
-const LEAD_FIRST = LEAD_DAYS['lead-1'] * DAY;
-const LEAD_LAST_END = LEAD_DAYS['lead-4'] * DAY + LEAD_WINDOW;
+const LEAD_FIRST = DAY;
+/**
+ * Письмо о повышении цены: окно открывается за 2 дня и 14 часов до конца последнего дня старой цены, то есть утром
+ * (около 10:00 по Мадриду) за три дня до повышения: «до 10 января» = утро 8 января.
+ */
+const PRICE_RISE_BEFORE = 2 * DAY + 14 * 3600;
 /** Брошенная оплата: первое письмо через час после начала оплаты, второе через сутки; через трое суток окно закрыто. */
 const CHECKOUT_FIRST = 3600;
 const CHECKOUT_SECOND = DAY;
@@ -107,7 +142,7 @@ const ENDING_BEFORE = 7 * DAY;
 
 /** Вид письма: маркетинговое (нужна галочка) или служебное. */
 export function letterKind(letter: LetterKey): 'marketing' | 'service' {
-  return letter.startsWith('lead-') ? 'marketing' : 'service';
+  return letter.startsWith('lead-') || letter === 'price-rise' ? 'marketing' : 'service';
 }
 
 /** Личное письмо от Лили простым текстом (style: personal в content/emails.json), а не в общем виде с карточкой. */
@@ -130,6 +165,8 @@ interface LetterText {
    */
   style?: 'personal';
   signature?: string;
+  /** После какого по счёту абзаца стоит фото письма (подстановки image и imageAlt); без поля фото нет. */
+  imageAfter?: number;
 }
 
 interface CommonText {
@@ -140,6 +177,8 @@ interface CommonText {
   /** Строка о языке видео в письме о бесплатной тренировке: с субтитрами и без (в русском письме пусто). */
   workoutLanguageSubtitles: string;
   workoutLanguage: string;
+  /** Последний абзац письма с рецептом: о программе, которую сейчас можно купить ({program} {price} {access}). */
+  recipeOffer: string;
 }
 
 const TEXTS = texts as unknown as Record<LetterKey, Record<Lang, LetterText>> & { _common: Record<Lang, CommonText> };
@@ -264,6 +303,48 @@ function lead4Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
   return { ...programVars(cat, l), price: priceWithRise(cat, l), access: accessText(cat, l) };
 }
 
+/**
+ * Порядок рецептов в письмах: по одному из каждого раздела по кругу (завтрак, основное, закуска, десерт, снова завтрак…),
+ * внутри раздела как на сайте (первыми стоят рецепты с лучшими фото). Первый уходит на второй день, дальше по одному в неделю.
+ */
+export function recipeOrder(): Recipe[] {
+  const groups = recipeGroups.map((g) => recipesInGroup(g.id));
+  const out: Recipe[] = [];
+  for (let i = 0; out.length < recipes.length && i < recipes.length; i++) {
+    for (const list of groups) if (list[i]) out.push(list[i]);
+  }
+  return out;
+}
+
+/** Письмо с рецептом: название, слова Лили о нём, фото (маленькое, 400×500) и строка о программе, если её можно купить. */
+function recipeVars(recipe: Recipe, program: CatalogCategory | null, l: Lang): Record<string, string> {
+  const title = loc(recipe.title, l);
+  return {
+    title,
+    intro: loc(recipe.intro, l).trim(),
+    slug: recipe.slug,
+    image: recipePhoto(recipe, true),
+    imageAlt: title,
+    offer: program
+      ? fmt(TEXTS._common[l].recipeOffer, { program: loc(program.title, l), price: priceWithRise(program, l), access: accessText(program, l) })
+      : '',
+  };
+}
+
+/** Письмо о повышении цены: до какого дня цена прежняя, с какого новая, обе цены и коротко о программе. */
+function priceRiseVars(cat: CatalogCategory, rise: { until: string; price: Price }, l: Lang): Record<string, string> {
+  return {
+    ...programVars(cat, l),
+    date: dayMonth(rise.until, l),
+    next: dayMonth(nextDay(rise.until), l),
+    price: formatPrice(cat.price, l),
+    newPrice: formatPrice(rise.price, l),
+    count: workouts(mainVideos(cat).length, l),
+    length: lengthOf(readyMainVideos(cat), l),
+    access: accessText(cat, l),
+  };
+}
+
 /** Письма о брошенной оплате: программа, сколько тренировок и сколько длится одна, цена (со сроком) и срок доступа. */
 function checkoutVars(cat: CatalogCategory, l: Lang): Record<string, string> {
   return {
@@ -337,13 +418,23 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
     case 'lead-2':
     case 'lead-2-workout':
       return {};
+    case 'lead-recipe':
+      return recipeVars(recipeOrder()[0], leadProgram(), locale);
     case 'lead-3':
       return lead3Vars(cat, locale);
     case 'lead-4':
       return lead4Vars(cat, locale);
+    case 'lead-review':
+    case 'lead-faq':
     case 'checkout-1':
     case 'checkout-2':
       return checkoutVars(cat, locale);
+    case 'price-rise': {
+      // Повышения в каталоге нет: пробное письмо показывает условный срок через три дня и цену на €20 выше
+      const base = cat.price ?? SAMPLE_PROGRAM.price!;
+      const rise = priceRise(cat) ?? { until: new Date((nowSec() + 3 * DAY) * 1000).toISOString().slice(0, 10), price: { ...base, amount: base.amount + 2000 } };
+      return priceRiseVars(cat, rise, locale);
+    }
     case 'start-nudge':
       return startVars(cat, locale);
     case 'new-workout':
@@ -393,11 +484,37 @@ function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: n
   return { due: { userId: row.id, email: row.email, locale: localeOf(row.locale), letter, logKey, vars, ...(urgent ? { urgent } : {}) }, deadline };
 }
 
-/** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». Вход по коду не нужен (LEAD_NEEDS_VERIFIED). */
+/** Подстановки письма первой недели (кроме рецепта: у него свои). */
+function leadVars(letter: LetterKey, workout: CatalogVideo | null, program: CatalogCategory | null, l: Lang): Record<string, string> {
+  switch (letter) {
+    case 'lead-1':
+      return lessonVars(l);
+    case 'lead-1-workout':
+      return freeWorkoutVars(workout!, l);
+    case 'lead-3':
+      return lead3Vars(program!, l);
+    case 'lead-4':
+      return lead4Vars(program!, l);
+    case 'lead-review':
+    case 'lead-faq':
+      return checkoutVars(program!, l);
+    default:
+      return {};
+  }
+}
+
+/**
+ * Письма после заявки: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие».
+ * Первую неделю письмо каждый день (LEAD_WEEK), дальше раз в неделю рецепт (recipeOrder), пока рецепты не кончатся.
+ * Вход по коду не нужен (LEAD_NEEDS_VERIFIED).
+ */
 async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   const free = freeLesson();
   if (!free) return [];
   const program = leadProgram();
+  const order = recipeOrder();
+  // Последнее письмо: рецепт с номером order.length - 1 на неделе order.length; дальше окно закрыто навсегда
+  const lastEnd = Math.max(order.length, 1) * WEEK + LEAD_WINDOW;
   const anchor = 'MAX(f.free_at, COALESCE(u.consent_at, 0))';
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, u.lead_video, u.verified_at, ${anchor} AS anchor
@@ -409,38 +526,72 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
        AND NOT EXISTS (SELECT 1 FROM entitlements x WHERE x.user_id = u.id AND x.source IN ('stripe', 'manual'))
        AND ${NOT_RECENT}
        AND ${anchor} <= ?1 - ${LEAD_FIRST}
-       AND ${anchor} > ?1 - ${LEAD_LAST_END}`,
+       AND ${anchor} > ?1 - ?3`,
   )
-    .bind(now, free.slug)
+    .bind(now, free.slug, lastEnd)
     .all<UserCols & { anchor: number; lead_video: string | null; verified_at: number | null }>();
 
   const out: Candidate[] = [];
   for (const r of results) {
     const sent = sentKeys(r);
     const l = localeOf(r.locale);
-    // Пришла за бесплатной тренировкой, и она есть в каталоге: первые два письма о ней, а не об уроке
+    // Пришла за бесплатной тренировкой, и она есть в каталоге: первое письмо и история о ней, а не об уроке
     const workout = freeWorkout(r.lead_video);
-    for (const slot of Object.keys(LEAD_DAYS) as LeadKey[]) {
-      const start = r.anchor + LEAD_DAYS[slot] * DAY;
+    // Выключатель LEAD_NEEDS_VERIFIED: при true не вошедшей по коду уходит только первое письмо
+    const onlyFirst = LEAD_NEEDS_VERIFIED && r.verified_at === null;
+    const recipeLetter = (n: number, end: number) => {
+      const recipe = order[n];
+      const key = recipe && `lead-recipe:${recipe.slug}`;
+      if (key && !sent.has(key)) out.push(candidate(r, 'lead-recipe', key, end, recipeVars(recipe, program, l)));
+    };
+
+    for (const slot of LEAD_WEEK) {
+      const start = r.anchor + slot.day * DAY;
       const end = start + LEAD_WINDOW;
-      const twin = WORKOUT_TWIN[slot];
+      if (now < start || now >= end) continue;
+      if (slot.program && !program) continue;
+      if (onlyFirst && slot.letter !== 'lead-1') continue;
+      if (slot.letter === 'lead-recipe') {
+        recipeLetter(0, end);
+        continue;
+      }
       // Письмо этого дня у женщины одно: общее или о тренировке
-      if (now < start || now >= end || sent.has(slot) || (twin && sent.has(twin))) continue;
-      if ((slot === 'lead-3' || slot === 'lead-4') && !program) continue;
-      // Выключатель LEAD_NEEDS_VERIFIED: при true не вошедшей по коду уходит только первое письмо
-      if (LEAD_NEEDS_VERIFIED && slot !== 'lead-1' && r.verified_at === null) continue;
-      const letter: LetterKey = workout && twin ? twin : slot;
-      const vars =
-        letter === 'lead-1-workout'
-          ? freeWorkoutVars(workout!, l)
-          : letter === 'lead-1'
-            ? lessonVars(l)
-            : letter === 'lead-3'
-              ? lead3Vars(program!, l)
-              : letter === 'lead-4'
-                ? lead4Vars(program!, l)
-                : {};
-      out.push(candidate(r, letter, letter, end, vars));
+      if (sent.has(slot.letter) || (slot.twin && sent.has(slot.twin))) continue;
+      const letter = workout && slot.twin ? slot.twin : slot.letter;
+      out.push(candidate(r, letter, letter, end, leadVars(letter, workout, program, l)));
+    }
+
+    // После первой недели: неделя 2 (14-й день) = рецепт 1, неделя 3 = рецепт 2…
+    const week = Math.floor((now - r.anchor) / WEEK);
+    const end = r.anchor + week * WEEK + LEAD_WINDOW;
+    if (week >= 2 && now < end && !onlyFirst) recipeLetter(week - 1, end);
+  }
+  return out;
+}
+
+/**
+ * price-rise: объявленное повышение цены (priceRise в каталоге) через три дня. Всем с галочкой «Письма от Лили», кто не
+ * отписался и у кого этой программы нет; одно письмо на повышение. Уходит первым из писем дня: срок у него настоящий.
+ */
+async function priceRiseCandidates(env: Env, now: number): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  for (const cat of paidCategories()) {
+    const rise = priceRise(cat, now);
+    if (!rise || findSellable(cat.slug)?.comingSoon !== false) continue;
+    const start = endOfDay(rise.until) - PRICE_RISE_BEFORE;
+    if (now < start) continue;
+    const key = `price-rise:${cat.slug}:${rise.until}`;
+    const { results } = await env.DB.prepare(
+      `SELECT ${USER_COLS} FROM users u
+       WHERE u.marketing_consent = 1 AND u.unsubscribed_at IS NULL AND ${NOT_RECENT}
+         AND NOT EXISTS (SELECT 1 FROM entitlements e WHERE e.user_id = u.id AND (e.scope = ?2 OR e.scope = 'all')
+                         AND ${ACCESS_SOURCE} AND e.status = 'active' AND (e.expires_at IS NULL OR e.expires_at > ?1))`,
+    )
+      .bind(now, cat.slug)
+      .all<UserCols>();
+    for (const r of results) {
+      if (sentKeys(r).has(key)) continue;
+      out.push(candidate(r, 'price-rise', key, start, priceRiseVars(cat, rise, localeOf(r.locale))));
     }
   }
   return out;
@@ -595,6 +746,7 @@ async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
 export async function dueLetters(env: Env, now: number, limit: number): Promise<DueLetter[]> {
   const all = [
     ...(await leadCandidates(env, now)),
+    ...(await priceRiseCandidates(env, now)),
     ...(await checkoutCandidates(env, now)),
     ...(await nudgeCandidates(env, now)),
     ...(await newWorkoutCandidates(env, now)),
@@ -694,8 +846,10 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const subject = fill(t.subject);
   const preheader = fill(t.preheader ?? '');
   // Пустая подстановка в конце абзаца (у видео нет описания, в русском письме нет строки о языке) не оставляет пробел
-  const paragraphs = t.paragraphs.map((p) => fill(p).trim());
+  // Абзац, который целиком состоит из пустой подстановки (строка о программе, когда купить нечего), пропадает
+  const paragraphs = t.paragraphs.map((p) => fill(p).trim()).filter(Boolean);
   const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
+  const image = t.imageAfter ? vars.image : '';
   if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, t.signature ?? '', c.unsubscribe, unsubscribeUrl);
 
   const text =
@@ -705,7 +859,13 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
     locale,
     [
       titleRow(esc(subject)),
-      ...paragraphs.map((p, i) => row(`padding-top:${i === 0 ? 16 : 12}px;${TEXT_STYLE}`, esc(p))),
+      ...paragraphs.flatMap((p, i) => [
+        row(`padding-top:${i === 0 ? 16 : 12}px;${TEXT_STYLE}`, esc(p)),
+        // Фото письма (рецепт): с того же сайта, что и ссылки; ширина по карточке, углы как у фото на сайте
+        ...(image && i + 1 === t.imageAfter
+          ? [row('padding-top:18px;', `<img src="${esc(origin + image)}" width="432" alt="${esc(vars.imageAlt ?? '')}" style="display:block;width:100%;max-width:432px;height:auto;border:0;border-radius:8px;">`)]
+          : []),
+      ]),
       // под кнопкой сразу разделитель и строка помощи: нижний отступ кнопки меньше обычного
       buttonRow(esc(href), esc(t.button.text), '26px 0 6px'),
       helpRow(esc(c.help)),

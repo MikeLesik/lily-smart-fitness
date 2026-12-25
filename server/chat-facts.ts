@@ -28,7 +28,7 @@ import { dayMonth, duration, formatPrice, loc, plural } from './pages/i18n';
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
 /** Следующий день: «2027-01-10» → «2027-01-11» (переход через месяц и год считает Date). */
-function nextDay(date: string): string {
+export function nextDay(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 }
