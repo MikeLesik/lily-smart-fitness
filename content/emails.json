@@ -1,5 +1,5 @@
 {
-  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson} (название видео урока); lead-1-workout {workout} {about} {length} {equipment} {language} {videoId}: уходит вместо lead-1 тем, кто пришёл за бесплатной тренировкой (страница /free/glutes/); lead-2-workout без подстановок: уходит им же вместо lead-2, первые три абзаца обязаны совпадать с lead-2 (сверяет тест), отличаются последний абзац и кнопка; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова. checkout-1 и checkout-2 (брошенная оплата, с 25.12.2026) {program} {slug} {count} {length} {price} {access} {telegram}: checkout-1 личное письмо от Лили простым текстом (style: personal: без знака, карточки и кнопки, ссылка текстом, подпись signature; абзац, в котором только адрес, становится ссылкой), её слова в нём черновик до неё самой.",
+  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson} (название видео урока); lead-1-workout {workout} {about} {length} {equipment} {language} {videoId}: уходит вместо lead-1 тем, кто пришёл за бесплатной тренировкой (страница /free/glutes/); lead-2-workout без подстановок: уходит им же вместо lead-2, первые три абзаца обязаны совпадать с lead-2 (сверяет тест), отличаются последний абзац и кнопка; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова. checkout-1 и checkout-2 (брошенная оплата, с 25.12.2026) {program} {slug} {count} {length} {price} {access} {telegram}: checkout-1 личное письмо от Лили простым текстом (style: personal: без знака, карточки и кнопки, ссылка текстом, подпись signature; абзац, в котором только адрес, становится ссылкой), её слова в нём черновик до неё самой. С 25.12.2026 первую неделю после заявки письмо уходит каждый день: lead-1, lead-recipe (рецепт: {title} {intro} {slug} {offer}, фото рецепта после абзаца imageAfter), lead-2, lead-review (второй отзыв с главной слово в слово: {program} {slug} {count} {length}), lead-3, lead-faq (три вопроса словами FAQ главной: {program} {slug} {length} {price} {access}), lead-4; дальше раз в неделю lead-recipe с новым рецептом. price-rise (за три дня до объявленного повышения цены): {program} {slug} {date} {next} {price} {newPrice} {count} {length} {access}. Абзац, от которого после подстановок ничего не осталось, в письмо не попадает.",
   "_common": {
     "ru": {
       "unsubscribe": "Отписаться",
@@ -7,7 +7,8 @@
       "equipmentFallback": "смотри в описании тренировки",
       "and": "и",
       "workoutLanguageSubtitles": "",
-      "workoutLanguage": ""
+      "workoutLanguage": "",
+      "recipeOffer": "А если хочешь заниматься с Лилей дома, программа «{program}» стоит {price}, {access}."
     },
     "en": {
       "unsubscribe": "Unsubscribe",
@@ -15,7 +16,8 @@
       "equipmentFallback": "see the workout description",
       "and": "and",
       "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
-      "workoutLanguage": "The workout is in Russian."
+      "workoutLanguage": "The workout is in Russian.",
+      "recipeOffer": "And if you would like to train with Lily at home, “{program}” costs {price}, {access}."
     }
   },
   "lead-1": {
@@ -73,6 +75,38 @@
       "button": {
         "text": "Open the workout",
         "href": "/en/account/#/v/{videoId}"
+      }
+    }
+  },
+  "lead-recipe": {
+    "ru": {
+      "subject": "Рецепт от Лили: {title}",
+      "preheader": "Простой рецепт: состав и шаги на сайте",
+      "paragraphs": [
+        "Сегодня рецепт от Лили.",
+        "{intro}",
+        "Состав и шаги приготовления на сайте.",
+        "{offer}"
+      ],
+      "imageAfter": 2,
+      "button": {
+        "text": "Открыть рецепт",
+        "href": "/recipes/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "A recipe from Lily: {title}",
+      "preheader": "A simple recipe: ingredients and steps on the site",
+      "paragraphs": [
+        "Today, a recipe from Lily.",
+        "{intro}",
+        "The ingredients and steps are on the site.",
+        "{offer}"
+      ],
+      "imageAfter": 2,
+      "button": {
+        "text": "Open the recipe",
+        "href": "/en/recipes/{slug}/"
       }
     }
   },
@@ -136,6 +170,36 @@
       }
     }
   },
+  "lead-review": {
+    "ru": {
+      "subject": "Отзыв Виктории о домашних тренировках с Лилей",
+      "preheader": "Настоящий отзыв, её словами",
+      "paragraphs": [
+        "Виктория занималась с Лилей дома. Вот её отзыв:",
+        "«Мне были необходимы домашние тренировки с грамотным тренером, так как времени на спортзал нет, а красивое тело хочется. Я не ожидала, что домашние тренировки могут так изменить тело, дать энергию, разгрузить тело от сидячей работы.»",
+        "Виктория, США",
+        "Тренировки программы «{program}» тоже домашние: {count}, одна занимает {length}. Превью можно посмотреть бесплатно."
+      ],
+      "button": {
+        "text": "Смотреть превью",
+        "href": "/programs/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "Victoria’s review of home workouts with Lily",
+      "preheader": "A real review, in her own words",
+      "paragraphs": [
+        "Victoria trained with Lily at home. Here is her review:",
+        "“I needed home workouts with a knowledgeable trainer: there is no time for the gym, but I do want a beautiful body. I didn’t expect home workouts could change my body this much, give me energy and take the load of a desk job off it.”",
+        "Victoria, USA",
+        "The “{program}” program is home workouts too: {count}, each takes {length}. You can watch the preview for free."
+      ],
+      "button": {
+        "text": "Watch the preview",
+        "href": "/en/programs/{slug}/"
+      }
+    }
+  },
   "lead-3": {
     "ru": {
       "subject": "Что внутри программы «{program}»",
@@ -162,6 +226,38 @@
       ],
       "button": {
         "text": "Watch the preview",
+        "href": "/en/programs/{slug}/"
+      }
+    }
+  },
+  "lead-faq": {
+    "ru": {
+      "subject": "Три вопроса о программе «{program}»",
+      "preheader": "Новичкам, про время и про оплату",
+      "paragraphs": [
+        "Перед началом чаще всего спрашивают три вещи.",
+        "Подойдёт ли новичку? Да. Программы Лили подойдут даже тем, кто никогда не брал в руки гантели: каждое движение сопровождается чёткими инструкциями.",
+        "Сколько времени нужно? Одна тренировка занимает {length}, перед ней короткая разминка. Достаточно трёх раз в неделю.",
+        "Как открыть программу после оплаты? Она появится в личном кабинете сразу. Входишь по email: приходит код из 6 цифр, пароль не нужен. Если карта не проходит, например из России, напиши Лиле в Telegram, она откроет доступ вручную.",
+        "Программа «{program}» стоит {price}, {access}."
+      ],
+      "button": {
+        "text": "Смотреть программу",
+        "href": "/programs/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "Three questions about “{program}”",
+      "preheader": "For beginners, about time and payment",
+      "paragraphs": [
+        "Before starting, people usually ask three things.",
+        "Is it OK for a beginner? Yes. Lily’s programs work even if you have never held a dumbbell: every movement comes with clear instructions.",
+        "How much time does it take? One workout takes {length}, with a short warm-up before it. Three times a week is enough.",
+        "How do I open the program after paying? It appears in your account right away. You sign in by email with a 6-digit code, no password needed. If your card doesn’t go through, message Lily on Telegram and she will help.",
+        "“{program}” costs {price}, {access}."
+      ],
+      "button": {
+        "text": "See the program",
         "href": "/en/programs/{slug}/"
       }
     }
@@ -193,6 +289,34 @@
       "button": {
         "text": "See the program",
         "href": "/en/programs/{slug}/"
+      }
+    }
+  },
+  "price-rise": {
+    "ru": {
+      "subject": "С {next} программа «{program}» будет стоить {newPrice}",
+      "preheader": "До {date} включительно цена прежняя: {price}",
+      "paragraphs": [
+        "До {date} включительно программа «{program}» стоит {price}. С {next} цена будет {newPrice}.",
+        "В программе {count}, одна занимает {length}. Оплата один раз, {access}.",
+        "Превью тренировок можно посмотреть на странице программы бесплатно."
+      ],
+      "button": {
+        "text": "Смотреть программу",
+        "href": "/programs/{slug}/#buy"
+      }
+    },
+    "en": {
+      "subject": "From {next}, “{program}” will cost {newPrice}",
+      "preheader": "Until {date} the price stays at {price}",
+      "paragraphs": [
+        "Until {date} inclusive, “{program}” costs {price}. From {next} the price will be {newPrice}.",
+        "The program has {count}, each takes {length}. One payment, {access}.",
+        "You can watch workout previews on the program page for free."
+      ],
+      "button": {
+        "text": "See the program",
+        "href": "/en/programs/{slug}/#buy"
       }
     }
   },
