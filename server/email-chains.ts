@@ -20,7 +20,7 @@ import { esc } from './pages/html';
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
  *
  * Девять писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили»;
- * первое из них уходит и тем, кто не ввёл код из письма, остальные после первого входа (LEAD_NEEDS_VERIFIED).
+ * входить по коду для них не нужно (LEAD_NEEDS_VERIFIED = false).
  * Пришедшей за бесплатной тренировкой (страница /free/glutes/, users.lead_video) первые два письма свои:
  * lead-1-workout и lead-2-workout вместо lead-1 и lead-2, в те же дни; lead-3 и lead-4 общие.
  * Служебные (start-nudge, new-workout, access-ending) всем, у кого есть доступ к программе и кто не отписался
@@ -68,13 +68,14 @@ export interface Rendered {
 /** Служебным письмам согласие не нужно (решение 2 Михаила, 06.12.2026). true = служебные тоже только с галочкой. */
 export const SERVICE_NEEDS_CONSENT = false;
 /**
- * Письма после первого (lead-2…lead-4) только тем, кто хоть раз вошёл по коду из письма (users.verified_at).
- * Первое письмо (lead-1 или lead-1-workout: «урок ждёт, войди по почте») уходит и без кода, как напоминание
- * (решение Михаила 25.12.2026: «Делай и выкладывай»; до этого без кода не уходило ни одно, и оставившая почту,
- * но не вошедшая, не получала ничего). Галочку на /free/ ставят до проверки почты, поэтому чужой адрес,
- * введённый в форму, получит одно письмо, а не четыре за неделю.
+ * true = письма после первого (lead-2…lead-4) только тем, кто хоть раз вошёл по коду из письма (users.verified_at);
+ * первое письмо уходит и без кода. false = все четыре письма уходят всем с галочкой, вошла она по коду или нет.
+ * Сейчас false, решение Михаила 25.12.2026 («Все четыре»): оставившая почту, но не вошедшая, раньше не получала
+ * ничего, потом одно напоминание; «почему только одним письмом хочешь ограничиться». Цена: галочку ставят до
+ * проверки почты, поэтому чужой адрес, введённый в форму, получит четыре письма за восемь дней; в каждом есть
+ * «Отписаться», заявок с одного адреса не больше 20 в час, писем цепочек не больше 50 в сутки.
  */
-export const LEAD_NEEDS_VERIFIED = true;
+export const LEAD_NEEDS_VERIFIED = false;
 /** Писем за один запуск. */
 export const RUN_LIMIT = 10;
 /** Писем цепочек за сутки (UTC): остальной дневной запас Resend остаётся кодам входа и письмам о покупке. */
@@ -355,7 +356,7 @@ function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: n
   return { due: { userId: row.id, email: row.email, locale: localeOf(row.locale), letter, logKey, vars }, deadline };
 }
 
-/** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». Без входа по коду уходит только первое. */
+/** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». Вход по коду не нужен (LEAD_NEEDS_VERIFIED). */
 async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   const free = freeLesson();
   if (!free) return [];
@@ -389,7 +390,7 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
       // Письмо этого дня у женщины одно: общее или о тренировке
       if (now < start || now >= end || sent.has(slot) || (twin && sent.has(twin))) continue;
       if ((slot === 'lead-3' || slot === 'lead-4') && !program) continue;
-      // Не вошла по коду: только первое письмо, напоминание; остальные после первого входа
+      // Выключатель LEAD_NEEDS_VERIFIED: при true не вошедшей по коду уходит только первое письмо
       if (LEAD_NEEDS_VERIFIED && slot !== 'lead-1' && r.verified_at === null) continue;
       const letter: LetterKey = workout && twin ? twin : slot;
       const vars =
