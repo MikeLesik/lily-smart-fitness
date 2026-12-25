@@ -1,7 +1,7 @@
 # Cloudflare Pages: lily-smart-fitness.
 # Этот файл источник правды для привязок и переменных: настройки в дашборде для них не действуют.
 # Секреты (AUTH_SECRET, RESEND_API_KEY, TURNSTILE_SECRET_KEY, STREAM_SIGNING_JWK, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
-# ADMIN_EMAILS, TELEGRAM_BOT_TOKEN, ANTHROPIC_API_KEY) задаются через
+# ADMIN_EMAILS, TELEGRAM_BOT_TOKEN, ANTHROPIC_API_KEY, META_CAPI_TOKEN) задаются через
 #   npx wrangler pages secret put <KEY> --project-name lily-smart-fitness --env preview|production
 # Локально они берутся из .dev.vars (см. .dev.vars.example).
 
@@ -60,3 +60,7 @@ STRIPE_PUBLISHABLE_KEY = "pk_live_51U3jgvRK02VsNQXDDvPEvxDbAjoxIiO9eRCz0XbbO302k
 # Письма-цепочки (server/email-chains.ts): включены 10.12.2026 по слову Михаила «Всю цепочку» (docs/PLAN-DEC-2026.md, этап B3).
 # "off" выключает все семь писем сразу: в базу цепочка тогда не пишет, письма не уходят.
 EMAIL_CHAINS = "on"
+# События сайта для Meta (server/meta-capi.ts, Conversions API, с 25.12.2026): номер пикселя «LILY lily.coach»
+# в рекламном кабинете Лили. Не секрет. Отправка включается, когда записан секрет META_CAPI_TOKEN (ключ создаёт
+# Михаил в Events Manager); без него в Meta ничего не уходит. На предпросмотре номера нет намеренно.
+META_PIXEL_ID = "1832385264653661"

@@ -58,4 +58,14 @@ export interface Env {
    * так окно чата проверяют без ключа, на подставном ответе (scripts/mock-claude.mjs).
    */
   ANTHROPIC_API_URL?: string;
+  /**
+   * Номер пикселя Meta, куда сервер шлёт события сайта (server/meta-capi.ts). Не секрет; задан только для production.
+   * Без него или без META_CAPI_TOKEN в Meta ничего не уходит.
+   */
+  META_PIXEL_ID?: string;
+  /**
+   * Ключ Conversions API этого пикселя. Секрет: его создаёт в Events Manager и записывает владелец.
+   * События уходят только при APP_ENV = production: на предпросмотре и локально запросов к Meta нет и с ключом.
+   */
+  META_CAPI_TOKEN?: string;
 }

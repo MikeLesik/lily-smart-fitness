@@ -4,6 +4,8 @@ import { nowSec } from './db';
 import { sendGiftEmail, sendPurchaseEmail } from './email';
 import { giftByOrder, giftTerm, type Gift } from './gifts';
 import { capture } from './analytics';
+import { adminEmails } from './admin';
+import { metaConfig, sendMetaEvents, validFbc } from './meta-capi';
 import { alert, notify } from './telegram';
 import type { CheckoutSession } from './stripe';
 import { certificatePath, receiptNumber, type Order } from './orders';
@@ -78,8 +80,39 @@ export async function retryPurchaseEmails(env: Env, user: User, origin: string):
 }
 
 /**
- * Новая покупка (первый раз по этой сессии): письмо «Доступ открыт», событие purchase в PostHog и сообщение Лиле в Telegram.
- * Ошибки здесь не мешают выдаче доступа.
+ * Покупка для Meta (server/meta-capi.ts): уходит, только если оплата началась после перехода по рекламе, то есть
+ * в метаданных сессии Stripe есть годная метка клика fbc и строка браузера ua (их кладёт POST /api/checkout).
+ * Покупки админов не уходят. Почта покупательницы и IP не уходят. Номер события = номер заказа: повтор Meta не посчитает.
+ */
+async function sendPurchaseToMeta(
+  env: Env,
+  r: { order: Order; user: User; scope: string; gift?: Gift },
+  session: CheckoutSession,
+  origin: string,
+  locale: Locale,
+): Promise<void> {
+  if (!metaConfig(env)) return;
+  const m = session.metadata ?? {};
+  const fbc = validFbc(m.fbc);
+  const userAgent = typeof m.ua === 'string' ? m.ua.trim() : '';
+  if (!fbc || !userAgent) return;
+  if (adminEmails(env).includes(r.user.email.toLowerCase())) return;
+  const page = r.gift ? '/gift/' : r.scope === 'all' ? '/programs/' : `/programs/${r.scope}/`;
+  await sendMetaEvents(env, [
+    {
+      name: 'Purchase',
+      id: `purchase_${r.order.id}`,
+      url: `${origin}${locale === 'en' ? '/en' : ''}${page}`,
+      userAgent,
+      fbc,
+      product: { scope: r.scope, amount: session.amount_total ?? r.order.amount, currency: session.currency ?? r.order.currency },
+    },
+  ]);
+}
+
+/**
+ * Новая покупка (первый раз по этой сессии): письмо «Доступ открыт», событие purchase в PostHog, покупка в Meta
+ * (только пришедшей по рекламе) и сообщение Лиле в Telegram. Ошибки здесь не мешают выдаче доступа.
  */
 export async function onNewPurchase(
   env: Env,
@@ -101,6 +134,11 @@ export async function onNewPurchase(
     utm_medium: m.utm_medium ?? null,
     utm_campaign: m.utm_campaign ?? null,
   });
+  try {
+    await sendPurchaseToMeta(env, r, session, origin, locale);
+  } catch (err) {
+    console.warn('[meta-capi] purchase failed', String(err));
+  }
   const source = [m.utm_source, m.utm_campaign].filter(Boolean).join(' / ');
   await notify(
     env,
