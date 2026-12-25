@@ -257,10 +257,10 @@ describe('программа выходит частями (rolling)', () => {
 describe('настоящий каталог: «Круглые ягодицы»', () => {
   const real = realCatalog as unknown as Catalog;
 
-  it('8 тренировок, семь готовы, продаётся, доступ 2 месяца, последняя выйдет 25 декабря, видео горизонтальные', async () => {
+  it('8 тренировок, все готовы, продаётся, доступ 2 месяца, видео горизонтальные', async () => {
     setCatalogForTests(real);
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-21T10:00:00Z'));
+    vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));
     const c = catalog.categories.find((x) => x.slug === 'glutes')!;
     expect(c).toMatchObject({
       published: true,
@@ -315,11 +315,15 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(mains[6].captions).toEqual(['en']);
     expect(mains[6].releaseDate).toBeUndefined();
     expect(c.videos.find((v) => v.previewOf === 'glutes-07')).toMatchObject({ id: 'glutes-07-preview', preview: true });
-    expect(mains.slice(7).some((v) => isVideoReady(v))).toBe(false);
-    // день выхода последней: пятница 25 декабря (24.12.2026 Михаил: «выход восьмой тренировки на 25 надо переделать на сайте»;
-    // до этого четверг 24-го). Остальные выходили по понедельникам и четвергам.
-    expect(mains.slice(7).map((v) => v.releaseDate)).toEqual(['2026-12-25']);
-    for (const v of mains.slice(7)) expect(new Date(`${v.releaseDate}T12:00:00Z`).getUTCDay()).toBe(5);
+    // восьмая, последняя тренировка (снята и собрана 25.12.2026; обложку выбрал Михаил, вариант 1)
+    expect(isVideoReady(mains[7])).toBe(true);
+    expect(mains[7].cover).toBe('/assets/images/programs/glutes/08.jpg');
+    expect(mains[7].captions).toEqual(['en']);
+    expect(mains[7].releaseDate).toBeUndefined();
+    expect(c.videos.find((v) => v.previewOf === 'glutes-08')).toMatchObject({ id: 'glutes-08-preview', preview: true });
+    // мест под будущие тренировки не осталось: программа вышла целиком
+    expect(mains.every((v) => isVideoReady(v))).toBe(true);
+    expect(c.videos.some((v) => v.releaseDate)).toBe(false);
     expect(isComingSoon(c)).toBe(false);
     expect(findSellable('glutes')).toMatchObject({ comingSoon: false, accessDays: null, accessMonths: 2, accessEndsAt: null, price: { amount: 6900 } });
     const ru = await page(programRu, '/programs/glutes/', 'glutes');
@@ -346,17 +350,21 @@ describe('настоящий каталог: «Круглые ягодицы»',
     expect(ru).toMatch(/<img class="prg-for-img" src="\/assets\/images\/programs\/glutes\/lily-stairs\.jpg\?v=1" alt="[^"]+" width="1000" height="800"/);
     expect(ru).toContain('prg-eps--wide');
     expect(ru).toContain('€69');
-    expect(ru).toContain('8 тренировок · открыто 7');
-    // часы теста стоят на 21 декабря: седьмая тренировка уже открыта, следующая и последняя 25 декабря
-    expect(ru).toContain('Сейчас открыто 7 тренировок из 8. Следующая выйдет 25 декабря.');
-    expect(ru).toContain('Новые тренировки появляются в кабинете по мере выхода</li>');
+    // вышли все восемь: вместо «открыто 7» общая длина программы, строки «Сейчас открыто…» и пункта про новые тренировки нет
+    expect(ru).toMatch(/8 тренировок · \d+ мин/);
+    expect(ru).not.toContain('открыто');
+    expect(ru).not.toContain('Следующая выйдет');
+    expect(ru).not.toContain('по мере выхода');
     expect(ru).not.toMatch(/понедельник|четверг/);
     const en = await page(programEn, '/en/programs/glutes/', 'glutes');
     expect(en).toContain('>Round glutes</h1>');
     expect(en).toContain('2 months of access');
     expect(en).toContain('Access lasts 2 months from payment');
     expect(en).not.toContain('60 days');
-    expect(en).toContain('7 workouts of 8 are open now. The next one comes out on 25 December.');
+    expect(en).toMatch(/8 workouts · \d+ min/);
+    expect(en).not.toContain('are open now');
+    expect(en).not.toContain('comes out');
+    expect(en).not.toContain('as they come out');
     expect(en).not.toMatch(/Monday|Thursday/);
   });
 });

@@ -336,16 +336,38 @@
           "captions": ["en"]
         },
         {
+          "id": "glutes-08-preview",
+          "title": {
+            "ru": "Тренировка 8: превью",
+            "en": "Workout 8: preview"
+          },
+          "durationSec": 31,
+          "preview": true,
+          "previewOf": "glutes-08",
+          "cover": "/assets/images/programs/glutes/08.jpg",
+          "provider": "stream",
+          "providerVideoId": "e5ba64e8f44b32d115c3f17864bfe1b9"
+        },
+        {
           "id": "glutes-08",
           "title": {
             "ru": "Тренировка 8",
             "en": "Workout 8"
           },
-          "releaseDate": "2026-12-25",
-          "durationSec": null,
+          "description": {
+            "ru": "Со слайдером и гантелью: три упражнения в два круга. Наклон на одной ноге с разворотом к опорной стопе; выпад на слайдере, вторая нога уезжает назад и в сторону; стоя на одной ноге, корпус наваливается на опорную ногу, а она выталкивает его вбок и вверх.",
+            "en": "With a slider and a dumbbell: three exercises in two rounds. Single-leg hip hinge with a turn towards the standing foot; slider lunge with the other leg sliding back and out to the side; standing on one leg, you lean your body onto the standing leg and it pushes you back out and up."
+          },
+          "equipment": {
+            "ru": "слайдер (или носки, тапочки на гладком полу), гантель или бутылка воды, стул или стена для опоры",
+            "en": "a slider (or socks or slippers on a smooth floor), a dumbbell or a water bottle, a chair or a wall for support"
+          },
+          "durationSec": 1271,
           "preview": false,
+          "cover": "/assets/images/programs/glutes/08.jpg",
           "provider": "stream",
-          "providerVideoId": null
+          "providerVideoId": "032474de9db0b325fc66b3ae7f2ab218",
+          "captions": ["en"]
         }
       ]
     },

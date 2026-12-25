@@ -16,8 +16,16 @@ describe('помощник: факты и правила', () => {
     const facts = catalogFacts();
     // описание третьей тренировки со страницы программы
     expect(facts).toContain('Что внутри: Стоя, со слайдером под стопой');
-    // у места под будущую тренировку описания нет
-    expect(facts).not.toMatch(/«Тренировка 8»[^\n]*Что внутри/);
+    // восьмая, последняя тренировка вышла 25.12.2026: помощник знает и её
+    expect(facts).toMatch(/«Тренировка 8»[^\n]*Что внутри: Со слайдером и гантелью/);
+    // тренировку, которая ещё не вышла, помощник не описывает (в настоящем каталоге таких мест больше нет, делаем одно)
+    const withSlot = structuredClone(realCatalog) as unknown as Catalog;
+    const slot = withSlot.categories.find((c) => c.slug === 'glutes')!.videos.find((v) => v.id === 'glutes-08')!;
+    Object.assign(slot, { providerVideoId: null, durationSec: null });
+    setCatalogForTests(withSlot);
+    expect(catalogFacts()).toContain('всего тренировок 8, сейчас открыто 7');
+    expect(catalogFacts()).not.toMatch(/«Тренировка 8»[^\n]*Что внутри/);
+    setCatalogForTests(realCatalog as unknown as Catalog);
     expect(SITE_FACTS).toContain('все видео на русском языке. Есть ли у программы английские субтитры, сказано в фактах программы');
     expect(SITE_FACTS).toContain('Продавец по оферте: Михаил Лесик');
     expect(SITE_FACTS).toContain('за ними в оферту не отправляй');
