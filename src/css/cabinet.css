@@ -893,6 +893,23 @@ a.cab-video:hover .cab-video-title {
   margin-bottom: 1.25rem;
 }
 
+/* Срок цены в блоке под бесплатным видео: «€89 €69 до 10 января», зачёркнута цена после срока */
+.cab-offer-price {
+  margin: -0.5rem 0 1rem;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--warm-black);
+}
+
+.cab-offer-price s {
+  margin-right: 0.25rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 /* --- Профиль --- */
 .cab-list {
   border-top: 1px solid var(--border);

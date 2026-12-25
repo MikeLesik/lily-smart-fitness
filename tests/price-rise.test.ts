@@ -100,11 +100,12 @@ describe('повышение цены по дате (priceRise)', () => {
     setCatalogForTests(withRise());
     at(LAST_SECOND);
     const ru = await page(programRu, '/programs/postpartum/');
-    expect(ru).toContain('<span class="prg-price-value">€69</span><span class="prg-price-note">до 10 января, потом €89</span>');
+    // Рядом с ценой зачёркнута цена после срока (Михаил 25.12.2026: «зачёркивай»); строка под ней говорит, что это цена «потом»
+    expect(ru).toContain('<span class="prg-price-value">€69 <s class="prg-price-was"><span class="visually-hidden">с 11 января </span>€89</s></span><span class="prg-price-note">до 10 января, потом €89</span>');
     expect(ru).toContain('"priceValidUntil":"2027-01-10"');
     expect(ru).toContain('"price":"69.00"');
     const en = await page(programEn, '/en/programs/postpartum/');
-    expect(en).toContain('<span class="prg-price-note">until 10 January, then €89</span>');
+    expect(en).toContain('<span class="prg-price-value">€69 <s class="prg-price-was"><span class="visually-hidden">from 11 January </span>€89</s></span><span class="prg-price-note">until 10 January, then €89</span>');
 
     at(MIDNIGHT);
     const later = await page(programRu, '/programs/postpartum/');
@@ -112,6 +113,7 @@ describe('повышение цены по дате (priceRise)', () => {
     expect(later).not.toContain('€69');
     expect(later).not.toContain('10 января');
     expect(later).not.toContain('priceValidUntil');
+    expect(later).not.toContain('prg-price-was');
     expect(later).toContain('"price":"89.00"');
   });
 
@@ -119,10 +121,23 @@ describe('повышение цены по дате (priceRise)', () => {
     setCatalogForTests(withRise());
     at(LAST_SECOND);
     const index = (await (await call(indexRu, { path: '/programs/', env: env404 })).text()).replace(/\u00a0/g, ' ');
-    expect(index).toContain('до 10 января, потом €89');
+    expect(index).toContain('<span class="prg-card-price">€69 <s class="prg-price-was"><span class="visually-hidden">с 11 января </span>€89</s></span><span>до 10 января, потом €89</span>');
     at(MIDNIGHT);
     const later = (await (await call(indexRu, { path: '/programs/', env: env404 })).text()).replace(/\u00a0/g, ' ');
     expect(later).not.toContain('10 января');
+    expect(later).not.toContain('prg-price-was');
+  });
+
+  it('первый экран с плеером: в строке условий зачёркнутая цена после срока, цена сейчас и срок', async () => {
+    const next = withRise();
+    next.categories.find((c) => c.slug === 'postpartum')!.landscape = true;
+    setCatalogForTests(next);
+    at(LAST_SECOND);
+    const ru = await page(programRu, '/programs/postpartum/');
+    expect(ru).toContain('<p class="prg-hero-terms"><s class="prg-price-was"><span class="visually-hidden">с 11 января </span>€89</s> €69 до 10 января · доступ 30 дней</p>');
+    at(MIDNIGHT);
+    const later = await page(programRu, '/programs/postpartum/');
+    expect(later).toContain('<p class="prg-hero-terms">Одна оплата, доступ 30 дней</p>');
   });
 
   it('помощник в чате и llms.txt знают о сроке цены, после даты называют только новую', () => {

@@ -212,6 +212,12 @@ export function publishedCategories(now: number = Math.floor(Date.now() / 1000))
   return catalog.categories.filter((c) => c.published).map((c) => atNow(c, now));
 }
 
+/** Следующий день: «2027-01-10» → «2027-01-11» (переход через месяц и год считает Date). */
+export function nextDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
 /** Бесплатная тренировка-проба программы (freeWorkout): страница и готовое видео бесплатного раздела; иначе null. */
 export function freeWorkoutOf(cat: CatalogCategory): { page: string; video: CatalogVideo } | null {
   const trial = cat.freeWorkout;
@@ -276,7 +282,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 28;
+export const CABINET_CLIENT_VERSION = 29;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
