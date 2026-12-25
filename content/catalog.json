@@ -814,12 +814,12 @@
         {
           "id": "free-02",
           "title": {
-            "ru": "Тренировка для ягодиц: 5 минут",
-            "en": "Glutes workout: 5 minutes"
+            "ru": "Тренировка для ягодиц",
+            "en": "Glutes workout"
           },
           "description": {
             "ru": "Четыре точки опоры стопы и раскрытие таза у стены на обе ноги. Можно без веса.",
-            "en": "The four support points of the foot and a hip opener at the wall on both legs. Works without a weight."
+            "en": "Four support points of the foot and a hip opener at the wall, both legs. No weight needed."
           },
           "equipment": {
             "ru": "стена для опоры, по желанию гантель или бутылка воды",
