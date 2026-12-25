@@ -80,6 +80,49 @@ describe('дни выхода новых тренировок (releaseDays, rele
   });
 });
 
+describe('горизонтальное видео в вертикальной программе (landscape у видео)', () => {
+  /** Бесплатный раздел: вертикальный урок и горизонтальная тренировка на 5 минут. Сервер отдаёт landscape у каждого видео. */
+  function freeWithWorkout(perVideo = true): FxCatalog {
+    const cat = catalog();
+    const free = cat.categories.find((c) => c.slug === 'free')!;
+    if (perVideo) free.videos[0].landscape = false;
+    free.videos.push(
+      video('free-02', { ru: 'Тренировка для ягодиц: 5 минут', en: 'Glutes workout: 5 minutes' }, {
+        durationSec: 301,
+        cover: '/assets/images/programs/free/02.jpg',
+        ...(perVideo ? { landscape: true } : {}),
+      }),
+    );
+    return cat;
+  }
+
+  it('миниатюра и плеер этого видео 16:9, у соседнего вертикального 9:16', async () => {
+    fakeStream();
+    const server = FakeServer.with(OWNER, freeWithWorkout()).playable('free-01', 'free-02');
+    await boot(server, { hash: '#/c/free' });
+
+    expect($$('.cab-video-cover').map((img) => [img.getAttribute('src'), img.className, img.getAttribute('width')])).toEqual([
+      ['/assets/images/programs/free/01-480.jpg', 'cab-video-cover', '480'],
+      ['/assets/images/programs/free/02-480.jpg', 'cab-video-cover cab-video-cover--wide', '854'],
+    ]);
+
+    await go('#/v/free-02');
+    expect(text($('h1'))).toBe('Тренировка для ягодиц: 5 минут');
+    expect($('#player')?.className).toBe('cab-player cab-player--wide');
+    expect($('.cab-watch')?.className).toBe('cab-watch cab-watch--wide');
+
+    await go('#/v/free-01');
+    expect($('#player')?.className).toBe('cab-player');
+    expect($('.cab-watch')?.className).toBe('cab-watch');
+  });
+
+  it('сервер без поля у видео (до 25.12.2026): решает landscape программы, как раньше', async () => {
+    fakeStream();
+    await boot(FakeServer.with(OWNER, freeWithWorkout(false)).playable('free-02'), { hash: '#/v/free-02' });
+    expect($('#player')?.className).toBe('cab-player');
+  });
+});
+
 describe('открытая программа, которая выходит частями (rolling, landscape)', () => {
   it('вступительное видео стоит над кнопкой «Начать», в списке разминка, готовая тренировка и «Скоро»', async () => {
     await boot(FakeServer.with(OWNER, catalog()), { hash: '#/c/glutes' });

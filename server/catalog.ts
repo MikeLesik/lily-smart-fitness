@@ -49,6 +49,12 @@ export interface CatalogVideo {
    * На английских страницах плеер включает английскую дорожку сам (defaultTextTrack=en). Нет поля = субтитров нет.
    */
   captions?: string[];
+  /**
+   * Это видео горизонтальное 16:9, хотя программа вертикальная (с 25.12.2026: короткая тренировка в бесплатном разделе
+   * рядом с вертикальным уроком). Обложка тогда 1920×1080 и копия 854×480. Нет поля = как у программы (её landscape).
+   * В /api/catalog признак отдаётся у каждого видео уже посчитанным.
+   */
+  landscape?: boolean;
 }
 
 export interface LocalizedList {
@@ -215,7 +221,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 26;
+export const CABINET_CLIENT_VERSION = 27;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -369,6 +375,7 @@ export function publicCatalog() {
         intro: Boolean(v.intro),
         cover: v.cover ?? null,
         captions: v.captions ?? [],
+        landscape: Boolean(v.landscape ?? c.landscape),
         ready: isVideoReady(v),
       })),
     })),

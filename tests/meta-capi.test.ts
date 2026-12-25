@@ -187,9 +187,21 @@ describe('POST /api/events → Meta', () => {
     const mark = fbc();
     await call(events, { env: { ...PH, ...META }, headers: { 'user-agent': UA }, body: { event: 'preview_play', props: { path: '/programs/yagodicy/', video_id: 'yagodicy-01-preview', fbc: mark } } });
     await call(events, { env: { ...PH, ...META }, headers: { 'user-agent': UA }, body: { event: 'page_time', props: { path: '/programs/yagodicy/', seconds: 15, fbc: mark } } });
-    await call(events, { env: { ...PH, ...META }, headers: { 'user-agent': UA }, body: { event: 'lead_submit', props: { path: '/free/', fbc: mark } } });
+    await call(events, { env: { ...PH, ...META }, headers: { 'user-agent': UA }, body: { event: 'login_code_sent', props: { path: '/free/', fbc: mark } } });
     expect(net.sent).toEqual([]);
     expect(net.posthog).toHaveLength(3);
+  });
+
+  it('заявка на бесплатную тренировку → Lead: без товара и суммы, с адресом страницы', async () => {
+    const net = network();
+    const props = { path: '/free/glutes/?utm_source=meta_ads', slug: 'free', fbc: fbc() };
+    await call(events, { env: { ...PH, ...META }, headers: { 'user-agent': UA }, body: { event: 'lead_submit', props } });
+    expect(net.sent.map((c) => c.body.data.map((e) => e.event_name))).toEqual([['Lead']]);
+    const lead = net.sent[0].body.data[0];
+    expect(lead.custom_data).toBeUndefined();
+    expect(lead.event_source_url).toBe('https://cabinet.lily-smart-fitness.pages.dev/free/glutes/');
+    expect(lead.action_source).toBe('website');
+    expect(net.posthog).toHaveLength(1);
   });
 
   it('нет метки, кривая или старше семи дней: в Meta ничего не уходит', async () => {

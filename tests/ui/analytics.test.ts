@@ -445,7 +445,7 @@ describe('метка рекламного клика (fbc) для событий
     const pages = [
       'src/index.html', 'src/en/index.html',
       'src/login/index.html', 'src/en/login/index.html', 'src/account/index.html', 'src/en/account/index.html',
-      'src/free/index.html', 'src/en/free/index.html', 'src/links/index.html', 'src/en/links/index.html',
+      'src/free/index.html', 'src/en/free/index.html', 'src/free/glutes/index.html', 'src/en/free/glutes/index.html', 'src/links/index.html', 'src/en/links/index.html',
       'src/checkout/success/index.html', 'src/en/checkout/success/index.html', 'src/checkout/cancel/index.html', 'src/en/checkout/cancel/index.html',
       'src/legal/privacy/index.html', 'src/en/legal/privacy/index.html', 'src/legal/terms/index.html', 'src/en/legal/terms/index.html',
     ];

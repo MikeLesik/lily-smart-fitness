@@ -781,7 +781,7 @@ describe('подключение на страницах', () => {
 
   // Рецепты с 05.12.2026 рисует сервер (server/pages/recipes.ts) общим шаблоном страниц: chat.css и chat.js там из layout.ts
   it('кабинет и бесплатный урок, RU и EN: подключены chat.css и chat.js тех же версий (кнопка в углу экрана)', () => {
-    for (const page of ['src/account/index.html', 'src/en/account/index.html', 'src/free/index.html', 'src/en/free/index.html']) {
+    for (const page of ['src/account/index.html', 'src/en/account/index.html', 'src/free/index.html', 'src/en/free/index.html', 'src/free/glutes/index.html', 'src/en/free/glutes/index.html']) {
       const html = read(page);
       expect(html, page).toMatch(/<link rel="stylesheet" href="\/css\/chat\.css\?v=\d+">/);
       expect(html, page).toMatch(/<script src="\/js\/chat\.js\?v=\d+"><\/script>/);
