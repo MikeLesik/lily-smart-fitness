@@ -121,12 +121,11 @@
   var emailForm = document.getElementById('lead-form');
   var codeForm = document.getElementById('code-form');
   var emailInput = document.getElementById('lead-email');
-  var consentInput = document.getElementById('lead-consent');
   var codeInput = document.getElementById('lead-code');
   var resendBtn = document.querySelector('[data-action="resend"]');
   if (!hero || !emailForm || !codeForm) return;
 
-  var state = { email: '', consent: false, sentAt: 0 };
+  var state = { email: '', sentAt: 0 };
   var current = 'email';
   // Есть ли урок: pending (каталог грузится) | ready | soon. Форма видна только при ready.
   var lesson = 'pending';
@@ -362,7 +361,7 @@
 
   function showMember(email) {
     clearInterval(resendTimer);
-    state = { email: email || '', consent: false, sentAt: 0 };
+    state = { email: email || '', sentAt: 0 };
     save();
     show('member');
     updateLessonLinks();
@@ -378,12 +377,13 @@
 
   /* ---------- шаг 1: email ---------- */
 
-  function requestCode(email, consent) {
+  function requestCode(email) {
     return takeTurnstileToken().then(function (token) {
       if (token === null) return { ok: false, data: { error: 'captcha_wait' } };
       var lead = {
         email: email,
-        consent: consent,
+        // Галочки на форме нет: заявка сама даёт согласие на письма, отключают его в кабинете
+        consent: true,
         turnstileToken: token,
         utm: utm(),
         locale: locale
@@ -413,12 +413,12 @@
     resendTimer = setInterval(tick, 1000);
   }
 
-  function codeSent(email, consent) {
+  function codeSent(email) {
     if (window.track) {
       window.track('lead_submit', { slug: 'free' });
       window.track('login_code_sent');
     }
-    state = { email: email, consent: consent, sentAt: Date.now() };
+    state = { email: email, sentAt: Date.now() };
     save();
     codeInput.value = '';
     showError(codeForm, '');
@@ -434,13 +434,12 @@
       emailInput.focus();
       return;
     }
-    var consent = !!(consentInput && consentInput.checked);
     showError(emailForm, '');
     setBusy(emailForm, true, t.sending);
-    requestCode(email, consent).then(function (res) {
+    requestCode(email).then(function (res) {
       setBusy(emailForm, false);
       if (res.ok) {
-        codeSent(email.toLowerCase(), consent);
+        codeSent(email.toLowerCase());
       } else if (lessonGone(res)) {
         setLesson('soon');
       } else {
@@ -461,7 +460,7 @@
     setBusy(codeForm, true, t.checking);
     api('/api/auth/verify-code', { email: state.email, code: code, locale: locale }).then(function (res) {
       if (res.ok) {
-        state = { email: '', consent: false, sentAt: 0 };
+        state = { email: '', sentAt: 0 };
         save();
         if (window.track) window.track('login_success', { slug: 'free' });
         window.location.assign(lessonUrl());
@@ -488,7 +487,7 @@
   resendBtn.addEventListener('click', function () {
     resendBtn.disabled = true;
     showError(codeForm, '');
-    requestCode(state.email, state.consent).then(function (res) {
+    requestCode(state.email).then(function (res) {
       if (res.ok) {
         state.sentAt = Date.now();
         save();
@@ -511,8 +510,7 @@
   document.querySelector('[data-action="change-email"]').addEventListener('click', function () {
     clearInterval(resendTimer);
     emailInput.value = state.email;
-    if (consentInput) consentInput.checked = !!state.consent;
-    state = { email: '', consent: false, sentAt: 0 };
+    state = { email: '', sentAt: 0 };
     save();
     showError(emailForm, '');
     show('email', true);

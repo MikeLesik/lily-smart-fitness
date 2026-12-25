@@ -57,34 +57,55 @@ describe('POST /api/leads', () => {
     expect(await userRow(email)).toMatchObject({ marketing_consent: 1, utm_source: 'instagram' });
   });
 
-  it('новое согласие записывает consent_at и consent_source; повтор и заявка без галочки их не трогают; отписку не снимает', async () => {
-    const email = freshEmail('consent');
-    captureLog();
-    const consentOf = () =>
+  // С 25.12.2026 галочки на форме нет: заявка сама даёт согласие на письма (форма шлёт consent: true), отключают его в кабинете
+  describe('согласие на письма по умолчанию', () => {
+    const consentOf = (email: string) =>
       env.DB.prepare('SELECT marketing_consent, consent_at, consent_source, unsubscribed_at FROM users WHERE email = ?')
         .bind(email)
         .first<{ marketing_consent: number; consent_at: number | null; consent_source: string | null; unsubscribed_at: number | null }>();
 
-    await call(leads, { body: { email, consent: false } });
-    expect(await consentOf()).toEqual({ marketing_consent: 0, consent_at: null, consent_source: null, unsubscribed_at: null });
+    it('заявка записывает согласие: когда и что оно по умолчанию; повторная заявка их не трогает', async () => {
+      const email = freshEmail('consent');
+      captureLog();
+      const before = Math.floor(Date.now() / 1000);
+      await call(leads, { body: { email, consent: true } });
+      const first = await consentOf(email);
+      expect(first).toMatchObject({ marketing_consent: 1, consent_source: 'default', unsubscribed_at: null });
+      expect(first!.consent_at).toBeGreaterThanOrEqual(before);
 
-    const before = Math.floor(Date.now() / 1000);
-    await call(leads, { body: { email, consent: true } });
-    const first = await consentOf();
-    expect(first).toMatchObject({ marketing_consent: 1, consent_source: 'free' });
-    expect(first!.consent_at).toBeGreaterThanOrEqual(before);
+      await env.DB.prepare('UPDATE users SET consent_at = 100 WHERE email = ?').bind(email).run();
+      await call(leads, { body: { email, consent: true } });
+      await call(leads, { body: { email, consent: false } });
+      expect(await consentOf(email)).toMatchObject({ marketing_consent: 1, consent_at: 100, consent_source: 'default' });
+    });
 
-    await env.DB.prepare('UPDATE users SET consent_at = 100 WHERE email = ?').bind(email).run();
-    await call(leads, { body: { email, consent: true } });
-    await call(leads, { body: { email, consent: false } });
-    expect(await consentOf()).toMatchObject({ marketing_consent: 1, consent_at: 100, consent_source: 'free' });
+    it('учётке, которая согласия ещё не давала, заявка его даёт', async () => {
+      const email = freshEmail('consent');
+      captureLog();
+      await call(leads, { body: { email, consent: false } });
+      expect(await consentOf(email)).toEqual({ marketing_consent: 0, consent_at: null, consent_source: null, unsubscribed_at: null });
+      await call(leads, { body: { email, consent: true } });
+      expect(await consentOf(email)).toMatchObject({ marketing_consent: 1, consent_source: 'default' });
+    });
 
-    // Отписалась, потом кто-то снова поставил галочку на /free/: согласие записано, отписка осталась
-    await env.DB.prepare('UPDATE users SET marketing_consent = 0, unsubscribed_at = 200 WHERE email = ?').bind(email).run();
-    await call(leads, { body: { email, consent: true } });
-    const again = await consentOf();
-    expect(again).toMatchObject({ marketing_consent: 1, consent_source: 'free', unsubscribed_at: 200 });
-    expect(again!.consent_at).toBeGreaterThanOrEqual(before);
+    it('сняла галочку в кабинете: новая заявка согласие не возвращает', async () => {
+      const email = freshEmail('consent');
+      captureLog();
+      await call(leads, { body: { email, consent: true } });
+      // Так галочку снимает профиль кабинета (functions/api/consent.ts): только marketing_consent
+      await env.DB.prepare('UPDATE users SET marketing_consent = 0, consent_at = 100 WHERE email = ?').bind(email).run();
+      await call(leads, { body: { email, consent: true } });
+      expect(await consentOf(email)).toEqual({ marketing_consent: 0, consent_at: 100, consent_source: 'default', unsubscribed_at: null });
+    });
+
+    it('отписалась из письма: новая заявка согласие не возвращает и отписку не снимает', async () => {
+      const email = freshEmail('consent');
+      captureLog();
+      await call(leads, { body: { email, consent: true } });
+      await env.DB.prepare('UPDATE users SET marketing_consent = 0, consent_at = 100, unsubscribed_at = 200 WHERE email = ?').bind(email).run();
+      await call(leads, { body: { email, consent: true } });
+      expect(await consentOf(email)).toEqual({ marketing_consent: 0, consent_at: 100, consent_source: 'default', unsubscribed_at: 200 });
+    });
   });
 
   it('заявка со страницы одной тренировки запоминает, за каким видео пришли (users.lead_video)', async () => {

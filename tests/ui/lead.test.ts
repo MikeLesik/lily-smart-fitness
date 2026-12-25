@@ -55,12 +55,15 @@ const titles = () => $$('[data-free="videos"] .cab-video-title').map((el) => tex
 const step = () => $('#lead')?.getAttribute('data-step');
 
 describe('страница бесплатной тренировки для рекламы /free/glutes/', () => {
-  it('гостья видит форму: галочка писем уже стоит, в «Что внутри» только эта тренировка', async () => {
+  it('гостья видит форму без галочки писем, в «Что внутри» только эта тренировка', async () => {
     await page(PAGES.workout, FakeServer.with(GUEST, withWorkout()));
     expect(step()).toBe('email');
     expect(text($('h1'))).toBe('Бесплатная тренировка');
     expect(text($('#lead-form button[type="submit"]'))).toBe('Получить тренировку');
-    expect(($('#lead-consent') as unknown as { checked: boolean }).checked).toBe(true);
+    expect($('#lead-consent')).toBeNull();
+    expect(text($('[data-lead-step="email"] .lead-fine'))).toBe(
+      'Email нужен, чтобы открыть тренировку в кабинете. Будем присылать письма от Лили, отключить их можно в кабинете. Политика обработки данных',
+    );
     expect(titles()).toEqual(['Тренировка для ягодиц: 5 минут']);
     expect(text($('[data-free="videos"] .cab-video-meta'))).toBe('5 мин');
   });
@@ -99,6 +102,23 @@ describe('страница бесплатной тренировки для ре
     };
     expect(await submit(PAGES.workout)).toMatchObject({ email: 'anna@example.com', consent: true, video: 'free-02' });
     expect(await submit(PAGES.lesson)).not.toHaveProperty('video');
+  });
+
+  it('галочки писем нет ни на одной из четырёх страниц: заявка сама даёт согласие, под кнопкой сказано, где его отключить', async () => {
+    for (const file of Object.values(PAGES)) {
+      const html = read(file);
+      expect(html, file).not.toContain('lead-consent');
+      expect(html, file).not.toContain('type="checkbox"');
+      const s = FakeServer.with(GUEST, withWorkout()).on('POST /api/leads', { body: { ok: true } });
+      await page(file, s);
+      const fine = text($('[data-lead-step="email"] .lead-fine'));
+      if (/<html lang="en"/.test(html)) expect(fine, file).toContain("We'll also send you emails from Lily, you can turn them off in your account.");
+      else expect(fine, file).toContain('Будем присылать письма от Лили, отключить их можно в кабинете.');
+      ($('#lead-email') as unknown as { value: string }).value = 'anna@example.com';
+      $('#lead-form')!.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+      expect(s.calls.find((c) => c.path === '/api/leads')!.body, file).toMatchObject({ email: 'anna@example.com', consent: true });
+    }
   });
 
   it('страница закрыта от поиска и подключает тот же скрипт, что и /free/', () => {
