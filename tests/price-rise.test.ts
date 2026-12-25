@@ -1,0 +1,158 @@
+// Объявленное повышение цены (priceRise в каталоге): «€69 до 10 января, потом €89» (решение Михаила 25.12.2026).
+// До конца дня after по времени Мадрида действует прежняя цена, с полуночи новая: сама, без выкладки.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { onRequestGet as getCatalog } from '../functions/api/catalog';
+import { onRequest as programRu } from '../functions/programs/[slug]';
+import { onRequest as programEn } from '../functions/en/programs/[slug]';
+import { onRequest as indexRu } from '../functions/programs/index';
+import realCatalog from '../content/catalog.json';
+import { catalog, findSellable, priceRise, publishedCategories, setCatalogForTests, type Catalog } from '../server/catalog';
+import { catalogFacts } from '../server/chat-facts';
+import { llmsText } from '../server/llms';
+import { leadProgram, sampleVars } from '../server/email-chains';
+import { priceWithRise } from '../server/pages/i18n';
+import type { Env } from '../server/env';
+import { call } from './helpers';
+
+const fixture: Catalog = structuredClone(catalog);
+
+afterEach(() => {
+  setCatalogForTests(fixture);
+  vi.useRealTimers();
+});
+
+/** Фикстура, где «Послеродовое восстановление» стоит €69 до 10 января 2027 включительно, потом €89. */
+function withRise(): Catalog {
+  const next = structuredClone(fixture);
+  const c = next.categories.find((x) => x.slug === 'postpartum')!;
+  c.price = { amount: 6900, currency: 'eur' };
+  c.priceRise = { after: '2027-01-10', amount: 8900 };
+  return next;
+}
+
+/** 10 января 23:59:59 по Мадриду (зимой UTC+1) и следующая секунда, полночь 11 января. */
+const LAST_SECOND = new Date('2027-01-10T22:59:59Z');
+const MIDNIGHT = new Date('2027-01-10T23:00:00Z');
+
+function at(time: Date): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(time);
+}
+
+const env404 = { ASSETS: { fetch: async () => new Response('<html><title>404</title></html>', { status: 404 }) } } as unknown as Partial<Env>;
+const page = async (handler: typeof programRu, path: string) =>
+  (await (await call(handler, { path, params: { slug: 'postpartum' }, env: env404 })).text()).replace(/\u00a0/g, ' ');
+const program = () => publishedCategories().find((c) => c.slug === 'postpartum')!;
+
+describe('повышение цены по дате (priceRise)', () => {
+  it('до конца дня по Мадриду цена прежняя, с полуночи новая: и на сайте, и в оплате', () => {
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    expect(program().price).toEqual({ amount: 6900, currency: 'eur' });
+    expect(findSellable('postpartum')!.price.amount).toBe(6900);
+    expect(priceRise(program())).toEqual({ until: '2027-01-10', price: { amount: 8900, currency: 'eur' } });
+
+    at(MIDNIGHT);
+    expect(program().price).toEqual({ amount: 8900, currency: 'eur' });
+    expect(findSellable('postpartum')!.price.amount).toBe(8900);
+    expect(priceRise(program())).toBeNull();
+  });
+
+  it('после подорожания программа остаётся одним и тем же объектом от вызова к вызову', () => {
+    setCatalogForTests(withRise());
+    at(MIDNIGHT);
+    expect(program()).toBe(program());
+    expect(program().title).toEqual(fixture.categories.find((c) => c.slug === 'postpartum')!.title);
+  });
+
+  it('программа без priceRise и программа без цены не меняются', () => {
+    const before = fixture.categories.find((c) => c.slug === 'postpartum')!.price!.amount;
+    at(MIDNIGHT);
+    expect(program().price!.amount).toBe(before);
+    expect(priceRise(program())).toBeNull();
+    expect(priceRise(publishedCategories().find((c) => c.free)!)).toBeNull();
+  });
+
+  it('/api/catalog отдаёт цену на сейчас и объявленное повышение, пока оно впереди', async () => {
+    type Body = { categories: Array<{ slug: string; price: { amount: number } | null; priceRise: { until: string; price: { amount: number; currency: string } } | null }> };
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    let cat = ((await (await call(getCatalog)).json()) as Body).categories.find((c) => c.slug === 'postpartum')!;
+    expect(cat.price!.amount).toBe(6900);
+    expect(cat.priceRise).toEqual({ until: '2027-01-10', price: { amount: 8900, currency: 'eur' } });
+
+    at(MIDNIGHT);
+    cat = ((await (await call(getCatalog)).json()) as Body).categories.find((c) => c.slug === 'postpartum')!;
+    expect(cat.price!.amount).toBe(8900);
+    expect(cat.priceRise).toBeNull();
+  });
+
+  it('priceWithRise: «€69 до 10 января, потом €89», после даты просто цена', () => {
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    expect(priceWithRise(program(), 'ru')).toBe('€69 до 10 января, потом €89');
+    expect(priceWithRise(program(), 'en')).toBe('€69 until 10 January, then €89');
+    at(MIDNIGHT);
+    expect(priceWithRise(program(), 'ru')).toBe('€89');
+  });
+
+  it('страница программы: срок цены рядом с ценой, в разметке для поиска priceValidUntil; после даты только новая цена', async () => {
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    const ru = await page(programRu, '/programs/postpartum/');
+    expect(ru).toContain('<span class="prg-price-value">€69</span><span class="prg-price-note">до 10 января, потом €89</span>');
+    expect(ru).toContain('"priceValidUntil":"2027-01-10"');
+    expect(ru).toContain('"price":"69.00"');
+    const en = await page(programEn, '/en/programs/postpartum/');
+    expect(en).toContain('<span class="prg-price-note">until 10 January, then €89</span>');
+
+    at(MIDNIGHT);
+    const later = await page(programRu, '/programs/postpartum/');
+    expect(later).toContain('<span class="prg-price-value">€89</span>');
+    expect(later).not.toContain('€69');
+    expect(later).not.toContain('10 января');
+    expect(later).not.toContain('priceValidUntil');
+    expect(later).toContain('"price":"89.00"');
+  });
+
+  it('список программ пишет срок цены рядом с ценой', async () => {
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    const index = (await (await call(indexRu, { path: '/programs/', env: env404 })).text()).replace(/\u00a0/g, ' ');
+    expect(index).toContain('до 10 января, потом €89');
+    at(MIDNIGHT);
+    const later = (await (await call(indexRu, { path: '/programs/', env: env404 })).text()).replace(/\u00a0/g, ' ');
+    expect(later).not.toContain('10 января');
+  });
+
+  it('помощник в чате и llms.txt знают о сроке цены, после даты называют только новую', () => {
+    setCatalogForTests(withRise());
+    at(LAST_SECOND);
+    expect(catalogFacts()).toContain('Цена: €69 до 10 января включительно, с 11 января €89, оплата один раз.');
+    expect(llmsText()).toContain('€69 до 10 января, потом €89');
+    at(MIDNIGHT);
+    expect(catalogFacts()).toContain('Цена: €89, оплата один раз.');
+    expect(catalogFacts()).not.toContain('10 января');
+    expect(llmsText()).not.toContain('€69 до');
+  });
+
+  it('письмо с ценой (lead-4) называет цену со сроком, после даты только новую', () => {
+    // Письмо берёт первую программу, которую можно купить: повышение ставим ей
+    const next = structuredClone(fixture);
+    const c = next.categories.find((x) => x.slug === leadProgram()!.slug)!;
+    c.price = { amount: 6900, currency: 'eur' };
+    c.priceRise = { after: '2027-01-10', amount: 8900 };
+    setCatalogForTests(next);
+    at(LAST_SECOND);
+    expect(sampleVars('lead-4', 'ru').price).toBe('€69 до 10 января, потом €89');
+    expect(sampleVars('lead-4', 'en').price).toBe('€69 until 10 January, then €89');
+    at(MIDNIGHT);
+    expect(sampleVars('lead-4', 'ru').price).toBe('€89');
+  });
+
+  it('в настоящем каталоге «Круглые ягодицы» стоят €69 до 10 января 2027 включительно, потом €89', () => {
+    const glutes = (realCatalog as unknown as Catalog).categories.find((c) => c.slug === 'glutes')!;
+    expect(glutes.price).toEqual({ amount: 6900, currency: 'eur' });
+    expect(glutes.priceRise).toEqual({ after: '2027-01-10', amount: 8900 });
+  });
+});

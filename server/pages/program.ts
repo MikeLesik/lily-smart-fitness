@@ -10,6 +10,7 @@ import {
   isVideoReady,
   nextRelease,
   previewOfVideo,
+  priceRise,
   type CatalogBundle,
   type CatalogCategory,
   type CatalogVideo,
@@ -28,6 +29,7 @@ import {
   locList,
   plural,
   previewPart,
+  priceRiseNote,
   schemaPrice,
   telegramLink,
   type Lang,
@@ -241,6 +243,10 @@ function heroFrame(src: string): { small: string; jpg: string; webp: string } {
  * «Превью бесплатно», «Купить», условия, строка о Лиле. Отдельного блока «Посмотри превью» у такой страницы нет:
  * якорь #preview стоит здесь. Крупной цены нет, она на кнопке.
  */
+function upperFirst(s: string): string {
+  return s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s;
+}
+
 function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo): string {
   const t = STRINGS[lang];
   const title = loc(cat.title, lang);
@@ -258,7 +264,12 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
     `</div>` +
     `<div class="prg-hero-offer">` +
     `<div class="prg-actions" data-buy-main>${buyButton(cat.slug, title, price, fmt(t.buy, { price }))}</div>` +
-    `<p class="prg-hero-terms">${esc(fmt(t.heroTerms, { access: accessText(cat, lang) }))}</p>` +
+    // Объявленное повышение цены: «До 10 января, потом €89 · доступ 2 месяца» (цена сейчас стоит на кнопке выше)
+    `<p class="prg-hero-terms">${esc(
+      priceRiseNote(cat, lang)
+        ? fmt(t.heroTermsRise, { note: upperFirst(priceRiseNote(cat, lang)), access: accessText(cat, lang) })
+        : fmt(t.heroTerms, { access: accessText(cat, lang) }),
+    )}</p>` +
     `</div>` +
     `<div class="prg-hero-by">` +
     // Портрет из «Обо мне» маленькой копией: на экране он 48 px
@@ -297,7 +308,7 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
     }) +
     `<div class="prg-hero-offer">` +
     `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
-    `<p class="prg-price"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(t.oneTime)}</span></p>` +
+    `<p class="prg-price"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || t.oneTime)}</span></p>` +
     actions +
     `</div>` +
     `</section>`
@@ -634,7 +645,8 @@ function buySection(cat: CatalogCategory, lang: Lang): string {
           ? fmt(t.buyTitleTerm, accessVars(accessTerm(cat)!, lang))
           : t.buyTitle,
     )}</h2>` +
-    `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
+    // Объявленное повышение цены стоит на месте подписи «программа «…»»: новой строки нет, блок остаётся в один экран
+    `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || fmt(t.buyFor, { title }))}</span></p>` +
     `<ul class="prg-list prg-list--compact">${[
       ...t.buyPoints,
       ...(language ? [language] : []),
@@ -768,6 +780,8 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
             url,
             price: schemaPrice(price),
             priceCurrency: price.currency.toUpperCase(),
+            // Цена действует до этого дня включительно: дальше объявленное повышение (priceRise в каталоге)
+            ...(priceRise(cat) ? { priceValidUntil: priceRise(cat)!.until } : {}),
             availability: 'https://schema.org/InStock',
           },
         },

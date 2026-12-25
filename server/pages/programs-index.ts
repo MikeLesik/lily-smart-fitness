@@ -1,6 +1,6 @@
 import { accessTerm, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
 import { esc, picture } from './html';
-import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, type Lang } from './i18n';
+import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, priceRiseNote, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
 import { buyButton, bundleDeal, countMeta, coverOf } from './program';
 
@@ -38,7 +38,8 @@ function card(cat: CatalogCategory, lang: Lang, index: number): string {
     `</a>` +
     `<h2 class="prg-card-title"><a href="${href}">${esc(title)}</a></h2>` +
     (cat.subtitle ? `<p class="prg-card-sub">${esc(loc(cat.subtitle, lang))}</p>` : '') +
-    `<p class="prg-card-meta"><span class="prg-card-price">${esc(price)}</span>${meta}</p>` +
+    // Срок цены, пока повышение впереди: «до 10 января, потом €89» (у программы «Скоро» не пишем: купить её нельзя)
+    `<p class="prg-card-meta"><span class="prg-card-price">${esc(price)}</span>${!soon && priceRiseNote(cat, lang) ? `<span>${esc(priceRiseNote(cat, lang))}</span>` : ''}${meta}</p>` +
     `<div class="prg-card-actions">` +
     primary +
     `<a class="cab-secondary" href="${href}">${esc(t.more)}<span class="visually-hidden">: ${esc(title)}</span></a>` +

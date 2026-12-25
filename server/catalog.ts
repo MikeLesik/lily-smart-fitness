@@ -85,6 +85,13 @@ export interface CatalogCategory {
   /** Продажа закрыта вручную: на сайте программа стоит как «Скоро», купить нельзя. У кого доступ уже есть, смотрят как раньше. */
   salesPaused?: boolean;
   price: Price | null;
+  /**
+   * Объявленное повышение цены: до конца дня after («2027-01-10», время Мадрида) действует price, с полуночи amount
+   * в той же валюте. Цена меняется сама, без выкладки: publishedCategories() отдаёт программу уже с новой ценой,
+   * поэтому сайт, письма и оплата не расходятся. Пока дата впереди, сайт пишет «€69 до 10 января, потом €89».
+   * Срок настоящий: писать его можно только тогда, когда цена действительно вырастет.
+   */
+  priceRise?: { after: string; amount: number };
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
   /** Кадр 9:16 для превью-плеера (/assets/images/programs/<slug>-preview.jpg), иначе обложка. */
@@ -170,8 +177,39 @@ export function scopeTitle(scope: string): Localized | null {
   return catalog.categories.find((c) => c.slug === scope)?.title ?? catalog.bundles.find((b) => b.slug === scope)?.title ?? null;
 }
 
-export function publishedCategories(): CatalogCategory[] {
-  return catalog.categories.filter((c) => c.published);
+/** Копии программ с ценой после повышения: одна на программу, чтобы объект от вызова к вызову был тем же. */
+const risen = new WeakMap<CatalogCategory, CatalogCategory>();
+const dayEnds = new Map<string, number>();
+
+function dayEnd(date: string): number {
+  let end = dayEnds.get(date);
+  if (end === undefined) {
+    end = endOfDay(date);
+    dayEnds.set(date, end);
+  }
+  return end;
+}
+
+/** Программа на сейчас: день priceRise.after прошёл, значит цена уже новая, а самого повышения в ней больше нет. */
+function atNow(c: CatalogCategory, now: number): CatalogCategory {
+  if (!c.priceRise || !c.price || now <= dayEnd(c.priceRise.after)) return c;
+  let copy = risen.get(c);
+  if (!copy) {
+    copy = { ...c, price: { ...c.price, amount: c.priceRise.amount } };
+    delete copy.priceRise;
+    risen.set(c, copy);
+  }
+  return copy;
+}
+
+export function publishedCategories(now: number = Math.floor(Date.now() / 1000)): CatalogCategory[] {
+  return catalog.categories.filter((c) => c.published).map((c) => atNow(c, now));
+}
+
+/** Объявленное повышение цены, пока оно впереди: до какого дня включительно цена прежняя и какой станет. */
+export function priceRise(cat: CatalogCategory, now: number = Math.floor(Date.now() / 1000)): { until: string; price: Price } | null {
+  if (!cat.priceRise || !cat.price || now > dayEnd(cat.priceRise.after)) return null;
+  return { until: cat.priceRise.after, price: { ...cat.price, amount: cat.priceRise.amount } };
 }
 
 /** Платные опубликованные категории с ценой: то, что продают страницы /programs/. */
@@ -354,6 +392,7 @@ export function publicCatalog() {
       cover: c.cover ?? null,
       free: c.free,
       price: c.price,
+      priceRise: priceRise(c),
       accessDays: c.accessDays ?? null,
       accessMonths: c.accessMonths ?? null,
       accessUntil: c.accessUntil ?? null,
