@@ -19,7 +19,8 @@ import { esc } from './pages/html';
 /**
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
  *
- * Девять писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили».
+ * Девять писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили»;
+ * первое из них уходит и тем, кто не ввёл код из письма, остальные после первого входа (LEAD_NEEDS_VERIFIED).
  * Пришедшей за бесплатной тренировкой (страница /free/glutes/, users.lead_video) первые два письма свои:
  * lead-1-workout и lead-2-workout вместо lead-1 и lead-2, в те же дни; lead-3 и lead-4 общие.
  * Служебные (start-nudge, new-workout, access-ending) всем, у кого есть доступ к программе и кто не отписался
@@ -67,8 +68,11 @@ export interface Rendered {
 /** Служебным письмам согласие не нужно (решение 2 Михаила, 06.12.2026). true = служебные тоже только с галочкой. */
 export const SERVICE_NEEDS_CONSENT = false;
 /**
- * Письма после урока только тем, кто хоть раз вошёл по коду из письма (users.verified_at). Галочку на /free/ ставят
- * до проверки почты, поэтому без этого чужой адрес, введённый в форму, получал бы письма неделю.
+ * Письма после первого (lead-2…lead-4) только тем, кто хоть раз вошёл по коду из письма (users.verified_at).
+ * Первое письмо (lead-1 или lead-1-workout: «урок ждёт, войди по почте») уходит и без кода, как напоминание
+ * (решение Михаила 25.12.2026: «Делай и выкладывай»; до этого без кода не уходило ни одно, и оставившая почту,
+ * но не вошедшая, не получала ничего). Галочку на /free/ ставят до проверки почты, поэтому чужой адрес,
+ * введённый в форму, получит одно письмо, а не четыре за неделю.
  */
 export const LEAD_NEEDS_VERIFIED = true;
 /** Писем за один запуск. */
@@ -351,19 +355,18 @@ function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: n
   return { due: { userId: row.id, email: row.email, locale: localeOf(row.locale), letter, logKey, vars }, deadline };
 }
 
-/** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». */
+/** lead-1…lead-4: право на бесплатный урок, галочка, ничего не покупала. Якорь: позже из «выдан урок» и «дала согласие». Без входа по коду уходит только первое. */
 async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   const free = freeLesson();
   if (!free) return [];
   const program = leadProgram();
   const anchor = 'MAX(f.free_at, COALESCE(u.consent_at, 0))';
   const { results } = await env.DB.prepare(
-    `SELECT ${USER_COLS}, u.lead_video, ${anchor} AS anchor
+    `SELECT ${USER_COLS}, u.lead_video, u.verified_at, ${anchor} AS anchor
      FROM users u
      JOIN (SELECT user_id, MIN(created_at) AS free_at FROM entitlements
            WHERE scope = ?2 AND source = 'free' AND status = 'active' GROUP BY user_id) f ON f.user_id = u.id
      WHERE u.marketing_consent = 1 AND u.unsubscribed_at IS NULL
-       ${LEAD_NEEDS_VERIFIED ? 'AND u.verified_at IS NOT NULL' : ''}
        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
        AND NOT EXISTS (SELECT 1 FROM entitlements x WHERE x.user_id = u.id AND x.source IN ('stripe', 'manual'))
        AND ${NOT_RECENT}
@@ -371,7 +374,7 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
        AND ${anchor} > ?1 - ${LEAD_LAST_END}`,
   )
     .bind(now, free.slug)
-    .all<UserCols & { anchor: number; lead_video: string | null }>();
+    .all<UserCols & { anchor: number; lead_video: string | null; verified_at: number | null }>();
 
   const out: Candidate[] = [];
   for (const r of results) {
@@ -386,6 +389,8 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
       // Письмо этого дня у женщины одно: общее или о тренировке
       if (now < start || now >= end || sent.has(slot) || (twin && sent.has(twin))) continue;
       if ((slot === 'lead-3' || slot === 'lead-4') && !program) continue;
+      // Не вошла по коду: только первое письмо, напоминание; остальные после первого входа
+      if (LEAD_NEEDS_VERIFIED && slot !== 'lead-1' && r.verified_at === null) continue;
       const letter: LetterKey = workout && twin ? twin : slot;
       const vars =
         letter === 'lead-1-workout'
