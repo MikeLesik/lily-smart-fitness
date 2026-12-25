@@ -269,6 +269,7 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
         ? `${priceWasHtml(cat, lang)} ${esc(fmt(t.heroTermsRise, { price, date: dayMonth(rise.until, lang), access: accessText(cat, lang) }))}`
         : esc(fmt(t.heroTerms, { access: accessText(cat, lang) }))
     }</p>` +
+    languageLine(cat, lang) +
     freeLine(cat, lang) +
     `</div>` +
     `<div class="prg-hero-by">` +
@@ -290,6 +291,16 @@ function freeLine(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   const text = fmt(t.heroFree, { length: duration(trial.video.durationSec ?? 0, lang) });
   return `<p class="prg-hero-free"><a href="${t.prefix}${esc(trial.page)}">${esc(text)}</a></p>`;
+}
+
+/**
+ * Язык видео на первом экране английской страницы (синтетический тест 25.12.2026: англоязычная узнавала о русской
+ * речи только внизу страницы, в блоке покупки). В русской версии и у программы «Скоро» строки нет.
+ */
+function languageLine(cat: CatalogCategory, lang: Lang): string {
+  const t = STRINGS[lang];
+  const text = hasEnglishSubtitles(cat) ? t.heroLanguageSubtitles : t.heroLanguage;
+  return text && !isComingSoon(cat) ? `<p class="prg-hero-lang">${esc(text)}</p>` : '';
 }
 
 function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | null): string {
@@ -322,6 +333,7 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
     `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
     `<p class="prg-price"><span class="prg-price-value">${esc(price)}${priceWasHtml(cat, lang) ? ' ' + priceWasHtml(cat, lang) : ''}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || t.oneTime)}</span></p>` +
     actions +
+    languageLine(cat, lang) +
     freeLine(cat, lang) +
     `</div>` +
     `</section>`

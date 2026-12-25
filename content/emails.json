@@ -205,8 +205,8 @@
       "subject": "Что внутри программы «{program}»",
       "preheader": "{count}, превью можно посмотреть бесплатно",
       "paragraphs": [
-        "Если после урока захочется заниматься дальше, вот что внутри программы «{program}».",
-        "В программе {count}, сейчас {open}. Одна тренировка занимает {length}.",
+        "Если захочется заниматься дальше, вот что внутри программы «{program}».",
+        "В программе {count}{openTail}. Одна тренировка занимает {length}.",
         "Что понадобится: {equipment}.",
         "На странице программы можно бесплатно посмотреть превью, без регистрации."
       ],
@@ -219,8 +219,8 @@
       "subject": "What is inside “{program}”",
       "preheader": "{count} and a free preview",
       "paragraphs": [
-        "If you would like to keep training after the lesson, here is what is inside “{program}”.",
-        "It has {count}, {open}. One workout takes {length}.",
+        "If you would like to keep training, here is what is inside “{program}”.",
+        "It has {count}{openTail}. One workout takes {length}.",
         "What you need: {equipment}.",
         "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian with English subtitles."
       ],
@@ -238,7 +238,7 @@
         "Перед началом чаще всего спрашивают три вещи.",
         "Подойдёт ли новичку? Да. Программы Лили подойдут даже тем, кто никогда не брал в руки гантели: каждое движение сопровождается чёткими инструкциями.",
         "Сколько времени нужно? Одна тренировка занимает {length}, перед ней короткая разминка. Достаточно трёх раз в неделю.",
-        "Как открыть программу после оплаты? Она появится в личном кабинете сразу. Входишь по email: приходит код из 6 цифр, пароль не нужен. Если карта не проходит, например из России, напиши Лиле в Telegram, она откроет доступ вручную.",
+        "Как открыть программу после оплаты? Она появится в личном кабинете сразу. Входишь по email: приходит код из 6 цифр, пароль не нужен. Если карта не проходит, например из России, напиши Лиле в Telegram: она подскажет, как оплатить переводом, и откроет доступ.",
         "Программа «{program}» стоит {price}, {access}."
       ],
       "button": {
@@ -326,32 +326,34 @@
       "subject": "привет, это Лиля",
       "paragraphs": [
         "Привет!",
-        "Это Лиля. Ты дошла до оплаты программы «{program}», но не закончила. Хочу спросить: что-то помешало?",
-        "Если не прошла карта или остался вопрос, напиши мне в Telegram, я отвечу и помогу:",
+        "Это Лиля. Увидела, что ты дошла до оплаты программы «{program}», но остановилась на последнем шаге, и решила написать сама.",
+        "Раз дошла так далеко, значит, программа тебе откликнулась. Если что-то помешало, не прошла карта или остался вопрос, напиши мне в Telegram, я помогу:",
         "{telegram}",
-        "А если просто отвлеклась, программа ждёт тебя:"
+        "А если просто отвлеклась, она ждёт тебя:"
       ],
       "button": {
         "text": "Хорошо, возвращаюсь >",
         "href": "/programs/{slug}/#buy"
       },
-      "signature": "Лиля"
+      "signature": "Лиля",
+      "sentFrom": "Отправлено с iPhone"
     },
     "en": {
       "style": "personal",
       "subject": "hey, it's Lily",
       "paragraphs": [
         "Hey!",
-        "It’s Lily. You made it all the way to checkout for “{program}” and then stopped. So I wanted to ask: did something get in the way?",
-        "If your card didn’t go through or you still have a question, message me on Telegram and I’ll help:",
+        "It’s Lily. I noticed you made it all the way to checkout for “{program}” and stopped at the last step, so I wanted to write to you myself.",
+        "If you got that far, something in it spoke to you. If anything got in the way, your card didn’t go through or you still have a question, message me on Telegram and I’ll help:",
         "{telegram}",
-        "And if you just got distracted, the program is still waiting for you:"
+        "And if you just got distracted, it’s still waiting for you:"
       ],
       "button": {
         "text": "Okay, take me back >",
         "href": "/en/programs/{slug}/#buy"
       },
-      "signature": "Lily"
+      "signature": "Lily",
+      "sentFrom": "Sent from my iPhone"
     }
   },
   "checkout-2": {
@@ -362,7 +364,7 @@
         "Недавно ты начала оплату программы «{program}». Если ещё думаешь, вот коротко о главном.",
         "Программа подойдёт и новичку: каждое движение сопровождается чёткими инструкциями. В ней {count}, одна занимает {length}, достаточно трёх раз в неделю.",
         "Программа откроется в личном кабинете сразу после оплаты. Стоит {price}, {access}.",
-        "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, например из России, напиши Лиле в Telegram: она откроет доступ вручную."
+        "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, попробуй другую карту, Apple Pay или Google Pay. Не получается или платишь из России: напиши Лиле в Telegram, она подскажет, как оплатить переводом, и откроет доступ."
       ],
       "button": {
         "text": "Смотреть программу",
@@ -376,7 +378,7 @@
         "You recently started paying for “{program}”. If you are still deciding, here are the essentials.",
         "It works for beginners too: every movement comes with clear instructions. There are {count}, each takes {length}, and three times a week is enough.",
         "The program opens in your account right after payment. It costs {price}, {access}.",
-        "You can watch workout previews on the program page for free. If your card doesn’t go through, message Lily on Telegram and she will help."
+        "You can watch workout previews on the program page for free. If your card doesn’t go through, try another card, Apple Pay or Google Pay. If that doesn’t work, message Lily on Telegram and she will help."
       ],
       "button": {
         "text": "See the program",
@@ -445,7 +447,7 @@
       "paragraphs": [
         "Доступ к программе «{program}» открыт до {date}.",
         "Ты прошла {done} из {count}. До этой даты все тренировки ждут тебя в кабинете.",
-        "После срока программу можно купить снова в кабинете."
+        "После срока программу можно купить снова в кабинете: {price}, {access}."
       ],
       "button": {
         "text": "Открыть программу",
@@ -458,7 +460,7 @@
       "paragraphs": [
         "Your access to “{program}” is open until {date}.",
         "You have done {done} of {count}. Until then, all the workouts are in your account.",
-        "After that date you can buy the program again in your account."
+        "After that date you can buy the program again in your account: {price}, {access}."
       ],
       "button": {
         "text": "Open the program",

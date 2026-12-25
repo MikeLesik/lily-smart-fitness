@@ -2,7 +2,7 @@ import { accessTerm, catalog, isComingSoon, isMainVideo, paidCategories, type Ca
 import type { Gift } from '../gifts';
 import { formatDate } from '../email';
 import { esc, picture } from './html';
-import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, type Lang } from './i18n';
+import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, priceRiseNote, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
 import { coverOf } from './program';
 
@@ -140,6 +140,8 @@ function programOption(cat: CatalogCategory, lang: Lang, checked: boolean, index
     `<span class="gift-program-title">${esc(title)}</span>` +
     `<span class="gift-program-meta">${esc(giftMeta(cat, lang))}</span>` +
     `<span class="gift-program-price">${esc(price)}</span>` +
+    // объявленное повышение цены: подарок после срока стоит столько же, сколько программа
+    (priceRiseNote(cat, lang) ? `<span class="gift-program-term">${esc(priceRiseNote(cat, lang))}</span>` : '') +
     `</span>` +
     `</label></li>`
   );

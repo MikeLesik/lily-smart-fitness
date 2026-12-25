@@ -501,9 +501,18 @@ describe('под бесплатным видео: предложение про�
     fakeStream();
     await boot(FakeServer.with(me(), rising as never).playable('free-01'), { hash: '#/v/free-01' });
     const line = offer()?.querySelector('.cab-offer-price');
-    expect(text(line)).toBe('€89 €69 до 10 января');
+    // рядом с зачёркнутой ценой сказано, что это цена после срока (синтетический тест 25.12.2026: без «потом» читалось как «было €89»)
+    expect(text(line)).toBe('€89 €69 до 10 января, потом €89');
     expect(text(line?.querySelector('s'))).toBe('€89');
     expect(line?.querySelector('s')?.getAttribute('title')).toBe('с 11 января €89');
+  });
+
+  it('кнопка под бесплатным видео зовёт к бесплатным видео, а не «к программе»: программа стоит блоком ниже', async () => {
+    fakeStream();
+    await boot(FakeServer.with(me(), catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    const after = $$('#after a').map((a) => [text(a), a.getAttribute('href')]);
+    expect(after).toContainEqual(['К бесплатным видео', '#/c/free']);
+    expect(after.map((x) => x[0])).not.toContain('К программе');
   });
 
   it('английский кабинет со сроком цены', async () => {
@@ -511,7 +520,7 @@ describe('под бесплатным видео: предложение про�
     rising.categories[0].priceRise = { until: '2027-01-10', price: { amount: 8900, currency: 'eur' } };
     fakeStream();
     await boot(FakeServer.with(me(), rising as never).playable('free-01'), { lang: 'en', hash: '#/v/free-01' });
-    expect(text(offer()?.querySelector('.cab-offer-price'))).toBe('€89 €69 until 10 January');
+    expect(text(offer()?.querySelector('.cab-offer-price'))).toBe('€89 €69 until 10 January, then €89');
     expect(offer()?.querySelector('.cab-offer-price s')?.getAttribute('title')).toBe('from 11 January €89');
   });
 

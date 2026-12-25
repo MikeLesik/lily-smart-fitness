@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 29;
+  var VERSION = 30;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -53,8 +53,9 @@
       bundleInstead: 'вместо\u00a0{price}',
       back: 'Мои программы',
       toProgram: 'К программе',
+      toFreeVideos: 'К бесплатным видео',
       offerText: 'Хочешь заниматься дальше? Программа «{title}»: {meta}.',
-      offerUntil: '{price} до {date}',
+      offerUntil: '{price} до {date}, потом {next}',
       offerFrom: 'с {date} {price}',
       offerAbout: 'О программе',
       toAll: 'Ко всем программам',
@@ -169,8 +170,9 @@
       bundleInstead: 'instead of\u00a0{price}',
       back: 'My programs',
       toProgram: 'Back to the program',
+      toFreeVideos: 'All free videos',
       offerText: 'Want to keep going? The “{title}” program: {meta}.',
-      offerUntil: '{price} until {date}',
+      offerUntil: '{price} until {date}, then {next}',
       offerFrom: 'from {date} {price}',
       offerAbout: 'About the program',
       toAll: 'Back to my programs',
@@ -1089,7 +1091,8 @@
       return '<a class="cab-secondary" href="#/v/' + esc(next.id) + '">' + esc(fmt(t.next, { title: L(next.title) })) + '</a>';
     }
     if (hasCategory(cat) && allDone(cat)) return '<a class="cab-secondary" href="#/">' + esc(t.toAll) + '</a>';
-    return '<a class="cab-secondary" href="#/c/' + esc(cat.slug) + '">' + esc(t.toProgram) + '</a>';
+    // Бесплатный раздел не программа: под его видео «К бесплатным видео», программа стоит блоком ниже (programOffer)
+    return '<a class="cab-secondary" href="#/c/' + esc(cat.slug) + '">' + esc(cat.free ? t.toFreeVideos : t.toProgram) + '</a>';
   }
 
   function videoMeta(v, cat) {
@@ -1264,7 +1267,7 @@
     var rise = p.priceRise;
     if (!rise || !rise.until || !rise.price) return '';
     return '<p class="cab-offer-price"><s title="' + esc(fmt(t.offerFrom, { date: dayMonth(rise.until, 1), price: price(rise.price) })) + '">' +
-      esc(price(rise.price)) + '</s> ' + esc(fmt(t.offerUntil, { price: price(p.price), date: dayMonth(rise.until) })) + '</p>';
+      esc(price(rise.price)) + '</s> ' + esc(fmt(t.offerUntil, { price: price(p.price), date: dayMonth(rise.until), next: price(rise.price) })) + '</p>';
   }
 
   function programOffer(v, cat) {
