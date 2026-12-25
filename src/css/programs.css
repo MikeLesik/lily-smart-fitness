@@ -493,6 +493,30 @@ html {
   margin-top: 0.875rem;
 }
 
+/* Ссылка на бесплатную тренировку-пробу под кнопкой «Купить»: вторая дорога для той, кто платить ещё не готова */
+.prg-hero-free {
+  margin-top: 0.25rem;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.prg-hero-free a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.prg-hero-free a:hover,
+.prg-hero-free a:focus-visible {
+  color: var(--olive);
+}
+
 .prg-hero-by {
   display: flex;
   align-items: center;

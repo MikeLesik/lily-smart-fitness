@@ -3,6 +3,7 @@ import {
   availableBundles,
   bundleCategories,
   coverSmall,
+  freeWorkoutOf,
   hasEnglishSubtitles,
   isBundleComingSoon,
   isComingSoon,
@@ -270,6 +271,7 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
         ? fmt(t.heroTermsRise, { note: upperFirst(priceRiseNote(cat, lang)), access: accessText(cat, lang) })
         : fmt(t.heroTerms, { access: accessText(cat, lang) }),
     )}</p>` +
+    freeLine(cat, lang) +
     `</div>` +
     `<div class="prg-hero-by">` +
     // Портрет из «Обо мне» маленькой копией: на экране он 48 px
@@ -278,6 +280,18 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
     `</div>` +
     `</section>`
   );
+}
+
+/**
+ * Ссылка на бесплатную тренировку-пробу под кнопкой «Купить» (25.12.2026): вторая дорога для той, кто платить ещё
+ * не готова, но почту оставит. У программы «Скоро» и без готовой пробы ссылки нет.
+ */
+function freeLine(cat: CatalogCategory, lang: Lang): string {
+  const trial = isComingSoon(cat) ? null : freeWorkoutOf(cat);
+  if (!trial) return '';
+  const t = STRINGS[lang];
+  const text = fmt(t.heroFree, { length: duration(trial.video.durationSec ?? 0, lang) });
+  return `<p class="prg-hero-free"><a href="${t.prefix}${esc(trial.page)}">${esc(text)}</a></p>`;
 }
 
 function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | null): string {
@@ -310,6 +324,7 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
     `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
     `<p class="prg-price"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || t.oneTime)}</span></p>` +
     actions +
+    freeLine(cat, lang) +
     `</div>` +
     `</section>`
   );
