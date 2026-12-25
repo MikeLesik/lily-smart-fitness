@@ -311,8 +311,39 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(await logCount()).toBe(0);
   });
 
-  it('лид, который не подтвердил почту кодом, писем не получает', async () => {
-    await lead(T0, { verified: false });
+  it('лид, который не ввёл код из письма, получает только первое письмо: напоминание, что урок ждёт', async () => {
+    const u = await lead(T0, { verified: false });
+    expect(await run(T0 + 23 * HOUR)).toEqual({ sent: 0, failed: 0 });
+    for (let d = 1; d <= 12; d++) await run(T0 + d * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toEqual([u.email]);
+    expect(sent[0].subject).toBe(subjectOf('lead-1'));
+  });
+
+  it('не ввела код и пришла за тренировкой: одно письмо, о тренировке', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await workoutLead(T0, { verified: false });
+    for (let d = 1; d <= 12; d++) await run(T0 + d * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout']);
+  });
+
+  it('вошла по коду после напоминания: остальные письма идут в свои дни', async () => {
+    const u = await lead(T0, { verified: false });
+    await run(T0 + DAY + 60);
+    await env.DB.prepare('UPDATE users SET verified_at = ? WHERE id = ?').bind(T0 + 2 * DAY, u.id).run();
+    for (let h = 49; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    expect(await logged(u.id)).toEqual({
+      'lead-1': T0 + DAY + 60,
+      'lead-2': T0 + 73 * HOUR,
+      'lead-3': T0 + 121 * HOUR,
+      'lead-4': T0 + 193 * HOUR,
+    });
+  });
+
+  it('не ввела код и галочки нет: не уходит и напоминание', async () => {
+    const u = await user({ consent: false, verified: false });
+    await right(u.id, 'free', 'free', T0);
     for (let d = 1; d <= 12; d++) await run(T0 + d * DAY + 60);
     expect(sent).toHaveLength(0);
   });
