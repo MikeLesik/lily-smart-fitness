@@ -87,6 +87,31 @@ describe('POST /api/leads', () => {
     expect(again!.consent_at).toBeGreaterThanOrEqual(before);
   });
 
+  it('заявка со страницы одной тренировки запоминает, за каким видео пришли (users.lead_video)', async () => {
+    captureLog();
+    const videoOf = (email: string) =>
+      env.DB.prepare('SELECT lead_video FROM users WHERE email = ?').bind(email).first<{ lead_video: string | null }>();
+
+    const plain = freshEmail('plain');
+    await call(leads, { body: { email: plain, consent: true } });
+    expect(await videoOf(plain)).toEqual({ lead_video: null });
+
+    const email = freshEmail('workout');
+    await call(leads, { body: { email, consent: true, video: 'free-01' } });
+    expect(await videoOf(email)).toEqual({ lead_video: 'free-01' });
+    // Повторная заявка с общей страницы, с чужим id или с мусором запись не стирает и не портит
+    await call(leads, { body: { email, consent: true } });
+    await call(leads, { body: { email, consent: true, video: 'postpartum-01' } });
+    await call(leads, { body: { email, consent: true, video: 42 } });
+    expect(await videoOf(email)).toEqual({ lead_video: 'free-01' });
+
+    // Видео не из бесплатного раздела не записывается, заявка при этом принята
+    const other = freshEmail('other');
+    const res = await call(leads, { body: { email: other, consent: true, video: 'postpartum-01' } });
+    expect(res.status).toBe(200);
+    expect(await videoOf(other)).toEqual({ lead_video: null });
+  });
+
   it('ответ одинаковый для нового и существующего пользователя', async () => {
     captureLog();
     const existing = freshEmail('old');

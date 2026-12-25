@@ -1,4 +1,4 @@
-import { accessTerm, isComingSoon, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
 import { esc, picture } from './html';
 import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
@@ -91,7 +91,9 @@ export function renderProgramsIndex(lang: Lang): string {
 
   // Бесплатного урока пока нет (нет видео): не зовём «посмотреть урок»
   if (free && !isComingSoon(free)) {
-    const sub = loc(free.subtitle, lang);
+    // Тема урока это описание его видео: подзаголовок раздела описывает весь раздел (урок и тренировку)
+    const lesson = free.videos.find((v) => !v.preview && isVideoReady(v));
+    const sub = (loc(lesson?.description, lang) || loc(free.subtitle, lang)).trim().replace(/\.$/, '');
     body +=
       `<section class="prg-section prg-free" aria-labelledby="prg-free-title">` +
       `<h2 class="prg-h2" id="prg-free-title">${esc(t.freeTitle)}</h2>` +

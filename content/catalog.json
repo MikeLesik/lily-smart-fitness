@@ -782,12 +782,12 @@
     {
       "slug": "free",
       "title": {
-        "ru": "Бесплатный урок",
-        "en": "Free lesson"
+        "ru": "Бесплатные видео",
+        "en": "Free videos"
       },
       "subtitle": {
-        "ru": "Почему живот не уходит после родов",
-        "en": "Why the belly stays after giving birth"
+        "ru": "Урок о диастазе и тренировка для ягодиц",
+        "en": "A lesson on diastasis and a glutes workout"
       },
       "cover": "/assets/images/programs/free.jpg",
       "free": true,

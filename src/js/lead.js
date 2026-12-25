@@ -5,7 +5,9 @@
    Шаг 1: email (+ согласие на письма, Turnstile) → POST /api/leads.
    Шаг 2: код из письма → POST /api/auth/verify-code → кабинет, бесплатная программа.
    Уже вошла: строка и кнопка сразу к уроку.
-   Название урока и длительность берутся из GET /api/catalog (категория с free: true).
+   Название видео и длительность берутся из GET /api/catalog (категория с free: true). Заголовок страницы
+   свой, из разметки: раздел в кабинете называется «Бесплатные видео», страница остаётся «Бесплатный урок».
+   Со страницы одной тренировки заявка несёт её id (video): сервер запомнит, за чем пришли, и пришлёт письма о ней.
    Пока каталог не пришёл, все шаги скрыты. Урока нет (comingSoon, нет видео): вместо формы
    строка «Урок скоро появится» и ссылка на Telegram-канал.
    Каталог не загрузился (8 секунд на ответ, одна повторная попытка): показываем форму без
@@ -337,7 +339,6 @@
     freeSlug = free.slug || freeSlug;
     var total = videos.reduce(function (s, v) { return s + (v.durationSec || 0); }, 0);
 
-    if (free.title && free.title[locale]) setText('[data-free="title"]', free.title[locale]);
     setText('[data-free="video"]', videos.length === 1
       ? (videos[0].title && videos[0].title[locale]) || ''
       : format(t.videos, { n: videos.length }));
@@ -380,13 +381,15 @@
   function requestCode(email, consent) {
     return takeTurnstileToken().then(function (token) {
       if (token === null) return { ok: false, data: { error: 'captcha_wait' } };
-      return api('/api/leads', {
+      var lead = {
         email: email,
         consent: consent,
         turnstileToken: token,
         utm: utm(),
         locale: locale
-      });
+      };
+      if (onlyVideo) lead.video = onlyVideo;
+      return api('/api/leads', lead);
     }).then(function (res) {
       resetTurnstile();
       return res;

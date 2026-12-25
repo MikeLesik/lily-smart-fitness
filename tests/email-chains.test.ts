@@ -159,6 +159,121 @@ function rollingPostpartum(ready = 5): Catalog {
   return c;
 }
 
+/** Каталог, где в бесплатном разделе рядом с уроком лежит короткая тренировка (как free-02 в настоящем каталоге). */
+function withFreeWorkout(): Catalog {
+  const c = structuredClone(fixture) as unknown as Catalog;
+  const free = c.categories.find((x) => x.free)!;
+  free.videos.push({
+    ...free.videos[0],
+    id: 'free-02',
+    title: { ru: 'Тренировка для ягодиц', en: 'Glutes workout' },
+    description: { ru: 'Опора стопы и раскрытие таза у стены.', en: 'Foot placement and a hip opener at the wall.' },
+    equipment: { ru: 'стена для опоры', en: 'a wall for support' },
+    durationSec: 301,
+    landscape: true,
+    captions: ['en'],
+  });
+  return c;
+}
+
+/** Лид, пришедший за бесплатной тренировкой: страница /free/glutes/ записала её id в users.lead_video. */
+async function workoutLead(at: number, opts: UserOpts = {}, video = 'free-02') {
+  const u = await lead(at, opts);
+  await env.DB.prepare('UPDATE users SET lead_video = ? WHERE id = ?').bind(video, u.id).run();
+  return u;
+}
+
+describe('письма после бесплатной тренировки (lead-1-workout, lead-2-workout)', () => {
+  it('пришедшей за тренировкой первые два письма свои, про тренировку; дальше общие о программе', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await workoutLead(T0);
+    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    expect(await logged(u.id)).toEqual({
+      'lead-1-workout': T0 + 25 * HOUR,
+      'lead-2-workout': T0 + 73 * HOUR,
+      'lead-3': T0 + 121 * HOUR,
+      'lead-4': T0 + 193 * HOUR,
+    });
+    expect(sent[0].subject).toBe('Твоя бесплатная тренировка ждёт в кабинете');
+    expect(sent[0].text).toContain('«Тренировка для ягодиц»');
+    expect(sent[0].text).toContain('5\u00a0мин');
+    expect(sent[0].text).toContain('стена для опоры');
+    // Кнопка ведёт сразу на тренировку в кабинете; метка письма стоит до решётки
+    expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
+    // Второе письмо: история Лили без ссылки на статью о животе после родов
+    expect(sent[1].subject).toBe(subjectOf('lead-2'));
+    expect(sent[1].text).not.toContain('/articles/');
+    expect(sent[1].text).toContain(`${ORIGIN}/?utm_source=email&utm_medium=chain&utm_campaign=lead-2-workout#about`);
+    expect(sent[2].subject).toBe(subjectOf('lead-3'));
+  });
+
+  it('английской лиду письма о тренировке по-английски, со словом о субтитрах', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(T0, { locale: 'en' });
+    await run(T0 + DAY + 60);
+    expect(sent[0].subject).toBe('Your free workout is waiting in your account');
+    expect(sent[0].text).toContain('“Glutes workout”');
+    expect(sent[0].text).toContain('English subtitles');
+    expect(sent[0].text).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
+  });
+
+  it('у тренировки нет английских субтитров: английское письмо о них не говорит', async () => {
+    const c = withFreeWorkout();
+    c.categories.find((x) => x.free)!.videos[1].captions = [];
+    setCatalogForTests(c);
+    await workoutLead(T0, { locale: 'en' });
+    await run(T0 + DAY + 60);
+    expect(sent[0].text).toContain('The workout is in Russian.');
+    expect(sent[0].text).not.toContain('subtitles');
+  });
+
+  it('второе письмо о тренировке повторяет историю Лили из lead-2 слово в слово, кроме последнего абзаца и кнопки', () => {
+    const all = emails as unknown as Record<string, Record<'ru' | 'en', { subject: string; paragraphs: string[]; button: { href: string } }>>;
+    for (const locale of ['ru', 'en'] as const) {
+      const story = all['lead-2'][locale];
+      const twin = all['lead-2-workout'][locale];
+      expect(twin.subject).toBe(story.subject);
+      expect(twin.paragraphs.slice(0, 3)).toEqual(story.paragraphs.slice(0, 3));
+      expect(JSON.stringify(twin)).not.toMatch(/articles|живот|belly/);
+    }
+  });
+
+  it('пришедшей за уроком письма прежние, и когда тренировка в разделе есть', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await lead(T0);
+    await run(T0 + DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
+    expect(sent[0].subject).toBe(subjectOf('lead-1'));
+  });
+
+  it('тренировки в каталоге уже нет или она не готова: уходят общие письма', async () => {
+    const gone = await workoutLead(T0);
+    await run(T0 + DAY + 60);
+    expect(Object.keys(await logged(gone.id))).toEqual(['lead-1']);
+
+    const c = withFreeWorkout();
+    c.categories.find((x) => x.free)!.videos[1].providerVideoId = null;
+    setCatalogForTests(c);
+    const unready = await workoutLead(T0);
+    await run(T0 + DAY + 120);
+    expect(Object.keys(await logged(unready.id))).toEqual(['lead-1']);
+  });
+
+  it('первое письмо у женщины одно: после общего письмо о тренировке не уходит, второе идёт уже своё', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await lead(T0);
+    await run(T0 + DAY + 60);
+    await env.DB.prepare('UPDATE users SET lead_video = ? WHERE id = ?').bind('free-02', u.id).run();
+    // Окно первого письма открыто до 4-го дня, но одно первое письмо она уже получила
+    await run(T0 + 2 * DAY);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
+    await run(T0 + 3 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1', 'lead-2-workout']);
+    await run(T0 + 4 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1', 'lead-2-workout']);
+  });
+});
+
 describe('письма после бесплатного урока (lead-*)', () => {
   it('лид с галочкой получает lead-1 через сутки, раньше нет', async () => {
     const u = await lead(T0);
@@ -169,6 +284,22 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(sent[0].subject).toBe(subjectOf('lead-1'));
     expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
+  });
+
+  it('lead-1 называет урок по названию его видео, а не по подзаголовку раздела', async () => {
+    const c = withFreeWorkout();
+    const free = c.categories.find((x) => x.free)!;
+    free.title = { ru: 'Бесплатные видео', en: 'Free videos' };
+    free.subtitle = { ru: 'Урок о диастазе и тренировка для ягодиц', en: 'A lesson on diastasis and a glutes workout' };
+    setCatalogForTests(c);
+    await lead(T0);
+    await lead(T0, { locale: 'en' });
+    await run(T0 + DAY + 60);
+    const ru = sent.find((s) => s.subject === 'Твой бесплатный урок ждёт в кабинете')!;
+    const en = sent.find((s) => s.subject === 'Your free lesson is waiting in your account')!;
+    expect(ru.text).toContain('бесплатный урок «Диастаз: 3 причины»');
+    expect(ru.text).not.toContain('тренировка для ягодиц');
+    expect(en.text).toContain('the free lesson “Diastasis: 3 causes”');
   });
 
   it('без галочки и после отписки писем нет', async () => {

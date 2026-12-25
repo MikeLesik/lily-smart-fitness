@@ -1,17 +1,21 @@
 {
-  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson}; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова.",
+  "_note": "Тексты писем-цепочек (server/email-chains.ts). Черновик до Лили: правь здесь, логику не трогай. Подстановки в фигурных скобках заполняет сервер из каталога: lead-1 {lesson} (название видео урока); lead-1-workout {workout} {about} {length} {equipment} {language} {videoId}: уходит вместо lead-1 тем, кто пришёл за бесплатной тренировкой (страница /free/glutes/); lead-2-workout без подстановок: уходит им же вместо lead-2, первые три абзаца обязаны совпадать с lead-2 (сверяет тест), отличаются последний абзац и кнопка; lead-2 без подстановок; lead-3 {program} {slug} {count} {open} {length} {equipment}; lead-4 {program} {slug} {price} {access}; start-nudge {program} {slug} {steps}; new-workout {program} {workout} {length} {equipment} {videoId}; access-ending {program} {slug} {date} {done} {count}. Метки utm сервер добавляет к кнопке сам. Отзыв в lead-4 слово в слово с главной (server/pages/reviews.ts), это сверяет тест. _common: подвал и общие слова.",
   "_common": {
     "ru": {
       "unsubscribe": "Отписаться",
       "help": "Вопросы можно задать Лиле в Telegram:",
       "equipmentFallback": "смотри в описании тренировки",
-      "and": "и"
+      "and": "и",
+      "workoutLanguageSubtitles": "",
+      "workoutLanguage": ""
     },
     "en": {
       "unsubscribe": "Unsubscribe",
       "help": "Questions? Message Lily on Telegram:",
       "equipmentFallback": "see the workout description",
-      "and": "and"
+      "and": "and",
+      "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
+      "workoutLanguage": "The workout is in Russian."
     }
   },
   "lead-1": {
@@ -42,6 +46,36 @@
       }
     }
   },
+  "lead-1-workout": {
+    "ru": {
+      "subject": "Твоя бесплатная тренировка ждёт в кабинете",
+      "preheader": "«{workout}»: {length} дома",
+      "paragraphs": [
+        "Ты оставила почту на lily.coach, и бесплатное видео «{workout}» уже ждёт тебя в личном кабинете.",
+        "Тренировка занимает {length}. {about}",
+        "Что понадобится: {equipment}.",
+        "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен."
+      ],
+      "button": {
+        "text": "Открыть тренировку",
+        "href": "/account/#/v/{videoId}"
+      }
+    },
+    "en": {
+      "subject": "Your free workout is waiting in your account",
+      "preheader": "“{workout}”: {length} at home",
+      "paragraphs": [
+        "You left your email on lily.coach, and the free video “{workout}” is waiting for you in your account.",
+        "It takes {length}. {about}",
+        "What you need: {equipment}.",
+        "You can sign in from any device: enter your email and we will send you a code. No password needed. {language}"
+      ],
+      "button": {
+        "text": "Open the workout",
+        "href": "/en/account/#/v/{videoId}"
+      }
+    }
+  },
   "lead-2": {
     "ru": {
       "subject": "Как Лиля прошла путь от боли до сильного тела",
@@ -55,6 +89,36 @@
       "button": {
         "text": "Читать",
         "href": "/articles/zhivot-posle-rodov/"
+      }
+    },
+    "en": {
+      "subject": "How Lily went from pain to a strong body",
+      "preheader": "Her story in short",
+      "paragraphs": [
+        "Lily Lesik’s body has been through every stage of change: severe anorexia at 13, rapid weight gain at university, a toned shape that came with back pain and disc protrusions. Then pregnancy, back pain again after giving birth and two surgeries in a row.",
+        "What brought her full recovery and a life without pain was long study with the world’s leaders in movement. That is why Lily sees the body as one system, from the feet to the ribcage, and starts with the weak spots.",
+        "Today she is a certified nutritionist and personal trainer (Gray Institute USA, FPA) with more than 5 years of practice.",
+        "There is more about Lily on the site."
+      ],
+      "button": {
+        "text": "Read",
+        "href": "/en/#about"
+      }
+    }
+  },
+  "lead-2-workout": {
+    "ru": {
+      "subject": "Как Лиля прошла путь от боли до сильного тела",
+      "preheader": "Её история коротко",
+      "paragraphs": [
+        "Лиля Лесик прошла все стадии изменений своего тела: тяжёлую анорексию в 13 лет, резкий набор веса в университете, подтянутую форму с болями в спине и протрузиями. Потом беременность, снова боли после родов и две операции подряд.",
+        "Полностью восстановиться и уйти от боли ей помогла долгая учёба у мировых лидеров в области движения. Поэтому Лиля смотрит на тело как на единую систему, от стоп до грудной клетки, и начинает со слабых зон.",
+        "Сейчас она сертифицированный нутрициолог и персональный тренер (Gray Institute USA, FPA), за плечами больше 5 лет практики.",
+        "Больше о Лиле и её подходе читай на сайте."
+      ],
+      "button": {
+        "text": "Читать",
+        "href": "/#about"
       }
     },
     "en": {
