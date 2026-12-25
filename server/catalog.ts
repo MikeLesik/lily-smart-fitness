@@ -92,6 +92,12 @@ export interface CatalogCategory {
    * Срок настоящий: писать его можно только тогда, когда цена действительно вырастет.
    */
   priceRise?: { after: string; amount: number };
+  /**
+   * Бесплатная тренировка-проба этой программы: video это id видео бесплатного раздела, page это страница, где её
+   * получают за email (/free/glutes/, без /en). На первом экране страницы программы под кнопкой «Купить» стоит ссылка
+   * «Попробовать бесплатно». Видео не готово или его нет в бесплатном разделе: ссылки нет.
+   */
+  freeWorkout?: { video: string; page: string };
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
   /** Кадр 9:16 для превью-плеера (/assets/images/programs/<slug>-preview.jpg), иначе обложка. */
@@ -204,6 +210,17 @@ function atNow(c: CatalogCategory, now: number): CatalogCategory {
 
 export function publishedCategories(now: number = Math.floor(Date.now() / 1000)): CatalogCategory[] {
   return catalog.categories.filter((c) => c.published).map((c) => atNow(c, now));
+}
+
+/** Бесплатная тренировка-проба программы (freeWorkout): страница и готовое видео бесплатного раздела; иначе null. */
+export function freeWorkoutOf(cat: CatalogCategory): { page: string; video: CatalogVideo } | null {
+  const trial = cat.freeWorkout;
+  if (!trial) return null;
+  for (const free of publishedCategories().filter((c) => c.free)) {
+    const video = free.videos.find((v) => v.id === trial.video && !v.preview && isVideoReady(v));
+    if (video) return { page: trial.page, video };
+  }
+  return null;
 }
 
 /** Объявленное повышение цены, пока оно впереди: до какого дня включительно цена прежняя и какой станет. */

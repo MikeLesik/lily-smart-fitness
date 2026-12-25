@@ -499,8 +499,9 @@
     var paid = (cat.categories || []).filter(function (c) { return !c.free && c.price; });
     if (!paid.length) return;
 
-    // Цена «от»: самая низкая цена платной программы
-    var min = paid.reduce(function (m, c) { return !m || c.price.amount < m.amount ? c.price : m; }, null);
+    // Цена «от»: самая низкая цена программы, которую сейчас можно купить; купить нечего, значит самая низкая из всех
+    var onSale = paid.filter(function (c) { return !c.comingSoon; });
+    var min = (onSale.length ? onSale : paid).reduce(function (m, c) { return !m || c.price.amount < m.amount ? c.price : m; }, null);
     document.querySelectorAll('[data-min-price]').forEach(function (el) { el.textContent = formatPrice(min); });
 
     var sumAmount = paid.reduce(function (s, c) { return s + c.price.amount; }, 0);

@@ -63,6 +63,8 @@ const ru = {
   heroNote: 'Превью бесплатно, без регистрации',
   heroTerms: 'Одна оплата, {access}',
   heroTermsRise: '{note} · {access}',
+  /** Ссылка на бесплатную тренировку-пробу под кнопкой «Купить» (freeWorkout у программы). */
+  heroFree: 'Попробовать бесплатно: тренировка на {length}',
   heroByName: 'Лиля Лесик',
   heroByText: ', тренер и нутрициолог. 5+\u00a0лет практики, 360+\u00a0клиенток',
   playPreview: 'Смотреть превью, {d}',
@@ -285,6 +287,7 @@ const en: Strings = {
   heroNote: 'Free preview, no sign-up',
   heroTerms: 'One payment, {access}',
   heroTermsRise: '{note} · {access}',
+  heroFree: 'Try it free: a {length} workout',
   heroByName: 'Lily Lesik',
   heroByText: ', trainer and nutritionist. 5+\u00a0years of practice, 360+\u00a0clients',
   playPreview: 'Watch preview, {d}',

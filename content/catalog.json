@@ -35,6 +35,10 @@
         "after": "2027-01-10",
         "amount": 8900
       },
+      "freeWorkout": {
+        "video": "free-02",
+        "page": "/free/glutes/"
+      },
       "accessMonths": 2,
       "landscape": true,
       "rolling": true,

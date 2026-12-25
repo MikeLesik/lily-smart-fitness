@@ -9,7 +9,7 @@ const SCRIPT = read('src/js/main.js');
 
 async function home(cat: unknown, lang: 'ru' | 'en' = 'ru'): Promise<void> {
   doc.documentElement.setAttribute('lang', lang);
-  doc.body.innerHTML = '<div data-programs></div><a class="programs-all" href="/programs/">Все программы</a>';
+  doc.body.innerHTML = '<span data-min-price>€69</span><div data-programs></div><a class="programs-all" href="/programs/">Все программы</a>';
   vi.stubGlobal('fetch', FakeServer.with(GUEST, cat).fetch);
   new Function(SCRIPT)();
   await flush();
@@ -38,5 +38,29 @@ describe('карточка программы на главной: объявл�
   it('повышения нет (или сервер его не отдаёт): только цена', async () => {
     await home(catalog());
     expect(prices()).toEqual(['€69', '€69']);
+  });
+});
+
+describe('цена «от» на первом экране главной', () => {
+  const minPrice = () => text(doc.querySelector('[data-min-price]')!);
+
+  it('считается по программам, которые можно купить: программа «Скоро» с ценой ниже в счёт не идёт', async () => {
+    const cat = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    const [soon, sold] = cat.categories;
+    soon.comingSoon = true;
+    soon.price = { amount: 6900, currency: 'eur' };
+    sold.price = { amount: 8900, currency: 'eur' };
+    await home(cat);
+    expect(minPrice()).toBe('€89');
+  });
+
+  it('купить нечего: самая низкая цена из всех', async () => {
+    const cat = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    cat.categories.forEach((c) => {
+      if (!c.free) c.comingSoon = true;
+    });
+    (cat.categories[1] as { price: { amount: number } }).price.amount = 4900;
+    await home(cat);
+    expect(minPrice()).toBe('€49');
   });
 });
