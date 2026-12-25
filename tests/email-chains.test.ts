@@ -311,24 +311,38 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(await logCount()).toBe(0);
   });
 
-  it('лид, который не ввёл код из письма, получает только первое письмо: напоминание, что урок ждёт', async () => {
+  it('лид, который не ввёл код из письма, получает все четыре письма в те же дни', async () => {
     const u = await lead(T0, { verified: false });
     expect(await run(T0 + 23 * HOUR)).toEqual({ sent: 0, failed: 0 });
-    for (let d = 1; d <= 12; d++) await run(T0 + d * DAY + 60);
-    expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].to).toEqual([u.email]);
-    expect(sent[0].subject).toBe(subjectOf('lead-1'));
+    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    expect(await logged(u.id)).toEqual({
+      'lead-1': T0 + 25 * HOUR,
+      'lead-2': T0 + 73 * HOUR,
+      'lead-3': T0 + 121 * HOUR,
+      'lead-4': T0 + 193 * HOUR,
+    });
+    expect(sent).toHaveLength(4);
+    for (const s of sent) expect(s.to).toEqual([u.email]);
+    // В каждом письме есть «Отписаться»: адрес не подтверждён, это её способ остановить письма
+    for (const s of sent) expect(s.text).toContain('/unsubscribe/');
   });
 
-  it('не ввела код и пришла за тренировкой: одно письмо, о тренировке', async () => {
+  it('не ввела код и пришла за тренировкой: два письма о тренировке и два о программе', async () => {
     setCatalogForTests(withFreeWorkout());
     const u = await workoutLead(T0, { verified: false });
-    for (let d = 1; d <= 12; d++) await run(T0 + d * DAY + 60);
-    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout']);
+    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout', 'lead-2-workout', 'lead-3', 'lead-4']);
   });
 
-  it('вошла по коду после напоминания: остальные письма идут в свои дни', async () => {
+  it('не ввела код и отписалась после первого письма: остальные не уходят', async () => {
+    const u = await lead(T0, { verified: false });
+    await run(T0 + DAY + 60);
+    await env.DB.prepare('UPDATE users SET marketing_consent = 0, unsubscribed_at = ? WHERE id = ?').bind(T0 + 2 * DAY, u.id).run();
+    for (let d = 3; d <= 12; d++) await run(T0 + d * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
+  });
+
+  it('вошла по коду после первого письма: остальные идут в свои дни, как и без входа', async () => {
     const u = await lead(T0, { verified: false });
     await run(T0 + DAY + 60);
     await env.DB.prepare('UPDATE users SET verified_at = ? WHERE id = ?').bind(T0 + 2 * DAY, u.id).run();
