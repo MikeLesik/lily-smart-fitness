@@ -6,6 +6,7 @@ import {
   isVideoReady,
   paidCategories,
   previewOfVideo,
+  priceRise,
   publishedCategories,
   upcomingRelease,
   type CatalogCategory,
@@ -13,7 +14,7 @@ import {
 } from './catalog';
 import { recipeGroups, recipes, recipesInGroup } from './recipes';
 import { articles } from './articles';
-import { duration, formatPrice, loc, plural } from './pages/i18n';
+import { dayMonth, duration, formatPrice, loc, plural } from './pages/i18n';
 
 /**
  * Что помощник знает о сайте. Две части:
@@ -25,6 +26,12 @@ import { duration, formatPrice, loc, plural } from './pages/i18n';
  */
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+/** Следующий день: «2027-01-10» → «2027-01-11» (переход через месяц и год считает Date). */
+function nextDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
 
 /** «31 января 2027» из «2027-01-31». */
 export function fullDate(date: string): string {
@@ -63,7 +70,13 @@ function programFacts(cat: CatalogCategory): string {
       ? 'Статус: СКОРО. Купить сейчас нельзя, даты открытия на сайте нет. Кнопку покупки и превью не предлагай; можно передать Лиле, что человек ждёт программу.'
       : 'Статус: продаётся.',
   );
-  lines.push(`Цена: ${formatPrice(cat.price, 'ru')}, оплата один раз.`);
+  // Объявленное повышение цены (priceRise в каталоге): помощник называет обе цены и день смены
+  const rise = priceRise(cat);
+  lines.push(
+    rise
+      ? `Цена: ${formatPrice(cat.price, 'ru')} до ${dayMonth(rise.until, 'ru')} включительно, с ${dayMonth(nextDay(rise.until), 'ru')} ${formatPrice(rise.price, 'ru')}, оплата один раз.`
+      : `Цена: ${formatPrice(cat.price, 'ru')}, оплата один раз.`,
+  );
   if (cat.subtitle) lines.push(`Коротко: ${loc(cat.subtitle, 'ru')}.`);
   if (cat.description) lines.push(`Описание со страницы: ${loc(cat.description, 'ru')}`);
 

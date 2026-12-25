@@ -13,7 +13,7 @@ import {
   type CatalogVideo,
 } from './catalog';
 import { SMALL_STYLE, TEXT_STYLE, buttonRow, formatDate, helpRow, letterShell, row, sendLetter, titleRow } from './email';
-import { accessText, duration, fmt, formatPrice, loc, plural, STRINGS, TELEGRAM } from './pages/i18n';
+import { accessText, duration, fmt, loc, plural, priceWithRise, STRINGS, TELEGRAM } from './pages/i18n';
 import { esc } from './pages/html';
 
 /**
@@ -239,7 +239,8 @@ function lead3Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
 }
 
 function lead4Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
-  return { ...programVars(cat, l), price: formatPrice(cat.price, l), access: accessText(cat, l) };
+  // Цена со сроком, пока объявленное повышение впереди: «€69 до 10 января, потом €89» (priceRise в каталоге)
+  return { ...programVars(cat, l), price: priceWithRise(cat, l), access: accessText(cat, l) };
 }
 
 /** С чего начать: вступление, разминка, первая готовая тренировка (что из этого есть в программе). */

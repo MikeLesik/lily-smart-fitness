@@ -346,9 +346,12 @@
       access: function (d) { return 'доступ ' + d + ' ' + plural(d, ['день', 'дня', 'дней']); },
       months: function (m) { return 'доступ ' + m + ' ' + plural(m, ['месяц', 'месяца', 'месяцев']); },
       // программа с датой конца доступа (accessUntil в каталоге, «2027-01-31»): «доступ до 31 января»
-      until: function (date) {
+      until: function (date) { return 'доступ до ' + this.dayMonth(date); },
+      // объявленное повышение цены (priceRise в /api/catalog): «до 10 января» рядом с ценой
+      priceUntil: function (date) { return 'до ' + this.dayMonth(date); },
+      dayMonth: function (date) {
         var p = date.split('-');
-        return 'доступ до ' + Number(p[2]) + ' ' +
+        return Number(p[2]) + ' ' +
           ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][Number(p[1]) - 1];
       }
     },
@@ -365,9 +368,11 @@
       count: function (n) { return n + ' ' + (n === 1 ? 'workout' : 'workouts'); },
       access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
       months: function (m) { return m + ' ' + (m === 1 ? 'month' : 'months') + ' of access'; },
-      until: function (date) {
+      until: function (date) { return 'access until ' + this.dayMonth(date); },
+      priceUntil: function (date) { return 'until ' + this.dayMonth(date); },
+      dayMonth: function (date) {
         var p = date.split('-');
-        return 'access until ' + Number(p[2]) + ' ' +
+        return Number(p[2]) + ' ' +
           ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(p[1]) - 1];
       }
     }
@@ -461,7 +466,12 @@
           '<h3 class="program-card-title"><a class="program-card-link" href="' + escapeHtml(href) + '">' + escapeHtml(title) + '</a></h3>' +
           (subtitle ? '<p class="program-card-subtitle">' + escapeHtml(subtitle) + '</p>' : '') +
           '<div class="program-card-footer">' +
-            '<span class="program-card-price">' + escapeHtml(price) + '</span>' +
+            // Объявленное повышение цены: «€69 до 10 января» (у программы «Скоро» не пишем, купить её нельзя)
+            '<span class="program-card-price">' + escapeHtml(price) +
+              (item.priceRise && !item.comingSoon && !opts.bundle
+                ? ' <span class="program-card-term">' + escapeHtml(T.priceUntil(item.priceRise.until)) + '</span>'
+                : '') +
+            '</span>' +
             action +
           '</div>' +
         '</div>' +

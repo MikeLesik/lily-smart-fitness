@@ -31,6 +31,10 @@
         "amount": 6900,
         "currency": "eur"
       },
+      "priceRise": {
+        "after": "2027-01-10",
+        "amount": 8900
+      },
       "accessMonths": 2,
       "landscape": true,
       "rolling": true,

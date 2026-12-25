@@ -1,7 +1,7 @@
 import { hasEnglishSubtitles, isComingSoon, isMainVideo, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from './catalog';
 import { recipeGroups, recipes, recipesInGroup, CHANNEL } from './recipes';
 import { articles } from './articles';
-import { formatPrice, loc, plural, SITE } from './pages/i18n';
+import { formatPrice, loc, plural, priceWithRise, SITE } from './pages/i18n';
 import { fullDate } from './chat-facts';
 
 /**
@@ -32,7 +32,7 @@ function programLine(cat: CatalogCategory): string {
   if (isComingSoon(cat)) {
     parts.push(`Скоро: сейчас купить нельзя, на странице можно оставить email и получить письмо, когда программа откроется. Цена ${formatPrice(cat.price, 'ru')}.`);
   } else {
-    parts.push(`${formatPrice(cat.price, 'ru')}, оплата один раз, ${accessText(cat)}.`);
+    parts.push(`${priceWithRise(cat, 'ru')}, оплата один раз, ${accessText(cat)}.`);
   }
   if (cat.rolling && ready.length < mains.length) {
     const days = cat.releaseDays ? ` Новые выходят ${loc(cat.releaseDays, 'ru')}.` : '';
