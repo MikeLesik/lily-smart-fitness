@@ -270,6 +270,193 @@ describe('отказ от учёта', () => {
   });
 });
 
+describe('метка рекламного клика (fbc) для событий в Meta', () => {
+  const AD = '/programs/glutes/?utm_source=meta_ads&utm_medium=paid&utm_campaign=glutes_sales&fbclid=IwY2xjawAbCdEf_123-xyz';
+  const MARK = `fb.1.${START}.IwY2xjawAbCdEf_123-xyz`;
+
+  function utm(): Record<string, string> | null {
+    return JSON.parse(store.getItem('lily_utm') ?? 'null');
+  }
+
+  it('переход по рекламе (fbclid вместе с utm_source=meta_ads): метка записана и уходит с событиями', async () => {
+    win.history.replaceState({}, '', AD);
+    load();
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales', fbc: MARK });
+    track('buy_open', { slug: 'glutes' });
+    const events = await sent();
+    expect(events.map((e) => e.event)).toEqual(['page_view', 'buy_open']);
+    expect(events[0].props.fbc).toBe(MARK);
+    expect(events[1].props.fbc).toBe(MARK);
+    // Адрес страницы уходит без параметров: сам fbclid в событии только внутри метки
+    expect(events[0].props.path).toBe('/programs/glutes/');
+  });
+
+  it('fbclid без метки рекламы (ссылка из шапки Instagram, пересланная ссылка): метка не пишется', async () => {
+    for (const url of ['/programs/glutes/?utm_source=instagram&utm_medium=bio&fbclid=TEST123', '/programs/glutes/?fbclid=TEST123', '/?utm_medium=paid&fbclid=TEST123']) {
+      store.clear();
+      win.history.replaceState({}, '', url);
+      load();
+      expect(utm()?.fbc, url).toBeUndefined();
+    }
+    expect((await sent()).some((e) => 'fbc' in e.props)).toBe(false);
+    // Без меток UTM запись не заводится вовсе
+    win.history.replaceState({}, '', '/programs/glutes/?fbclid=TEST123');
+    store.clear();
+    load();
+    expect(utm()).toBeNull();
+  });
+
+  it('реклама без fbclid: метки нет', async () => {
+    win.history.replaceState({}, '', '/programs/glutes/?utm_source=meta_ads&utm_medium=paid');
+    load();
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid' });
+    expect((await sent())[0].props.fbc).toBeUndefined();
+  });
+
+  it('метки UTM первого касания остаются, метка клика добавляется к ним', () => {
+    store.setItem('lily_utm', JSON.stringify({ utm_source: 'instagram', utm_medium: 'bio' }));
+    win.history.replaceState({}, '', AD);
+    load();
+    expect(utm()).toEqual({ utm_source: 'instagram', utm_medium: 'bio', fbc: MARK });
+  });
+
+  it('новый клик по рекламе заменяет прежнюю метку', () => {
+    win.history.replaceState({}, '', AD);
+    load();
+    vi.setSystemTime(START + DAY);
+    win.history.replaceState({}, '', '/?utm_source=meta_ads&fbclid=SecondClick_2');
+    load();
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales', fbc: `fb.1.${START + DAY}.SecondClick_2` });
+  });
+
+  it('на следующих страницах метка берётся из хранилища', async () => {
+    win.history.replaceState({}, '', AD);
+    load();
+    vi.setSystemTime(START + 2 * DAY);
+    win.history.replaceState({}, '', '/gift/');
+    load();
+    track('checkout_start', { slug: 'glutes' });
+    const events = await sent();
+    expect(events.map((e) => e.props.fbc)).toEqual([MARK, MARK, MARK]);
+    expect(utm()?.fbc).toBe(MARK);
+  });
+
+  it('через семь дней метка не уходит и стирается, метки UTM остаются', async () => {
+    win.history.replaceState({}, '', AD);
+    load();
+    vi.setSystemTime(START + 7 * DAY + 60_000);
+    win.history.replaceState({}, '', '/programs/glutes/');
+    load();
+    track('buy_open', { slug: 'glutes' });
+    const events = await sent();
+    expect(events).toHaveLength(3);
+    expect(events[1].props.fbc).toBeUndefined();
+    expect(events[2].props.fbc).toBeUndefined();
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales' });
+  });
+
+  it('метка не того вида в хранилище не уходит и стирается', async () => {
+    for (const bad of ['IwY2xjawAbCdEf', 'fb.1.123.abc', `fb.1.${START}.a b`, 42, { x: 1 }]) {
+      store.setItem('lily_utm', JSON.stringify({ utm_source: 'meta_ads', fbc: bad }));
+      load();
+      expect(utm(), String(bad)).toEqual({ utm_source: 'meta_ads' });
+    }
+    expect((await sent()).some((e) => 'fbc' in e.props)).toBe(false);
+  });
+
+  it('fbclid с посторонними знаками или слишком длинный: метка не пишется', () => {
+    for (const id of ['a%20b', '%3Cscript%3E', 'a.b', 'x'.repeat(481)]) {
+      store.clear();
+      win.history.replaceState({}, '', `/?utm_source=meta_ads&fbclid=${id}`);
+      load();
+      expect(utm(), id).toEqual({ utm_source: 'meta_ads' });
+    }
+  });
+
+  it('отказ от учёта: метка не пишется', async () => {
+    store.setItem('lily_stats_off', '1');
+    win.history.replaceState({}, '', AD);
+    load();
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales' });
+    expect(await sent()).toEqual([]);
+  });
+
+  it('кнопка «Не учитывать мои посещения» стирает метку, метки UTM остаются', () => {
+    win.history.replaceState({}, '', AD);
+    load(POLICY);
+    expect(utm()?.fbc).toBe(MARK);
+    click(doc.querySelector('[data-stats-toggle]'));
+    expect(utm()).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales' });
+    // «Учитывать снова» метку не возвращает
+    click(doc.querySelector('[data-stats-toggle]'));
+    expect(utm()?.fbc).toBeUndefined();
+  });
+
+  it('браузер не даёт хранить: страница работает, событие уходит без метки', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    });
+    win.history.replaceState({}, '', AD);
+    load();
+    const events = await sent();
+    expect(events).toHaveLength(1);
+    expect(events[0].props.fbc).toBeUndefined();
+  });
+
+  it('событие не может подменить метку своим свойством', async () => {
+    win.history.replaceState({}, '', AD);
+    load();
+    track('buy_open', { slug: 'glutes', fbc: 'fb.1.1.чужая' });
+    expect((await sent())[1].props.fbc).toBe(MARK);
+    win.history.replaceState({}, '', '/');
+    store.clear();
+    load();
+    track('buy_open', { slug: 'glutes', fbc: 'fb.1.1.x' });
+    expect((await sent())[3].props.fbc).toBeUndefined();
+  });
+
+  it('испорченная запись меток: заводится заново из меток этого визита', () => {
+    for (const broken of ['{не json', '{}', '"строка"', '[1,2]']) {
+      store.setItem('lily_utm', broken);
+      win.history.replaceState({}, '', AD);
+      load();
+      expect(utm(), broken).toEqual({ utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_sales', fbc: MARK });
+    }
+  });
+
+  it('срок и вид метки в скрипте те же, что на сервере', () => {
+    const server = read('server/meta-capi.ts');
+    const ttl = SCRIPT.match(/var FBC_TTL = ([^;]+);/)?.[1];
+    expect(ttl).toBe('7 * 24 * 60 * 60 * 1000');
+    expect(server.match(/export const FBC_MAX_AGE_MS = ([^;]+);/)?.[1]).toBe(ttl);
+    const shape = SCRIPT.match(/var FBC = (\/.+\/);/)?.[1];
+    expect(shape).toBeTruthy();
+    expect(server.match(/const FBC = (\/.+\/);/)?.[1]).toBe(shape);
+  });
+
+  it('версия analytics.js одна на всех страницах и в шаблоне страниц с сервера', () => {
+    const layout = read('server/pages/layout.ts');
+    const v = Number(layout.match(/analyticsJs: (\d+)/)?.[1]);
+    expect(v).toBeGreaterThanOrEqual(6);
+    const pages = [
+      'src/index.html', 'src/en/index.html',
+      'src/login/index.html', 'src/en/login/index.html', 'src/account/index.html', 'src/en/account/index.html',
+      'src/free/index.html', 'src/en/free/index.html', 'src/links/index.html', 'src/en/links/index.html',
+      'src/checkout/success/index.html', 'src/en/checkout/success/index.html', 'src/checkout/cancel/index.html', 'src/en/checkout/cancel/index.html',
+      'src/legal/privacy/index.html', 'src/en/legal/privacy/index.html', 'src/legal/terms/index.html', 'src/en/legal/terms/index.html',
+    ];
+    for (const page of pages) {
+      const found = read(page).match(/\/js\/analytics\.js\?v=(\d+)/);
+      expect(found, page).not.toBeNull();
+      expect(Number(found?.[1]), page).toBe(v);
+    }
+  });
+});
+
 describe('замер: сколько были на странице и докуда долистали', () => {
   // Стенд открыт на странице кабинета (vitest.ui.config.ts), а там замера нет: тесты идут на главной
   beforeEach(() => win.history.replaceState({}, '', '/'));

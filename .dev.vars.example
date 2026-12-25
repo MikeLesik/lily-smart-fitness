@@ -18,3 +18,8 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # Проверка окна без ключа: node scripts/mock-claude.mjs и две строки ниже (адрес действует только при APP_ENV=local).
 # ANTHROPIC_API_KEY=mock
 # ANTHROPIC_API_URL=http://127.0.0.1:8799/v1/messages
+# События сайта для Meta (server/meta-capi.ts): уходят только с боевого сайта (APP_ENV production), локально и на
+# предпросмотре запросов к Meta нет и с ключом. Здесь эти строки не нужны; ключ боевого сайта записывает Михаил:
+# pbpaste | npx wrangler pages secret put META_CAPI_TOKEN --project-name lily-smart-fitness --env production
+# META_PIXEL_ID=
+# META_CAPI_TOKEN=

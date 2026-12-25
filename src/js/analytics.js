@@ -19,6 +19,13 @@
    purchase отправляет сервер из вебхука Stripe.
    Замер (раздел в конце файла): page_time и page_scroll,
    сколько были на странице и докуда долистали.
+   Метка рекламного клика (с 25.12.2026): если в адресе есть
+   fbclid вместе с utm_source=meta_ads, в localStorage.lily_utm
+   рядом с метками UTM пишется fbc = fb.1.<время>.<fbclid>.
+   Семь дней она уходит с событиями на /api/events, а оттуда
+   сервер шлёт события этого человека в Meta (server/meta-capi.ts);
+   её же buy.js и gift.js передают с оплатой. Скрипта Meta и
+   её cookie на сайте нет. Отказ от учёта метку стирает.
    ============================================ */
 
 (function () {
@@ -35,6 +42,10 @@
   var OFF_KEY = 'lily_stats_off';
   // 13 месяцев с первого визита; новые визиты срок не продлевают
   var VID_TTL = 395 * 24 * 60 * 60 * 1000;
+  // Метка рекламного клика живёт семь дней (столько же FBC_MAX_AGE_MS в server/meta-capi.ts)
+  var FBC_TTL = 7 * 24 * 60 * 60 * 1000;
+  var FBCLID = /^[A-Za-z0-9_-]{1,480}$/;
+  var FBC = /^fb\.1\.(\d{13})\.[A-Za-z0-9_-]{1,480}$/;
 
   function storage() { try { return window.localStorage; } catch (e) { return null; } }
 
@@ -56,6 +67,54 @@
 
   function statsOff() {
     try { return !!(s && s.getItem(OFF_KEY)); } catch (e) { return false; }
+  }
+
+  /* ---------- метка рекламного клика (для событий в Meta) ---------- */
+
+  /** Запись lily_utm как объект: метки UTM первого касания и, может быть, fbc. */
+  function touchRecord() {
+    var saved = firstTouch();
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
+  }
+
+  /** Метка годится: нужного вида и не старше семи дней (время клика внутри неё). */
+  function freshMark(value) {
+    var m = typeof value === 'string' ? FBC.exec(value) : null;
+    return !!m && Date.now() - Number(m[1]) <= FBC_TTL;
+  }
+
+  /** Убирает метку из lily_utm, метки UTM остаются. */
+  function dropClickMark() {
+    try {
+      var record = touchRecord();
+      if (!record || !('fbc' in record)) return;
+      delete record.fbc;
+      s.setItem(STORE_KEY, JSON.stringify(record));
+    } catch (e) { /* хранилище недоступно */ }
+  }
+
+  /** Годная метка из хранилища или null. */
+  function clickMark() {
+    var record = touchRecord();
+    return record && freshMark(record.fbc) ? record.fbc : null;
+  }
+
+  // Переход по рекламе Meta: fbclid вместе с utm_source=meta_ads. Новый клик заменяет прежнюю метку,
+  // метки UTM первого касания не трогаем. При отказе от учёта метка не пишется.
+  var clickId = q.get('fbclid');
+  if (s && clickId && visit.utm_source === 'meta_ads' && FBCLID.test(clickId) && !statsOff()) {
+    try {
+      var record = touchRecord();
+      // Записи ещё нет или она пустая: заводим из меток этого визита, как выше
+      if (!record || !Object.keys(record).length) record = JSON.parse(JSON.stringify(visit));
+      record.fbc = 'fb.1.' + Date.now() + '.' + clickId;
+      s.setItem(STORE_KEY, JSON.stringify(record));
+    } catch (e) { /* ignore */ }
+  }
+  // Метка старше семи дней или не того вида больше не нужна: стираем
+  if (s) {
+    var kept = touchRecord();
+    if (kept && 'fbc' in kept && !freshMark(kept.fbc)) dropClickMark();
   }
 
   function newId() {
@@ -98,6 +157,9 @@
     if (vid) data.vid = vid;
     UTM_KEYS.forEach(function (k) { if (utm[k]) data[k] = utm[k]; });
     Object.keys(props || {}).forEach(function (k) { if (props[k] != null) data[k] = props[k]; });
+    // Метка рекламного клика только из хранилища: свойством события её не задать
+    var mark = clickMark();
+    if (mark) data.fbc = mark; else delete data.fbc;
     var body = JSON.stringify({ event: event, props: data });
     try {
       if (navigator.sendBeacon && navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' }))) return;
@@ -193,6 +255,7 @@
           } else {
             s.setItem(OFF_KEY, '1');
             s.removeItem(VID_KEY);
+            dropClickMark();
           }
         } catch (e) { /* хранилище недоступно: состояние не меняется */ }
         paint();

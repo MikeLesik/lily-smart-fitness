@@ -5,6 +5,8 @@ import { hit } from '../../server/ratelimit';
 import { hmacHex } from '../../server/crypto';
 import { capture } from '../../server/analytics';
 import { adminEmails } from '../../server/admin';
+import { findSellable } from '../../server/catalog';
+import { metaConfig, sendMetaEvents, validFbc, type MetaEvent, type MetaEventName } from '../../server/meta-capi';
 
 /** События, которые шлёт браузер: из плана (5.5) и события чата-помощника. purchase отправляет только сервер. */
 const EVENTS: Record<string, string> = {
@@ -51,6 +53,17 @@ const PROPS = ['slug', 'video_id', 'locale', 'utm_source', 'utm_medium', 'utm_ca
  */
 const META_ASN = 32934;
 
+/**
+ * События для Meta (server/meta-capi.ts, с 25.12.2026): какие события браузера и под каким именем уходят в Meta,
+ * если с событием пришла годная метка рекламного клика (props.fbc). Просмотр страницы программы даёт ещё и ViewContent.
+ * Остальные события (замер, превью, вход, чат) в Meta не идут.
+ */
+const META_EVENTS: Record<string, MetaEventName> = {
+  page_view: 'PageView',
+  buy_open: 'AddToCart',
+  checkout_start: 'InitiateCheckout',
+};
+
 /** Номер посетителя из браузера (analytics.js: 16 случайных байт в hex, хранится до 13 месяцев). */
 const VISITOR = /^[a-f0-9]{32}$/;
 const CABINET = /^\/(?:en\/)?account\/?$/;
@@ -66,6 +79,8 @@ function str(v: unknown, max = 200): string | null {
  * хеш IP + браузера с солью дня. Вошедшая = id пользователя (тот же, что у purchase с сервера).
  * Вход и открытие кабинета склеивают номер браузера с учёткой ($identify): всё, что гостья смотрела
  * до входа и покупки, становится историей одного человека. Заходы админов помечены internal.
+ * Метка рекламного клика (props.fbc) в PostHog не идёт: с ней событие уходит ещё и в Meta (META_EVENTS выше),
+ * кроме заходов админов и проверок ссылок из сети Meta. Отправка в Meta от ключа PostHog не зависит.
  */
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const body = await readJson<{ event: string; props: Record<string, unknown> }>(request);
@@ -74,7 +89,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   const raw = body.props && typeof body.props === 'object' ? body.props : {};
   const mark = MARKS[name];
   if (mark && !mark.values.includes(raw[mark.prop] as number)) return json({ error: 'bad_mark' }, 400);
-  if (!env.POSTHOG_KEY) return new Response(null, { status: 204 });
+  // Годная метка рекламного клика и событие, которое нужно Meta; на предпросмотре и без ключа Meta всегда null
+  const metaName = typeof body.event === 'string' ? META_EVENTS[body.event] : undefined;
+  const fbc = metaName && metaConfig(env) ? validFbc(raw.fbc) : null;
+  if (!env.POSTHOG_KEY && !fbc) return new Response(null, { status: 204 });
 
   const ip = clientIp(request);
   // У замера свой счётчик: его отметки не съедают лимит просмотров, превью и оплат с того же адреса
@@ -90,11 +108,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
 
   const origin = new URL(request.url).origin;
   const path = str(raw.path, 300);
+  /** Программа, чью страницу смотрят (по адресу), и адрес страницы без параметров: для Meta. */
+  let pageProgram: string | null = null;
+  let pageUrl = origin + '/';
   if (path && path.startsWith('/')) {
     props.$current_url = origin + path;
     const pathname = path.split('?')[0];
     props.$pathname = pathname;
+    pageUrl = origin + pathname;
     const program = /^\/(?:en\/)?programs\/([\w-]+)\/?$/.exec(pathname);
+    if (program) pageProgram = program[1];
     if (program && !props.slug) props.slug = program[1];
   }
   const referrer = str(raw.referrer, 500);
@@ -136,7 +159,26 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     props.$process_person_profile = false;
   }
 
-  const send = Promise.all([capture(env, name, distinctId, props), link]);
+  // В Meta: только человек, пришедший по рекламе (годная метка), не админ и не проверка ссылки из сети Meta
+  let meta: Promise<boolean> | null = null;
+  if (fbc && metaName && ua && !props.robot && !props.internal) {
+    const product = (slug: unknown) => {
+      const item = typeof slug === 'string' ? findSellable(slug) : null;
+      return item ? { scope: item.scope, amount: item.price.amount, currency: item.price.currency } : null;
+    };
+    const base = { url: pageUrl, userAgent: ua.slice(0, 400), fbc, ip: ip === 'unknown' ? null : ip };
+    const list: MetaEvent[] = [];
+    if (metaName === 'PageView') {
+      list.push({ ...base, name: 'PageView', id: crypto.randomUUID() });
+      const viewed = product(pageProgram);
+      if (viewed) list.push({ ...base, name: 'ViewContent', id: crypto.randomUUID(), product: viewed });
+    } else {
+      list.push({ ...base, name: metaName, id: crypto.randomUUID(), product: product(props.slug) });
+    }
+    meta = sendMetaEvents(env, list);
+  }
+
+  const send = Promise.all([capture(env, name, distinctId, props), link, meta]);
   if (typeof waitUntil === 'function') waitUntil(send);
   await send;
   return new Response(null, { status: 204 });

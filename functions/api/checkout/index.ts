@@ -6,15 +6,28 @@ import { alert } from '../../../server/telegram';
 import { getSessionUser } from '../../../server/session';
 import { hit } from '../../../server/ratelimit';
 import { createCheckoutSession, StripeError, walletConfig } from '../../../server/stripe';
+import { metaConfig, validFbc } from '../../../server/meta-capi';
 
 const HOUR = 60 * 60;
 
-function cleanUtm(raw: unknown): Record<string, string> {
+/**
+ * Метки первого касания из браузера (localStorage.lily_utm): три метки UTM и, если отправка в Meta включена
+ * (server/meta-capi.ts), годная метка рекламного клика fbc вместе со строкой браузера ua. Всё это уходит в метаданные
+ * сессии Stripe: по ним после оплаты сервер отправит покупку в Meta (server/purchase.ts). В базу сайта fbc и ua не пишутся.
+ * Без годной метки строка браузера не пишется.
+ */
+function cleanUtm(raw: unknown, request: Request, env: Env): Record<string, string> {
   const out: Record<string, string> = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) {
     const v = (raw as Record<string, unknown>)[k];
     if (typeof v === 'string' && v.trim()) out[k] = v.trim().slice(0, 100);
+  }
+  const fbc = metaConfig(env) ? validFbc((raw as Record<string, unknown>).fbc) : null;
+  const ua = (request.headers.get('user-agent') ?? '').trim().slice(0, 400);
+  if (fbc && ua) {
+    out.fbc = fbc;
+    out.ua = ua;
   }
   return out;
 }
@@ -67,7 +80,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
       userId: user?.id,
       origin: new URL(request.url).origin,
       locale: body.locale === 'en' ? 'en' : 'ru',
-      utm: cleanUtm(body.utm),
+      utm: cleanUtm(body.utm, request, env),
       // У программы с доступом до даты страница оплаты не живёт дольше самого доступа (обычный срок у Stripe 24 часа).
       expiresAt: item.accessEndsAt ? Math.min(nowSec() + 23 * HOUR, item.accessEndsAt) : undefined,
       ui: wallet ? 'wallet' : 'page',
