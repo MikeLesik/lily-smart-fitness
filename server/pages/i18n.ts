@@ -1,4 +1,5 @@
-import { accessTerm, priceRise, type AccessTerm, type CatalogCategory, type Localized, type LocalizedList, type Price } from '../catalog';
+import { esc } from './html';
+import { accessTerm, nextDay, priceRise, type AccessTerm, type CatalogCategory, type Localized, type LocalizedList, type Price } from '../catalog';
 
 /**
  * Тексты продающих страниц /programs/ (RU) и /en/programs/ (EN).
@@ -62,9 +63,10 @@ const ru = {
   // Цифры в heroByText те же, что в aboutText (сверяет tests/program-hero.test.ts).
   heroNote: 'Превью бесплатно, без регистрации',
   heroTerms: 'Одна оплата, {access}',
-  heroTermsRise: '{note} · {access}',
+  /** Строка условий при объявленном повышении: перед ней стоит зачёркнутая цена после срока. */
+  heroTermsRise: '{price} до {date} · {access}',
   /** Ссылка на бесплатную тренировку-пробу под кнопкой «Купить» (freeWorkout у программы). */
-  heroFree: 'Попробовать бесплатно: тренировка на {length}',
+  heroFree: 'Бесплатная тренировка: {length}',
   heroByName: 'Лиля Лесик',
   heroByText: ', тренер и нутрициолог. 5+\u00a0лет практики, 360+\u00a0клиенток',
   playPreview: 'Смотреть превью, {d}',
@@ -104,6 +106,8 @@ const ru = {
   buyFor: 'программа «{title}»',
   /** Объявленное повышение цены рядом с ценой: «€69 до 10 января, потом €89». */
   priceUntil: 'до {date}, потом {price}',
+  /** Скрытая подпись зачёркнутой цены для экранного диктора: «с 11 января €89». */
+  priceFrom: 'с {date}',
   buyPoints: [
     'Смотри с телефона, планшета или компьютера',
     'Вход по email и коду из письма, без пароля',
@@ -286,8 +290,8 @@ const en: Strings = {
   watchPreview: 'Watch preview',
   heroNote: 'Free preview, no sign-up',
   heroTerms: 'One payment, {access}',
-  heroTermsRise: '{note} · {access}',
-  heroFree: 'Try it free: a {length} workout',
+  heroTermsRise: '{price} until {date} · {access}',
+  heroFree: 'Free workout: {length}',
   heroByName: 'Lily Lesik',
   heroByText: ', trainer and nutritionist. 5+\u00a0years of practice, 360+\u00a0clients',
   playPreview: 'Watch preview, {d}',
@@ -322,6 +326,7 @@ const en: Strings = {
   buyTitleUntil: 'Pay once, access until {date}',
   buyFor: 'the “{title}” program',
   priceUntil: 'until {date}, then {price}',
+  priceFrom: 'from {date}',
   buyPoints: [
     'Watch on your phone, tablet or computer',
     'Sign in with your email and a code, no password',
@@ -521,6 +526,18 @@ export function dayMonth(date: string, lang: Lang): string {
 export function priceRiseNote(cat: CatalogCategory, lang: Lang): string {
   const rise = priceRise(cat);
   return rise ? fmt(STRINGS[lang].priceUntil, { date: dayMonth(rise.until, lang), price: formatPrice(rise.price, lang) }) : '';
+}
+
+/**
+ * Цена после срока, зачёркнутая рядом с ценой сейчас (Михаил 25.12.2026: «зачёркивай»), готовым HTML; без объявленного
+ * повышения пусто. Это цена, которая будет, а не которая была: строка рядом («до 10 января, потом €89») и скрытая
+ * подпись для экранного диктора («с 11 января») говорят это прямо. После даты зачёркнутой цены нет.
+ */
+export function priceWasHtml(cat: CatalogCategory, lang: Lang): string {
+  const rise = priceRise(cat);
+  if (!rise) return '';
+  const from = fmt(STRINGS[lang].priceFrom, { date: dayMonth(nextDay(rise.until), lang) });
+  return `<s class="prg-price-was"><span class="visually-hidden">${esc(from)} </span>${esc(formatPrice(rise.price, lang))}</s>`;
 }
 
 /** Цена словами письма и справки: «€69 до 10 января, потом €89», после даты и без повышения просто «€89». */

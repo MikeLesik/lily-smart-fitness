@@ -27,17 +27,23 @@ const prices = () => $$('.program-card-price').map((el) => text(el));
 describe('карточка программы на главной: объявленное повышение цены', () => {
   it('рядом с ценой стоит «до 10 января», у программы без повышения только цена', async () => {
     await home(withRise());
-    expect(prices()).toEqual(['€69', '€69 до 10 января']);
+    // Рядом с ценой зачёркнута цена после срока (Михаил 25.12.2026: «зачёркивай»)
+    expect(prices()).toEqual(['€69', '€69 €89 до 10 января']);
+    const was = $$('.program-card-price s');
+    expect(was.map((el) => text(el))).toEqual(['€89']);
+    expect(was[0].getAttribute('title')).toBe('с 11 января €89');
   });
 
   it('английская главная: «until 10 January»', async () => {
     await home(withRise(), 'en');
-    expect(prices()).toEqual(['€69', '€69 until 10 January']);
+    expect(prices()).toEqual(['€69', '€69 €89 until 10 Jan']);
+    expect($$('.program-card-price s')[0].getAttribute('title')).toBe('from 11 January €89');
   });
 
   it('повышения нет (или сервер его не отдаёт): только цена', async () => {
     await home(catalog());
     expect(prices()).toEqual(['€69', '€69']);
+    expect($$('.program-card-price s')).toHaveLength(0);
   });
 });
 

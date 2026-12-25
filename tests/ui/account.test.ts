@@ -491,6 +491,30 @@ describe('под бесплатным видео: предложение про�
     expect(offer()).toBeNull();
   });
 
+  it('объявлено повышение цены: под текстом зачёркнутая цена после срока, цена сейчас и срок; без повышения строки нет', async () => {
+    fakeStream();
+    await boot(FakeServer.with(me(), catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    expect(offer()?.querySelector('.cab-offer-price')).toBeNull();
+
+    const rising = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    rising.categories[0].priceRise = { until: '2027-01-10', price: { amount: 8900, currency: 'eur' } };
+    fakeStream();
+    await boot(FakeServer.with(me(), rising as never).playable('free-01'), { hash: '#/v/free-01' });
+    const line = offer()?.querySelector('.cab-offer-price');
+    expect(text(line)).toBe('€89 €69 до 10 января');
+    expect(text(line?.querySelector('s'))).toBe('€89');
+    expect(line?.querySelector('s')?.getAttribute('title')).toBe('с 11 января €89');
+  });
+
+  it('английский кабинет со сроком цены', async () => {
+    const rising = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    rising.categories[0].priceRise = { until: '2027-01-10', price: { amount: 8900, currency: 'eur' } };
+    fakeStream();
+    await boot(FakeServer.with(me(), rising as never).playable('free-01'), { lang: 'en', hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-offer-price'))).toBe('€89 €69 until 10 January');
+    expect(offer()?.querySelector('.cab-offer-price s')?.getAttribute('title')).toBe('from 11 January €89');
+  });
+
   it('английский кабинет', async () => {
     fakeStream();
     await boot(FakeServer.with(me(), catalog()).playable('free-01'), { lang: 'en', hash: '#/v/free-01' });

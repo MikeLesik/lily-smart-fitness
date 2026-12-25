@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 28;
+  var VERSION = 29;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -54,6 +54,8 @@
       back: 'Мои программы',
       toProgram: 'К программе',
       offerText: 'Хочешь заниматься дальше? Программа «{title}»: {meta}.',
+      offerUntil: '{price} до {date}',
+      offerFrom: 'с {date} {price}',
       offerAbout: 'О программе',
       toAll: 'Ко всем программам',
       next: 'Следующее: {title}',
@@ -168,6 +170,8 @@
       back: 'My programs',
       toProgram: 'Back to the program',
       offerText: 'Want to keep going? The “{title}” program: {meta}.',
+      offerUntil: '{price} until {date}',
+      offerFrom: 'from {date} {price}',
       offerAbout: 'About the program',
       toAll: 'Back to my programs',
       next: 'Next: {title}',
@@ -1245,6 +1249,24 @@
    * Под бесплатным видео: первая по порядку каталога программа, которую можно купить и которой у неё ещё нет,
    * с кнопкой «Купить» (окно покупки открывает buy.js) и ссылкой на программу. Всё куплено или продавать нечего: пусто.
    */
+  /** «10 января» из «2027-01-10» (plus дней); день календарный, часовой пояс зрительницы на него не влияет. */
+  function dayMonth(date, plus) {
+    var p = date.split('-');
+    var d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + (plus || 0), 12));
+    return d.toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  }
+
+  /**
+   * Объявленное повышение цены (priceRise в /api/catalog): зачёркнутая цена после срока, цена сейчас и срок,
+   * «€89 €69 до 10 января». Зачёркнута цена, которая будет: подсказка «с 11 января €89». Без повышения строки нет.
+   */
+  function offerPrice(p) {
+    var rise = p.priceRise;
+    if (!rise || !rise.until || !rise.price) return '';
+    return '<p class="cab-offer-price"><s title="' + esc(fmt(t.offerFrom, { date: dayMonth(rise.until, 1), price: price(rise.price) })) + '">' +
+      esc(price(rise.price)) + '</s> ' + esc(fmt(t.offerUntil, { price: price(p.price), date: dayMonth(rise.until) })) + '</p>';
+  }
+
   function programOffer(v, cat) {
     if (!cat.free || v.preview) return '';
     var p = state.catalog.categories.find(function (c) {
@@ -1253,6 +1275,7 @@
     if (!p) return '';
     return '<section class="cab-panel cab-offer">' +
       '<p class="cab-text">' + esc(fmt(t.offerText, { title: L(p.title), meta: countMeta(p) })) + '</p>' +
+      offerPrice(p) +
       '<div class="cab-actions">' + buyButton(p.slug, L(p.title), p.price, !!endedAt(p)) +
         '<a class="cab-secondary" href="#/c/' + esc(p.slug) + '">' + esc(t.offerAbout) + '</a></div>' +
       '</section>';

@@ -43,7 +43,7 @@ describe('страница программы: ссылка на бесплат�
   it('под кнопкой «Купить» стоит ссылка на страницу бесплатной тренировки с её длиной', async () => {
     withTrial();
     const h = await hero();
-    expect(h).toMatch(/<p class="prg-hero-free"><a href="\/free\/glutes\/">Попробовать бесплатно: тренировка на [^<]+<\/a><\/p>/);
+    expect(h).toMatch(/<p class="prg-hero-free"><a href="\/free\/glutes\/">Бесплатная тренировка: [^<]+<\/a><\/p>/);
     // Ссылка стоит после кнопки покупки, а не вместо неё
     expect(h.indexOf('prg-hero-free')).toBeGreaterThan(h.indexOf('data-buy="postpartum"'));
   });
@@ -60,7 +60,7 @@ describe('страница программы: ссылка на бесплат�
 
   it('английская страница ведёт на английскую страницу тренировки', async () => {
     withTrial();
-    expect(await hero('en')).toMatch(/<p class="prg-hero-free"><a href="\/en\/free\/glutes\/">Try it free: a [^<]+ workout<\/a><\/p>/);
+    expect(await hero('en')).toMatch(/<p class="prg-hero-free"><a href="\/en\/free\/glutes\/">Free workout: [^<]+<\/a><\/p>/);
   });
 
   it('без поля, с неготовым или чужим видео и у программы «Скоро» ссылки нет', async () => {

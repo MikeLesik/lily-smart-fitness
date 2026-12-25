@@ -8,6 +8,7 @@ import {
   findSellable,
   isMainVideo,
   isVideoReady,
+  nextDay,
   paidCategories,
   priceRise,
   publishedCategories,
@@ -16,7 +17,6 @@ import {
   type Price,
 } from './catalog';
 import { recipeGroups, recipePhoto, recipes, recipesInGroup, type Recipe } from './recipes';
-import { nextDay } from './chat-facts';
 import { SMALL_STYLE, TEXT_STYLE, buttonRow, formatDate, helpRow, letterShell, row, sendLetter, titleRow } from './email';
 import { accessText, dayMonth, duration, fmt, formatPrice, loc, plural, priceWithRise, STRINGS, TELEGRAM } from './pages/i18n';
 import { esc } from './pages/html';

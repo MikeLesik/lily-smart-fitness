@@ -349,6 +349,7 @@
       until: function (date) { return 'доступ до ' + this.dayMonth(date); },
       // объявленное повышение цены (priceRise в /api/catalog): «до 10 января» рядом с ценой
       priceUntil: function (date) { return 'до ' + this.dayMonth(date); },
+      priceFrom: function (date) { return 'с ' + this.dayMonth(date); },
       dayMonth: function (date) {
         var p = date.split('-');
         return Number(p[2]) + ' ' +
@@ -369,7 +370,9 @@
       access: function (d) { return d + ' ' + (d === 1 ? 'day' : 'days') + ' of access'; },
       months: function (m) { return m + ' ' + (m === 1 ? 'month' : 'months') + ' of access'; },
       until: function (date) { return 'access until ' + this.dayMonth(date); },
-      priceUntil: function (date) { return 'until ' + this.dayMonth(date); },
+      // в карточке месяц коротко («until 10 Jan»): с полным срок не помещается рядом с кнопкой на телефоне
+      priceUntil: function (date) { return 'until ' + this.dayMonth(date).replace(/^(\d+ [A-Za-z]{3})[a-z]*$/, '$1'); },
+      priceFrom: function (date) { return 'from ' + this.dayMonth(date); },
       dayMonth: function (date) {
         var p = date.split('-');
         return Number(p[2]) + ' ' +
@@ -382,6 +385,12 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /** Следующий день: «2027-01-10» → «2027-01-11». */
+  function nextDay(date) {
+    var p = date.split('-');
+    return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + 1)).toISOString().slice(0, 10);
   }
 
   function formatPrice(p) {
@@ -469,7 +478,10 @@
             // Объявленное повышение цены: «€69 до 10 января» (у программы «Скоро» не пишем, купить её нельзя)
             '<span class="program-card-price">' + escapeHtml(price) +
               (item.priceRise && !item.comingSoon && !opts.bundle
-                ? ' <span class="program-card-term">' + escapeHtml(T.priceUntil(item.priceRise.until)) + '</span>'
+                // зачёркнута цена после срока (это цена, которая будет: подсказка «с 11 января €89»), рядом срок
+                ? ' <s class="program-card-was" title="' + escapeHtml(T.priceFrom(nextDay(item.priceRise.until)) + ' ' + formatPrice(item.priceRise.price)) + '">' +
+                    escapeHtml(formatPrice(item.priceRise.price)) + '</s>' +
+                  ' <span class="program-card-term">' + escapeHtml(T.priceUntil(item.priceRise.until)) + '</span>'
                 : '') +
             '</span>' +
             action +
