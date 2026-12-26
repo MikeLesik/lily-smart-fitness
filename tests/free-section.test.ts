@@ -49,7 +49,7 @@ describe('бесплатный раздел с уроком и трениров�
     expect(facts).toContain('## Бесплатные видео');
     expect(facts).toContain('«Диастаз: 3 причины», 1\u00a0мин: Почему живот не уходит после родов и что с этим делать.');
     expect(facts).toContain('«Тренировка для ягодиц», 5\u00a0мин: Опора стопы и раскрытие таза у стены. Можно без веса.');
-    expect(facts).toContain('Нужно оставить email');
+    expect(facts).toContain('Урок открывается за email на странице /free/ (кнопка free)');
     expect(facts).not.toContain('Урок о диастазе и тренировка для ягодиц');
   });
 

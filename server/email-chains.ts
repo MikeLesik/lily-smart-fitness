@@ -175,7 +175,14 @@ interface LetterText {
    * Вторая ссылка письма строкой перед кнопкой: текст и короткая ссылка («…ждёт тебя в кабинете: открыть»).
    * Нужна той, кто оставила почту и видео так и не открыла: без неё к видео ведёт только первое письмо.
    */
-  also?: { text: string; link: string; href: string };
+  also?: LinkLine;
+}
+
+/** Строка со ссылкой перед кнопкой письма: текст, слова ссылки и адрес на сайте (в них работают подстановки письма). */
+interface LinkLine {
+  text: string;
+  link: string;
+  href: string;
 }
 
 interface CommonText {
@@ -187,11 +194,11 @@ interface CommonText {
   workoutLanguageSubtitles: string;
   workoutLanguage: string;
   /** Последний абзац письма с рецептом: о программе, которую сейчас можно купить ({program} {price} {access}). */
-  recipeOffer: string;
+  recipeOffer: LinkLine;
   /** Напоминание о бесплатном видео тем, кто оставил почту и ни разу не вошёл по коду: строка со ссылкой перед кнопкой. */
-  unopened: { text: string; link: string; href: string };
+  unopened: LinkLine;
   /** О программе, которая «Скоро» ({program}): конец оговорки в письме о программе у пришедших за уроком. */
-  soonProgram: string;
+  soonProgram: LinkLine;
 }
 
 const TEXTS = texts as unknown as Record<LetterKey, Record<Lang, LetterText>> & { _common: Record<Lang, CommonText> };
@@ -305,9 +312,10 @@ function lead3Vars(cat: CatalogCategory, l: Lang, lesson: boolean): Record<strin
   // Пришла за уроком о диастазе, а письмо о другой программе: её оговорка из каталога и программа, которая «Скоро»
   // (лист ожидания на её странице). Пришедшей за тренировкой для ягодиц абзац не нужен, он пустой и пропадает.
   const soon = paidCategories().find((c) => c.slug !== cat.slug && findSellable(c.slug)?.comingSoon === true);
-  const caution = [loc(cat.caution, l).trim(), soon ? fmt(TEXTS._common[l].soonProgram, { program: loc(soon.title, l) }) : ''].filter(Boolean).join(' ');
   return {
-    caution: lesson ? caution : '',
+    caution: lesson ? loc(cat.caution, l).trim() : '',
+    // строка со ссылкой на лист ожидания программы «Скоро» (подстановки soon и soonSlug, строка _common.soonProgram)
+    ...(lesson && soon ? { soon: loc(soon.title, l), soonSlug: soon.slug } : {}),
     ...programVars(cat, l),
     count: workouts(mainVideos(cat).length, l),
     open: fmt(plural(ready.length, STRINGS[l].openForms, l), { n: ready.length }),
@@ -321,9 +329,10 @@ function lead3Vars(cat: CatalogCategory, l: Lang, lesson: boolean): Record<strin
   };
 }
 
-function lead4Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
-  // Цена со сроком, пока объявленное повышение впереди: «€69 до 10 января, потом €89» (priceRise в каталоге)
-  return { ...programVars(cat, l), price: priceWithRise(cat, l), access: accessText(cat, l) };
+function lead4Vars(cat: CatalogCategory, l: Lang, lesson: boolean): Record<string, string> {
+  // Цена со сроком, пока объявленное повышение впереди: «€69 до 10 января, потом €89» (priceRise в каталоге).
+  // Отзыв в письме о восстановлении после родов: пришедшей за уроком о диастазе рядом с ценой стоит оговорка программы.
+  return { ...programVars(cat, l), price: priceWithRise(cat, l), access: accessText(cat, l), caution: lesson ? loc(cat.caution, l).trim() : '' };
 }
 
 /**
@@ -361,8 +370,9 @@ function recipeVars(recipe: Recipe, program: CatalogCategory | null, l: Lang): R
     // Состав прямо в письме (26.12.2026): «состав и шаги на сайте» без состава читалось как приманка. Длинный список
     // (два блока, сэндвич) обрезается на десяти строках.
     ingredients: ingredientsLine(recipe, l),
-    // Цены в письме с рецептом нет: фраза «стоит €69 до 10 января…» слово в слово шла в трёх письмах недели
-    offer: program ? fmt(TEXTS._common[l].recipeOffer, { program: loc(program.title, l) }) : '',
+    // Цены в письме с рецептом нет: фраза «стоит €69 до 10 января…» слово в слово шла в трёх письмах недели.
+    // Программа названа строкой со ссылкой (_common.recipeOffer): «загляни в программу» без ссылки вело в никуда.
+    ...(program ? { program: loc(program.title, l), programSlug: program.slug } : {}),
   };
 }
 
@@ -462,7 +472,7 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
       // пробное письмо показывает вариант с оговоркой (как у пришедшей за уроком)
       return lead3Vars(cat, locale, true);
     case 'lead-4':
-      return lead4Vars(cat, locale);
+      return lead4Vars(cat, locale, true);
     case 'lead-review':
     case 'lead-faq':
     case 'checkout-1':
@@ -533,7 +543,7 @@ function leadVars(letter: LetterKey, workout: CatalogVideo | null, program: Cata
     case 'lead-3':
       return lead3Vars(program!, l, !workout);
     case 'lead-4':
-      return lead4Vars(program!, l);
+      return lead4Vars(program!, l, !workout);
     case 'lead-review':
     case 'lead-faq':
       return checkoutVars(program!, l);
@@ -894,11 +904,17 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const image = t.imageAfter ? vars.image : '';
   if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, [t.signature ?? '', t.sentFrom ?? ''], c.unsubscribe, unsubscribeUrl);
 
-  // Своя вторая ссылка письма или напоминание о бесплатном видео не вошедшей по коду (подстановка unopened)
-  const also = t.also ?? (vars.unopened ? c.unopened : undefined);
-  const alsoHref = also ? withUtm(`${origin}${fill(also.href)}`, letter) : '';
+  // Строки со ссылкой перед кнопкой: своя вторая ссылка письма; лист ожидания программы «Скоро» (подстановка soonSlug);
+  // напоминание о бесплатном видео не вошедшей по коду (подстановка unopened), а вошедшей в письме с рецептом
+  // программа (подстановка programSlug): двух зовущих строк разом письмо не несёт.
+  const lines: LinkLine[] = [
+    ...(t.also ? [t.also] : []),
+    ...(vars.soonSlug ? [c.soonProgram] : []),
+    ...(vars.unopened ? (t.also ? [] : [c.unopened]) : letter === 'lead-recipe' && vars.programSlug ? [c.recipeOffer] : []),
+  ];
+  const also = lines.map((x) => ({ text: fill(x.text), link: fill(x.link), href: withUtm(`${origin}${fill(x.href)}`, letter) }));
   const text =
-    `${paragraphs.join('\n\n')}\n\n${also ? `${also.text} ${alsoHref}\n\n` : ''}${t.button.text}: ${href}\n\n` +
+    `${paragraphs.join('\n\n')}\n\n${also.map((x) => `${x.text} ${x.href}\n\n`).join('')}${t.button.text}: ${href}\n\n` +
     `${c.help} ${TELEGRAM}\n\n${c.unsubscribe}: ${unsubscribeUrl}\n`;
   const html = letterShell(
     locale,
@@ -911,9 +927,7 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
           ? [row('padding-top:18px;', `<img src="${esc(origin + image)}" width="432" alt="${esc(vars.imageAlt ?? '')}" style="display:block;width:100%;max-width:432px;height:auto;border:0;border-radius:8px;">`)]
           : []),
       ]),
-      ...(also
-        ? [row(`padding-top:12px;${TEXT_STYLE}`, `${esc(also.text)} <a class="lm-link" href="${esc(alsoHref)}" style="color:#6B7B5E;">${esc(also.link)}</a>`)]
-        : []),
+      ...also.map((x) => row(`padding-top:12px;${TEXT_STYLE}`, `${esc(x.text)} <a class="lm-link" href="${esc(x.href)}" style="color:#6B7B5E;">${esc(x.link)}</a>`)),
       // под кнопкой сразу разделитель и строка помощи: нижний отступ кнопки меньше обычного
       buttonRow(esc(href), esc(t.button.text), '26px 0 6px'),
       helpRow(esc(c.help)),

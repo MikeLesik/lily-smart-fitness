@@ -201,6 +201,8 @@ const ru = {
   bundleInstead: 'вместо {sum}',
   freeTitle: 'Можно начать бесплатно',
   freeText: 'Посмотри бесплатный урок: {subtitle}.',
+  /** Когда у продаваемой программы есть бесплатная тренировка: зовём на неё и на урок ({workout} = её название). */
+  freeTextWorkout: 'Попробуй бесплатную тренировку «{workout}» или посмотри урок: {subtitle}.',
   freeTextNoSubtitle: 'Посмотри бесплатный урок Лили.',
   freeButton: 'Бесплатный урок',
 
@@ -424,6 +426,7 @@ const en: Strings = {
   bundleInstead: 'instead of {sum}',
   freeTitle: 'Start for free',
   freeText: 'Watch the free lesson: {subtitle}.',
+  freeTextWorkout: 'Try the free “{workout}” or watch the lesson: {subtitle}.',
   freeTextNoSubtitle: 'Watch Lily’s free lesson.',
   freeButton: 'Free lesson',
 

@@ -54,6 +54,7 @@
       actPreview: 'Смотреть превью',
       actPreviewShort: 'Превью',
       actFree: 'Бесплатный урок',
+      actFreeWorkout: 'Бесплатная тренировка',
       actPrograms: 'Все программы',
       actCoaching: 'Тарифы сопровождения',
       actLogin: 'Войти в кабинет',
@@ -110,6 +111,7 @@
       actPreview: 'Watch the preview',
       actPreviewShort: 'Preview',
       actFree: 'Free lesson',
+      actFreeWorkout: 'Free workout',
       actPrograms: 'All programs',
       actCoaching: 'Coaching plans',
       actLogin: 'Sign in',
@@ -604,12 +606,17 @@
     footEl.appendChild(links);
   }
 
+  /** Страница бесплатной тренировки программы из ответа сервера: только свой адрес вида /free/<имя>/. */
+  function freePath(a) {
+    return typeof a.path === 'string' && /^\/free\/[a-z0-9-]+\/$/.test(a.path) ? a.path : '';
+  }
+
   function hrefOf(a) {
     switch (a.kind) {
       case 'program': return PREFIX + '/programs/' + a.slug + '/';
       case 'preview': return ctx.page === 'program' && ctx.slug === a.slug ? '#preview' : PREFIX + '/programs/' + a.slug + '/#preview';
       case 'buy': return ctx.page === 'program' && ctx.slug === a.slug ? '#buy' : PREFIX + '/programs/' + a.slug + '/#buy';
-      case 'free': return PREFIX + '/free/';
+      case 'free': return PREFIX + (freePath(a) || '/free/');
       case 'programs': return PREFIX + '/programs/';
       case 'coaching': return PREFIX + '/#services';
       case 'login': return PREFIX + '/login/';
@@ -650,7 +657,7 @@
       });
       return link;
     }
-    link.textContent = inCard && a.kind === 'preview' ? T.actPreviewShort : T[LABELS[a.kind]];
+    link.textContent = inCard && a.kind === 'preview' ? T.actPreviewShort : a.kind === 'free' && freePath(a) ? T.actFreeWorkout : T[LABELS[a.kind]];
     if (a.kind === 'telegram') {
       link.target = '_blank';
       link.rel = 'noopener';

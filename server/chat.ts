@@ -1,15 +1,6 @@
 import type { Env } from './env';
 import type { Entitlement } from './db';
-import {
-  catalog,
-  isComingSoon,
-  isMainVideo,
-  isVideoReady,
-  paidCategories,
-  previewOfVideo,
-  publishedCategories,
-  type CatalogCategory,
-} from './catalog';
+import { catalog, isComingSoon, isMainVideo, isVideoReady, paidCategories, previewOfVideo, publishedCategories, type CatalogCategory, freeWorkoutOf } from './catalog';
 import { articlesFacts, catalogFacts, fullDate, recipesFacts, SITE_FACTS } from './chat-facts';
 import { fetchT } from './http';
 import { STRINGS, accessText, formatPrice, loc, plural } from './pages/i18n';
@@ -94,7 +85,9 @@ export type ChatAction =
   | ({ kind: 'program'; slug: string; title: string } & ProgramCard)
   | ({ kind: 'preview'; slug: string; title: string } & ProgramCard)
   | { kind: 'account'; slug?: string }
-  | { kind: 'free' | 'programs' | 'coaching' | 'login' | 'ask_lily' | 'telegram' };
+  /** path: страница бесплатной тренировки программы (/free/<имя>/); без него кнопка ведёт на бесплатный урок. */
+  | { kind: 'free'; path?: string }
+  | { kind: 'programs' | 'coaching' | 'login' | 'ask_lily' | 'telegram' };
 
 export interface ChatContext {
   page: ChatPage;
@@ -145,8 +138,13 @@ function resolveCode(code: string, ctx: ChatContext): ChatAction | null {
     case 'preview':
       if (!cat) return null;
       return !isComingSoon(cat) && hasPreview(cat) ? { kind: 'preview', slug: cat.slug, title, ...programCard(cat, ctx.lang) } : about(cat);
-    case 'free':
+    case 'free': {
+      // free:КОД_ПРОГРАММЫ: бесплатная тренировка этой программы на своей странице. Код не назван или у программы
+      // такой тренировки нет: бесплатный урок. Старое окно чата поле path не знает и ведёт на урок, как раньше.
+      const trial = rawSlug && cat ? freeWorkoutOf(cat) : null;
+      if (trial) return { kind: 'free', path: trial.page };
       return freeLessonReady() ? { kind: 'free' } : null;
+    }
     case 'account':
     case 'login':
       return ctx.loggedIn ? { kind: 'account' } : { kind: 'login' };
@@ -243,6 +241,7 @@ ${NEXT_OPEN}код, код${NEXT_CLOSE}
 - program:КОД_ПРОГРАММЫ: открыть страницу программы.
 - preview:КОД_ПРОГРАММЫ: посмотреть бесплатное превью тренировок.
 - free: бесплатный урок.
+- free:КОД_ПРОГРАММЫ: бесплатная тренировка этой программы (если она есть в фактах программы). Спрашивают о бесплатной тренировке: ставь этот код, а не free.
 - programs: список всех программ.
 - coaching: тарифы персонального сопровождения на главной.
 - login: страница входа в кабинет.

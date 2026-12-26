@@ -158,8 +158,8 @@ describe('главная не обещает того, чего сейчас н�
     const ru = plain(homeRu);
     const en = plain(homeEn);
     // Пока продажа закрыта (salesPaused в каталоге), строка обязана стоять; вернули продажу: её нужно убрать
-    expect(ru.includes('Сейчас программа закрыта для покупки и скоро откроется: <a href="/programs/postpartum/#wait">оставь почту</a>, пришлём письмо о старте.')).toBe(paused);
-    expect(en.includes('The program is closed for purchase right now and opens soon: <a href="/en/programs/postpartum/#wait">leave your email</a> and we will write when it opens.')).toBe(paused);
+    expect(ru.includes('Сейчас она закрыта для покупки и скоро откроется: <a href="/programs/postpartum/#wait">оставь почту</a>, пришлём письмо о старте.')).toBe(paused);
+    expect(en.includes('It is closed for purchase right now and opens soon: <a href="/en/programs/postpartum/#wait">leave your email</a> and we will write when it opens.')).toBe(paused);
   });
 });
 
@@ -171,7 +171,8 @@ describe('письма первой недели', () => {
     expect(ru).toContain(`Понадобится: ${first.ingredients[0].items.ru[0]}`);
     expect(ru).toContain('Шаги приготовления на сайте.');
     expect(ru).not.toContain('€');
-    expect(ru).toContain('А если хочешь заниматься с Лилей дома, загляни в программу «Круглые ягодицы».');
+    // с четвёртого круга фраза о программе стоит строкой со ссылкой (tests/synthetic-test-5.test.ts)
+    expect(ru).toContain('А если хочешь заниматься с Лилей дома, загляни в программу «Круглые ягодицы»: https://lily.coach/programs/glutes/');
     const en = letter('lead-recipe', 'en');
     expect(en).toContain(`You will need: ${first.ingredients[0].items.en[0]}`);
     expect(en).not.toContain('€');

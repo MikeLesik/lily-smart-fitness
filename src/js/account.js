@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 32;
+  var VERSION = 33;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -91,7 +91,7 @@
       profileTitle: 'Профиль',
       email: 'Email',
       consentLabel: 'Письма от Лили: советы и новости программ',
-      consentNote: 'Код входа и письмо о покупке приходят всегда',
+      consentNote: 'Галочка отключает только советы и рецепты. Код входа, письмо о покупке и письма о твоей программе от неё не зависят.',
       consentFailed: 'Не получилось сохранить. Проверь интернет и попробуй ещё раз.',
       purchases: 'Доступы',
       noPurchases: 'Покупок пока нет.',
@@ -211,7 +211,7 @@
       profileTitle: 'Profile',
       email: 'Email',
       consentLabel: 'Emails from Lily: tips and program news',
-      consentNote: 'Your sign-in code and purchase email always arrive',
+      consentNote: 'This switches off tips and recipes only. Your sign-in code, purchase email and emails about your program do not depend on it.',
       consentFailed: 'Could not save. Check your internet connection and try again.',
       purchases: 'Access',
       noPurchases: 'No purchases yet.',
