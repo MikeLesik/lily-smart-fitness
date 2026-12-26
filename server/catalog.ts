@@ -97,7 +97,8 @@ export interface CatalogCategory {
    * получают за email (/free/glutes/, без /en). На первом экране страницы программы под кнопкой «Купить» стоит ссылка
    * «Попробовать бесплатно». Видео не готово или его нет в бесплатном разделе: ссылки нет.
    */
-  freeWorkout?: { video: string; page: string };
+  /** of: id тренировки программы, из которой собрана бесплатная проба (необязательно). */
+  freeWorkout?: { video: string; page: string; of?: string };
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
   /** Кадр 9:16 для превью-плеера (/assets/images/programs/<slug>-preview.jpg), иначе обложка. */
@@ -219,14 +220,30 @@ export function nextDay(date: string): string {
 }
 
 /** Бесплатная тренировка-проба программы (freeWorkout): страница и готовое видео бесплатного раздела; иначе null. */
-export function freeWorkoutOf(cat: CatalogCategory): { page: string; video: CatalogVideo } | null {
+export function freeWorkoutOf(cat: CatalogCategory): { page: string; video: CatalogVideo; of: number | null } | null {
   const trial = cat.freeWorkout;
   if (!trial) return null;
+  // of: номер тренировки программы (с единицы), из которой собрана проба; нет поля или такой тренировки: null
+  const index = trial.of ? cat.videos.filter(isMainVideo).findIndex((v) => v.id === trial.of) : -1;
   for (const free of publishedCategories().filter((c) => c.free)) {
     const video = free.videos.find((v) => v.id === trial.video && !v.preview && isVideoReady(v));
-    if (video) return { page: trial.page, video };
+    if (video) return { page: trial.page, video, of: index >= 0 ? index + 1 : null };
   }
   return null;
+}
+
+/** Бесплатная проба первой программы, которую сейчас можно купить: ссылка под рецептами и на странице для Instagram. */
+export function featuredFreeWorkout(): { page: string; video: CatalogVideo } | null {
+  for (const cat of paidCategories()) {
+    const trial = isComingSoon(cat) ? null : freeWorkoutOf(cat);
+    if (trial) return trial;
+  }
+  return null;
+}
+
+/** Есть ли готовый бесплатный урок (страница /free/ показывает форму, а не «скоро»). */
+export function hasFreeLesson(): boolean {
+  return publishedCategories().some((c) => c.free && c.videos.some((v) => !v.preview && isVideoReady(v)));
 }
 
 /** Объявленное повышение цены, пока оно впереди: до какого дня включительно цена прежняя и какой станет. */
@@ -282,7 +299,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 30;
+export const CABINET_CLIENT_VERSION = 31;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 

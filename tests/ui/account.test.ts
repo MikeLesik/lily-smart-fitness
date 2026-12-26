@@ -459,10 +459,25 @@ describe('под бесплатным видео: предложение про�
     const words = text(offer()?.querySelector('.cab-text'));
     // В тестовом каталоге первой стоит «Послеродовое восстановление»
     expect(words).toMatch(/^Хочешь заниматься дальше\? Программа «Послеродовое восстановление»: \d+\sтренир/);
+    // срок доступа виден до окна оплаты (роль B2 решила, что доступ навсегда)
+    expect(words).toMatch(/ · доступ 30 дней\.$/);
     expect(offered()).toBe('postpartum');
     expect(text(offer()?.querySelector('[data-buy]'))).toBe('Купить · €69');
     expect(offer()?.querySelector('a.cab-secondary')?.getAttribute('href')).toBe('#/c/postpartum');
     expect(text(offer()?.querySelector('a.cab-secondary'))).toBe('О программе');
+  });
+
+  it('срок доступа в блоке: в месяцах со склонением, без срока у программы строки о доступе нет', async () => {
+    fakeStream();
+    const months = catalog();
+    Object.assign(months.categories.find((c) => c.slug === 'postpartum')!, { accessDays: null, accessMonths: 2 });
+    await boot(FakeServer.with(me(), months).playable('free-01'), { hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-text'))).toMatch(/ · доступ 2 месяца\.$/);
+
+    const forever = catalog();
+    Object.assign(forever.categories.find((c) => c.slug === 'postpartum')!, { accessDays: null, accessMonths: null });
+    await boot(FakeServer.with(me(), forever).playable('free-01'), { hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-text'))).not.toContain('доступ');
   });
 
   it('купленную программу не предлагает: берёт следующую; куплены все, блока нет', async () => {

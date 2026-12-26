@@ -83,7 +83,8 @@ describe('страница программы: ссылка на бесплат�
 describe('настоящий каталог и главная', () => {
   it('у «Круглых ягодиц» проба: видео free-02 и страница /free/glutes/, обе страницы есть', () => {
     const glutes = (realCatalog as unknown as Catalog).categories.find((c) => c.slug === 'glutes')!;
-    expect(glutes.freeWorkout).toEqual({ video: 'free-02', page: '/free/glutes/' });
+    // of: тренировка программы, из которой собрана проба (её называют страница пробы и помощник)
+    expect(glutes.freeWorkout).toEqual({ video: 'free-02', page: '/free/glutes/', of: 'glutes-01' });
     const free = (realCatalog as unknown as Catalog).categories.find((c) => c.free)!;
     expect(free.videos.some((v) => v.id === 'free-02')).toBe(true);
     for (const html of [trialRu, trialEn]) expect(html).toContain('data-lead-video="free-02"');

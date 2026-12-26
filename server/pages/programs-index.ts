@@ -1,4 +1,4 @@
-import { accessTerm, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, hasEnglishSubtitles, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
 import { esc, picture } from './html';
 import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, priceRiseNote, priceWasHtml, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
@@ -55,10 +55,15 @@ export function renderProgramsIndex(lang: Lang): string {
   const deal = bundleDeal(lang);
   const free = publishedCategories().find((c) => c.free);
 
+  // Английская версия: язык видео до карточек (в русской строки нет). Субтитры называем, только если они есть у всех программ в продаже
+  const selling = cats.filter((c) => !isComingSoon(c));
+  const language = selling.length && selling.every(hasEnglishSubtitles) ? t.indexLanguageSubtitles : t.indexLanguage;
+
   let body =
     `<section class="prg-intro" aria-labelledby="prg-index-title">` +
     `<h1 class="prg-title prg-title--index" id="prg-index-title">${esc(t.indexTitle)}</h1>` +
     `<p class="prg-lead">${esc(t.indexLead)}</p>` +
+    (language ? `<p class="prg-note prg-index-lang">${esc(language)}</p>` : '') +
     `<ul class="prg-cards" aria-label="${esc(t.programsLabel)}">${cats.map((c, i) => card(c, lang, i)).join('')}</ul>` +
     `</section>`;
 

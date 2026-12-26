@@ -64,7 +64,7 @@ const ru = {
   heroNote: 'Превью бесплатно, без регистрации',
   heroTerms: 'Одна оплата, {access}',
   /** Строка условий при объявленном повышении: перед ней стоит зачёркнутая цена после срока. */
-  heroTermsRise: '{price} до {date} · {access}',
+  heroTermsRise: '{price} до {date}, потом {next} · {access}',
   /** Ссылка на бесплатную тренировку-пробу под кнопкой «Купить» (freeWorkout у программы). */
   heroFree: 'Бесплатная тренировка: {length}',
   /** Язык видео на первом экране английской страницы; в русской версии строки нет. */
@@ -133,6 +133,9 @@ const ru = {
   soonTitle: 'Программа скоро появится',
   soonInside: 'Видео появятся скоро.',
   soonWrite: 'Написать Лиле',
+  /** Строка под листом ожидания: чем заняться, пока программа закрыта ({link} = soonFreeLink на /free/). */
+  soonFree: 'А пока посмотри {link}.',
+  soonFreeLink: 'бесплатный урок Лили',
   // Лист ожидания у программы «Скоро» (js/waitlist.js)
   waitText: 'Оставь email: пришлём одно письмо, когда программа откроется.',
   waitEmail: 'Твой email',
@@ -168,6 +171,11 @@ const ru = {
       a: 'Stripe не принимает российские карты. Напиши Лиле в Telegram: она подскажет, как оплатить, и откроет доступ вручную.',
       link: 'telegram-russia',
     },
+    {
+      q: 'Карта не проходит. Что делать?',
+      a: 'Попробуй другую карту, Apple Pay или Google Pay. Не получается: напиши Лиле в Telegram, она поможет.',
+      link: 'telegram-question',
+    },
   ] as FaqText[],
   faqTelegramLink: 'Написать Лиле в Telegram',
   /** Вход в чат-помощник (js/chat.js): кнопка в блоке покупки и строка под FAQ. */
@@ -183,6 +191,9 @@ const ru = {
   indexDocTitle: 'Видеопрограммы Лили Лесик · Lily',
   indexDescription: 'Видеопрограммы Лили Лесик для дома, в своём темпе. Разовая оплата картой, вход по email без пароля. Срок доступа указан на странице программы.',
   indexLead: 'Тренировки с Лилей дома, в своём темпе. Оплата один раз, срок доступа указан у каждой программы.',
+  /** Язык видео в списке программ: только в английской версии. */
+  indexLanguage: '',
+  indexLanguageSubtitles: '',
   programsLabel: 'Программы',
   bundleTitle: 'Все программы',
   bundleBoth: 'Обе программы и все новые, которые появятся.',
@@ -226,6 +237,8 @@ const ru = {
   unsubTitle: 'Отписаться от писем',
   unsubText:
     'Нажми «Отписаться», и письма от Лили на адрес {email} больше не будут приходить: ни советы, ни письма о твоей программе (новые тренировки, конец доступа). Код входа и письмо о покупке приходить будут. Вернуть письма можно галочкой в профиле кабинета.',
+  /** Для той, кому письмо пришло на почту, которую она не оставляла (в окне оплаты почту не проверяют). */
+  unsubNotYou: 'Не оставляла эту почту на lily.coach? Значит, её ввели по ошибке: нажми «Отписаться», и писем больше не будет.',
   unsubButton: 'Отписаться',
   unsubNote: 'Код входа и письмо о покупке будут приходить как раньше.',
   unsubDoneTitle: 'Готово',
@@ -246,7 +259,7 @@ const ru = {
 };
 
 /** aTerm: ответ для программы со сроком доступа ({n} {unit}); aUntil: для программы с датой конца ({date}); иначе берётся a. */
-type FaqText = { q: string; a: string; aTerm?: string; aUntil?: string; link?: 'telegram-russia' };
+type FaqText = { q: string; a: string; aTerm?: string; aUntil?: string; link?: 'telegram-russia' | 'telegram-question' };
 export type Strings = typeof ru;
 
 const en: Strings = {
@@ -294,7 +307,7 @@ const en: Strings = {
   watchPreview: 'Watch preview',
   heroNote: 'Free preview, no sign-up',
   heroTerms: 'One payment, {access}',
-  heroTermsRise: '{price} until {date} · {access}',
+  heroTermsRise: '{price} until {date}, then {next} · {access}',
   heroFree: 'Free workout: {length}',
   heroLanguage: 'In Russian, without English subtitles',
   heroLanguageSubtitles: 'In Russian with English subtitles',
@@ -351,6 +364,8 @@ const en: Strings = {
   soonTitle: 'This program is coming soon',
   soonInside: 'The videos are coming soon.',
   soonWrite: 'Message Lily',
+  soonFree: 'Meanwhile, watch {link}.',
+  soonFreeLink: 'Lily’s free lesson',
   waitText: 'Leave your email: we will send one email when the program opens.',
   waitEmail: 'Your email',
   waitButton: 'Tell me when it opens',
@@ -382,6 +397,11 @@ const en: Strings = {
       a: 'Stripe does not accept Russian cards. Message Lily on Telegram: she will tell you how to pay and open access for you manually.',
       link: 'telegram-russia',
     },
+    {
+      q: 'My card is declined. What do I do?',
+      a: 'Try another card, Apple Pay or Google Pay. If that does not work, message Lily on Telegram and she will help.',
+      link: 'telegram-question',
+    },
   ],
   faqTelegramLink: 'Message Lily on Telegram',
   askQuestion: 'Ask a question',
@@ -395,6 +415,8 @@ const en: Strings = {
   indexDocTitle: 'Video programs by Lily Lesik · Lily',
   indexDescription: 'Home workout programs by Lily Lesik, at your own pace. One-time card payment, sign in by email, no password. Each program page shows how long access lasts.',
   indexLead: 'Train at home with Lily, at your own pace. Pay once, each program shows how long access lasts.',
+  indexLanguage: 'The videos are in Russian.',
+  indexLanguageSubtitles: 'The videos are in Russian with English subtitles.',
   programsLabel: 'Programs',
   bundleTitle: 'All programs',
   bundleBoth: 'Both programs and every new one that comes out.',
@@ -436,6 +458,7 @@ const en: Strings = {
   unsubTitle: 'Unsubscribe from emails',
   unsubText:
     'Press “Unsubscribe” and emails from Lily to {email} will stop: both tips and emails about your program (new workouts, access ending). Sign-in codes and purchase emails will still arrive. You can turn emails back on with the checkbox in your account profile.',
+  unsubNotYou: 'Did not leave this email on lily.coach? Someone entered it by mistake: press “Unsubscribe” and the emails will stop.',
   unsubButton: 'Unsubscribe',
   unsubNote: 'Sign-in codes and purchase emails will still arrive.',
   unsubDoneTitle: 'Done',

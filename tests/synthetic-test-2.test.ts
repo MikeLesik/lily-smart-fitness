@@ -117,7 +117,7 @@ describe('помощник знает о письмах, о зачёркнуто
 
   it('бесплатная тренировка программы: помощник знает, что она из программы и где её взять', () => {
     setCatalogForTests(real());
-    expect(catalogFacts()).toMatch(/Бесплатная проба программы: «Тренировка для ягодиц»[^\n]*из программы[^\n]*https:\/\/lily\.coach\/free\/glutes\//);
+    expect(catalogFacts()).toMatch(/Бесплатная проба программы: «Тренировка для ягодиц»[^\n]*собрана из тренировки 1 программы[^\n]*https:\/\/lily\.coach\/free\/glutes\//);
   });
 });
 
@@ -134,10 +134,10 @@ describe('вход и формы бесплатных видео', () => {
 
   it('под формой сказано, что отписаться можно ссылкой в любом письме, а не только в кабинете', () => {
     for (const src of [freeRu, trialRu]) {
-      expect(plain(src)).toContain('Будем присылать письма от Лили: отписаться можно в любом письме или в кабинете.');
+      expect(plain(src)).toContain('Отписаться можно в любом письме или в кабинете.');
     }
     for (const src of [freeEn, trialEn]) {
-      expect(plain(src)).toContain('you can unsubscribe in any email or in your account');
+      expect(plain(src)).toContain('You can unsubscribe in any email or in your account');
     }
   });
 });
