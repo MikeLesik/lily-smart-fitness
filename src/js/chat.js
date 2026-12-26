@@ -57,6 +57,7 @@
       actFreeWorkout: 'Бесплатная тренировка',
       actPrograms: 'Все программы',
       actCoaching: 'Тарифы сопровождения',
+      actGift: 'Подарить программу',
       actLogin: 'Войти в кабинет',
       actAccount: 'Открыть кабинет',
       actAsk: 'Передать Лиле',
@@ -114,6 +115,7 @@
       actFreeWorkout: 'Free workout',
       actPrograms: 'All programs',
       actCoaching: 'Coaching plans',
+      actGift: 'Gift a program',
       actLogin: 'Sign in',
       actAccount: 'Open my account',
       actAsk: 'Pass to Lily',
@@ -622,6 +624,8 @@
       case 'free': return PREFIX + (freePath(a) || '/free/');
       case 'programs': return PREFIX + '/programs/';
       case 'coaching': return PREFIX + '/#services';
+      // Подарок: страница «Подарить программу», программа выбрана заранее, если сервер её назвал
+      case 'gift': return PREFIX + '/gift/' + (/^[a-z0-9-]{1,40}$/.test(a.slug || '') ? '?program=' + a.slug : '');
       case 'login': return PREFIX + '/login/';
       case 'account': return PREFIX + '/account/' + (a.slug ? '#/c/' + a.slug : '');
       case 'telegram': return telegramUrl();
@@ -631,7 +635,7 @@
 
   var LABELS = {
     program: 'actProgram', preview: 'actPreview', free: 'actFree', programs: 'actPrograms', coaching: 'actCoaching',
-    login: 'actLogin', account: 'actAccount', ask_lily: 'actAsk', telegram: 'actTelegram'
+    login: 'actLogin', account: 'actAccount', ask_lily: 'actAsk', telegram: 'actTelegram', gift: 'actGift'
   };
 
   /** Кнопка под ответом. Первая в ряду главная (золотая), если это оплата. В карточке программы подписи короче. */

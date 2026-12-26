@@ -15,7 +15,7 @@ export const ASSET_VERSIONS = {
   programJs: 8,
   analyticsJs: 6,
   chatCss: 6,
-  chatJs: 6,
+  chatJs: 7,
   waitlistJs: 1,
   navJs: 1,
   giftJs: 4,

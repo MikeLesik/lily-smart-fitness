@@ -151,6 +151,36 @@ describe('страница, с которой открыто окно', () => {
   });
 });
 
+describe('кнопка «Подарить программу» под ответом (роль D2 пятого прогона)', () => {
+  it('ведёт на страницу подарка с выбранной программой; без программы на саму страницу; чужой текст в адрес не попадает', async () => {
+    const stream = new Stream();
+    fakeApi({ chat: [stream] });
+    await boot({ path: '/' });
+    await open();
+    await ask('Хочу подарить программу сестре');
+    stream.event({ type: 'done', text: 'Можно.', actions: [{ kind: 'gift', slug: 'glutes' }, { kind: 'gift' }, { kind: 'gift', slug: 'x&y=1' }] });
+    stream.end();
+    await flush(50);
+    expect(buttons(last()).map((b) => [text(b), b.getAttribute('href')])).toEqual([
+      ['Подарить программу', '/gift/?program=glutes'],
+      ['Подарить программу', '/gift/'],
+      ['Подарить программу', '/gift/'],
+    ]);
+  });
+
+  it('английское окно', async () => {
+    const stream = new Stream();
+    fakeApi({ chat: [stream] });
+    await boot({ path: '/en/', lang: 'en' });
+    await open();
+    await ask('Can I buy it as a gift?');
+    stream.event({ type: 'done', text: 'Yes.', actions: [{ kind: 'gift', slug: 'glutes' }] });
+    stream.end();
+    await flush(50);
+    expect(buttons(last()).map((b) => [text(b), b.getAttribute('href')])).toEqual([['Gift a program', '/en/gift/?program=glutes']]);
+  });
+});
+
 describe('кнопка бесплатной тренировки под ответом', () => {
   it('ведёт на страницу тренировки и названа тренировкой; без адреса и с чужим адресом это урок на /free/', async () => {
     const stream = new Stream();
