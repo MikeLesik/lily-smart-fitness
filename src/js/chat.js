@@ -194,7 +194,6 @@
   }
 
   var ICON_SEND = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-  var ICON_GO = '<svg viewBox="0 0 28 10" aria-hidden="true" focusable="false"><path d="M0 5h27M22.5 0.5 27 5l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
 
   function track(event, props) {
     try { if (typeof window.track === 'function') window.track(event, props || {}); } catch (e) { /* статистика не мешает чату */ }
@@ -569,7 +568,7 @@
       var label = el('p', 'chat-suggest-label', T.suggest);
       label.setAttribute('aria-hidden', 'true');
       introBody.appendChild(label);
-      // Лента карточек: листается вбок, у каждой стрелка внизу
+      // Лента карточек: листается вбок; у каждой справа внизу кружок со значком кнопки отправки (нажала, вопрос ушёл)
       var box = el('div', 'chat-suggest');
       box.setAttribute('role', 'group');
       box.setAttribute('aria-label', T.suggest);
@@ -578,7 +577,7 @@
         b.type = 'button';
         b.appendChild(el('span', '', q));
         var go = el('span', 'chat-suggest-go');
-        go.innerHTML = ICON_GO;
+        go.innerHTML = ICON_SEND;
         b.appendChild(go);
         b.addEventListener('click', function () { send(q); });
         box.appendChild(b);
