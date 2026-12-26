@@ -44,19 +44,19 @@ describe('письма: куда зовём, туда и ведём', () => {
 
   it('не вошедшей по коду рецепт напоминает только о бесплатном видео: строки о программе в нём нет (роль F3: «две ссылки спорят»)', () => {
     setCatalogForTests(real());
-    const ru = render('lead-recipe', 'ru', { unopened: '1' });
-    expect(ru.text).toContain('Твоё бесплатное видео ещё не открыто.');
+    const ru = render('lead-recipe', 'ru', { unopened: '1', freeTitle: 'Тренировка для ягодиц', freeLength: '5 мин', freeVideoId: 'free-02' });
+    expect(ru.text).toContain('Твоё бесплатное видео «Тренировка для ягодиц» (5 мин) ещё не открыто.');
     expect(ru.text).not.toContain('загляни в программу');
   });
 
   it('напоминание не вошедшей говорит, как войти (роль B3: «не сказано про вход по коду»)', () => {
     setCatalogForTests(real());
-    const ru = render('lead-review', 'ru', { unopened: '1' });
-    expect(ru.text).toContain(`Твоё бесплатное видео ещё не открыто. Войди по своей почте, на неё придёт код: ${ORIGIN}/account/?${utm('lead-review')}\n`);
-    expect(ru.html).toContain('>войти</a>');
-    const en = render('lead-review', 'en', { unopened: '1' });
-    expect(en.text).toContain(`You have not opened your free video yet. Sign in with your email and we will send you a code: ${ORIGIN}/en/account/?${utm('lead-review')}\n`);
-    expect(en.html).toContain('>sign in</a>');
+    // с пятого круга напоминание называет видео и ведёт прямо к нему: tests/synthetic-test-6.test.ts
+    const vars = { unopened: '1', freeTitle: 'Тренировка для ягодиц', freeLength: '5 мин', freeVideoId: 'free-02' };
+    const ru = render('lead-review', 'ru', vars);
+    expect(ru.text).toContain('Войди по своей почте, на неё придёт код: ');
+    const en = render('lead-review', 'en', vars);
+    expect(en.text).toContain('Sign in with your email and we will send you a code: ');
   });
 
   it('письмо о программе ведёт маму после родов на лист ожидания её программы ссылкой (роли E3, E4: «ссылки нет»)', () => {

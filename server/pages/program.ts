@@ -308,9 +308,10 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
   const t = STRINGS[lang];
   const title = loc(cat.title, lang);
   const price = formatPrice(cat.price, lang);
-  // «Скоро»: цена остаётся, кнопок покупки и превью нет (мета уже говорит «Скоро»)
+  // «Скоро»: цена остаётся, кнопок покупки и превью нет (мета уже говорит «Скоро»). Вместо них кнопка к форме листа
+  // ожидания внизу страницы (26.12.2026: мамы после родов не доходили до формы, она стоит после отзывов).
   const actions = isComingSoon(cat)
-    ? ''
+    ? `<div class="prg-actions"><a class="btn-primary" href="#wait">${esc(t.waitButton)}</a></div>`
     : `<div class="prg-actions" data-buy-main>` +
       buyButton(cat.slug, title, price, fmt(t.buy, { price })) +
       (preview ? `<a class="cab-secondary" href="#preview" data-preview-play>${esc(t.watchPreview)}</a>` : '') +

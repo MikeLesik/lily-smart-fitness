@@ -70,7 +70,7 @@ export interface FxOrder {
 
 export interface FxMe {
   /** marketingConsent: галочка «Письма от Лили» в профиле; в ответе сервера до 06.12.2026 поля нет. */
-  user: { id: string; email: string; locale: string; marketingConsent?: boolean } | null;
+  user: { id: string; email: string; locale: string; marketingConsent?: boolean; unsubscribed?: boolean } | null;
   entitlements: FxEntitlement[];
   expired: { scope: string; expiresAt: number }[];
   orders: FxOrder[];

@@ -136,12 +136,12 @@ describe('бесплатная тренировка на виду у тёпло�
 });
 
 describe('формы бесплатных видео называют частоту писем (A1, B1, B4, E2, F3)', () => {
-  it('под формой: первую неделю каждый день, потом раз в неделю', () => {
+  it('под формой: первые две недели через день, потом раз в неделю', () => {
     for (const page of [freeRu, trialRu]) {
-      expect(plain(page)).toContain('Будем присылать письма от Лили: первую неделю каждый день, потом раз в неделю. Отписаться можно в любом письме или в кабинете.');
+      expect(plain(page)).toContain('Будем присылать письма от Лили: первые две недели через день, потом раз в неделю. Отписаться можно в любом письме или в кабинете.');
     }
     for (const page of [freeEn, trialEn]) {
-      expect(plain(page)).toContain("We'll also send you emails from Lily: daily for the first week, then once a week. You can unsubscribe in any email or in your account.");
+      expect(plain(page)).toContain("We'll also send you emails from Lily: every other day for the first two weeks, then once a week. You can unsubscribe in any email or in your account.");
     }
   });
 });

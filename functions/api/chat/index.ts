@@ -2,6 +2,7 @@ import type { Env } from '../../../server/env';
 import { clientIp, json, readJson } from '../../../server/http';
 import { getSessionUser } from '../../../server/session';
 import { getActiveEntitlements } from '../../../server/db';
+import { freeWorkoutOf } from '../../../server/catalog';
 import { hit } from '../../../server/ratelimit';
 import { alert } from '../../../server/telegram';
 import {
@@ -38,7 +39,8 @@ async function context(env: Env, request: Request, body: { page?: unknown; slug?
     ctx: {
       // Страница программы без известной программы (сняли с сайта): обычный разговор о сайте
       page: page === 'program' && !program ? 'other' : page,
-      program: page === 'program' ? program : null,
+      // На /free/<программа>/ (бесплатная тренировка-проба) программа тоже известна; у урока /free/ её нет
+      program: page === 'program' || (page === 'free' && program && freeWorkoutOf(program)) ? program : null,
       lang: chatLang(body.lang),
       loggedIn: Boolean(user),
       entitlements: user ? await getActiveEntitlements(env, user.id) : [],

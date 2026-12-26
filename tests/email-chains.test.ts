@@ -17,6 +17,7 @@ import {
   type LetterKey,
 } from '../server/email-chains';
 import { setCatalogForTests, type Catalog } from '../server/catalog';
+import { duration } from '../server/pages/i18n';
 import { PROGRAM_REVIEWS } from '../server/pages/reviews';
 import type { Env } from '../server/env';
 import fixture from './fixtures/catalog.json';
@@ -152,13 +153,13 @@ const recipeKey = (n: number) => `lead-recipe:${recipeOrder()[n].slug}`;
  */
 const weekOne = (first = 'lead-1', story = 'lead-2', firstAt = T0 + 25 * HOUR): Record<string, number> => ({
   [first]: firstAt,
-  [recipeKey(0)]: T0 + 49 * HOUR,
-  // с 26.12.2026 письмо о программе стоит третьим: четыре письма о ней подряд роли теста не выдерживали
-  'lead-3': T0 + 73 * HOUR,
-  [story]: T0 + 97 * HOUR,
-  'lead-review': T0 + 121 * HOUR,
-  'lead-faq': T0 + 145 * HOUR,
-  'lead-4': T0 + 169 * HOUR,
+  // с 26.12.2026 письма идут через день (дни 1, 3, 5, 7, 9, 11, 13), письмо о программе стоит третьим
+  [recipeKey(0)]: T0 + 73 * HOUR,
+  'lead-3': T0 + 121 * HOUR,
+  [story]: T0 + 169 * HOUR,
+  'lead-review': T0 + 217 * HOUR,
+  'lead-faq': T0 + 265 * HOUR,
+  'lead-4': T0 + 313 * HOUR,
 });
 
 const subjectOf = (letter: LetterKey, locale: 'ru' | 'en' = 'ru') =>
@@ -207,7 +208,7 @@ describe('письма после бесплатной тренировки (lea
   it('пришедшей за тренировкой первые два письма свои, про тренировку; дальше общие о программе', async () => {
     setCatalogForTests(withFreeWorkout());
     const u = await workoutLead(T0);
-    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     expect(await logged(u.id)).toEqual(weekOne('lead-1-workout', 'lead-2-workout'));
     expect(sent[0].subject).toBe('Твоя бесплатная тренировка ждёт в кабинете');
     expect(sent[0].text).toContain('«Тренировка для ягодиц»');
@@ -215,7 +216,7 @@ describe('письма после бесплатной тренировки (lea
     expect(sent[0].text).toContain('стена для опоры');
     // Кнопка ведёт сразу на тренировку в кабинете; метка письма стоит до решётки
     expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
-    // Третий день: письмо о программе; четвёртый: история Лили без ссылки на статью о животе после родов
+    // Пятый день: письмо о программе; седьмой: история Лили без ссылки на статью о животе после родов
     expect(sent[2].subject).toBe(subjectOf('lead-3'));
     expect(sent[3].subject).toBe(subjectOf('lead-2'));
     expect(sent[3].text).not.toContain('/articles/');
@@ -279,14 +280,14 @@ describe('письма после бесплатной тренировки (lea
     const u = await lead(T0);
     await run(T0 + DAY + 60);
     await env.DB.prepare('UPDATE users SET lead_video = ? WHERE id = ?').bind('free-02', u.id).run();
-    // Окно первого письма открыто до 4-го дня, но одно первое письмо она уже получила: на второй день идёт рецепт
-    await run(T0 + 2 * DAY + 120);
+    // Окно первого письма открыто до 4-го дня, но одно первое письмо она уже получила: на третий день идёт рецепт
+    await run(T0 + 3 * DAY + 120);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1', recipeKey(0)]);
-    await run(T0 + 3 * DAY + 180);
+    await run(T0 + 5 * DAY + 180);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1', recipeKey(0), 'lead-3']);
-    await run(T0 + 4 * DAY + 240);
+    await run(T0 + 7 * DAY + 240);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1', recipeKey(0), 'lead-3', 'lead-2-workout']);
-    for (let d = 5; d <= 9; d++) await run(T0 + d * DAY + 300);
+    for (let d = 8; d <= 15; d++) await run(T0 + d * DAY + 300);
     const keys = Object.keys(await logged(u.id));
     expect(keys).not.toContain('lead-1-workout');
     expect(keys).not.toContain('lead-2');
@@ -333,7 +334,7 @@ describe('письма после бесплатного урока (lead-*)', (
   it('лид, который не ввёл код из письма, получает все письма в те же дни', async () => {
     const u = await lead(T0, { verified: false });
     expect(await run(T0 + 23 * HOUR)).toEqual({ sent: 0, failed: 0 });
-    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     expect(await logged(u.id)).toEqual(weekOne());
     expect(sent).toHaveLength(7);
     for (const s of sent) expect(s.to).toEqual([u.email]);
@@ -344,7 +345,7 @@ describe('письма после бесплатного урока (lead-*)', (
   it('не ввела код и пришла за тренировкой: два письма о тренировке, остальные общие', async () => {
     setCatalogForTests(withFreeWorkout());
     const u = await workoutLead(T0, { verified: false });
-    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout', recipeKey(0), 'lead-3', 'lead-2-workout', 'lead-review', 'lead-faq', 'lead-4']);
   });
 
@@ -356,11 +357,12 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
   });
 
-  it('не вошла по коду: письма недели после первого напоминают о бесплатном видео в кабинете; вошедшей и в рецепте второй недели напоминания нет', async () => {
+  it('не вошла по коду: письма первых двух недель после первого начинаются с напоминания о её бесплатном видео; вошедшей и в рецепте третьей недели напоминания нет', async () => {
     const out = await lead(T0, { verified: false });
     const inside = await lead(T0);
-    for (let h = 1; h <= 15 * 24; h += 12) await run(T0 + h * HOUR);
-    const reminder = 'Твоё бесплатное видео ещё не открыто. Войди по своей почте, на неё придёт код: ';
+    for (let h = 1; h <= 22 * 24; h += 12) await run(T0 + h * HOUR);
+    const lesson = fixture.categories.find((c) => c.free)!.videos[0];
+    const reminder = `Твоё бесплатное видео «${lesson.title.ru}» (${duration(lesson.durationSec ?? 0, 'ru')}) ещё не открыто. Войди по своей почте, на неё придёт код: `;
     const recipes = recipeOrder();
     const reminded = sent.filter((x) => x.to[0] === out.email && x.text.includes(reminder)).map((x) => x.subject);
     // первое письмо само ведёт к видео, у письма с историей своя строка («по-прежнему ждёт»)
@@ -372,9 +374,10 @@ describe('письма после бесплатного урока (lead-*)', (
       subjectOf('lead-4'),
     ]);
     const about = sent.find((x) => x.to[0] === out.email && x.subject === subjectOf('lead-3'))!;
-    expect(about.text).toContain(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3\n`);
+    // напоминание стоит первой строкой письма и ведёт прямо к видео
+    expect(about.text.startsWith(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3#/v/${lesson.id}\n\n`)).toBe(true);
     expect(about.html.replace(/\u00a0/g, ' ')).toContain('на неё придёт код: <a class="lm-link" href="');
-    // рецепт второй недели пришёл, но уже без напоминания
+    // рецепт третьей недели пришёл, но уже без напоминания
     expect(sent.some((x) => x.to[0] === out.email && x.subject === `Рецепт от Лили: ${recipes[1].title.ru}`)).toBe(true);
     expect(sent.filter((x) => x.to[0] === inside.email && x.text.includes(reminder))).toEqual([]);
   });
@@ -388,7 +391,7 @@ describe('письма после бесплатного урока (lead-*)', (
     setCatalogForTests(c);
     const lesson = await lead(T0);
     const workout = await workoutLead(T0);
-    for (let h = 1; h <= 4 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 6 * 24; h += 12) await run(T0 + h * HOUR);
     const about = (email: string) => sent.find((x) => x.to[0] === email && x.subject === subjectOf('lead-3'))!.text.replace(/\u00a0/g, ' ');
     expect(about(lesson.email)).toContain('Это программа для ягодиц, не восстановительная.\n');
     expect(about(lesson.email)).toContain(
@@ -397,7 +400,7 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(about(workout.email)).not.toContain('не восстановительная');
     expect(about(workout.email)).not.toContain('скоро откроется');
     // письмо с отзывом Карины (она пишет о восстановлении после родов) и ценой: та же оговорка, только пришедшим за уроком
-    for (let h = 4 * 24 + 12; h <= 8 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 6 * 24 + 12; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     const price = (email: string) => sent.find((x) => x.to[0] === email && x.subject === subjectOf('lead-4'))!.text.replace(/\u00a0/g, ' ');
     expect(price(lesson.email)).toContain('Превью можно посмотреть бесплатно.\n\nЭто программа для ягодиц, не восстановительная.\n');
     expect(price(workout.email)).not.toContain('не восстановительная');
@@ -407,7 +410,7 @@ describe('письма после бесплатного урока (lead-*)', (
     const u = await lead(T0, { verified: false });
     await run(T0 + DAY + 60);
     await env.DB.prepare('UPDATE users SET verified_at = ? WHERE id = ?').bind(T0 + 2 * DAY, u.id).run();
-    for (let h = 49; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 49; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     expect(await logged(u.id)).toEqual(weekOne('lead-1', 'lead-2', T0 + DAY + 60));
   });
 
@@ -418,9 +421,9 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(sent).toHaveLength(0);
   });
 
-  it('первую неделю письмо каждый день: урок, рецепт, программа, история, отзыв, вопросы, отзыв с ценой; каждое один раз', async () => {
+  it('первые две недели письмо через день: урок, рецепт, программа, история, отзыв, вопросы, отзыв с ценой; каждое один раз', async () => {
     const u = await lead(T0);
-    for (let h = 1; h <= 13 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
     expect(await logged(u.id)).toEqual(weekOne());
     const first = recipeOrder()[0];
     expect(sent.map((s) => s.subject)).toEqual([
@@ -440,15 +443,15 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(sent[6].text).toContain('€39');
   });
 
-  it('после первой недели раз в неделю рецепт: на 14, 21 и 28 день, каждый раз новый', async () => {
+  it('после первых двух недель раз в неделю рецепт: на 21, 28 и 35 день, каждый раз новый', async () => {
     const u = await lead(T0);
-    for (let h = 1; h <= 30 * 24; h += 12) await run(T0 + h * HOUR);
+    for (let h = 1; h <= 37 * 24; h += 12) await run(T0 + h * HOUR);
     const log = await logged(u.id);
     expect(log).toEqual({
       ...weekOne(),
-      [recipeKey(1)]: T0 + (14 * 24 + 1) * HOUR,
-      [recipeKey(2)]: T0 + (21 * 24 + 1) * HOUR,
-      [recipeKey(3)]: T0 + (28 * 24 + 1) * HOUR,
+      [recipeKey(1)]: T0 + (21 * 24 + 1) * HOUR,
+      [recipeKey(2)]: T0 + (28 * 24 + 1) * HOUR,
+      [recipeKey(3)]: T0 + (35 * 24 + 1) * HOUR,
     });
     expect(new Set(sent.map((s) => s.subject)).size).toBe(10);
   });
@@ -458,9 +461,10 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(new Set(order.map((r) => r.slug)).size).toBe(order.length);
     expect(order.length).toBeGreaterThanOrEqual(20);
     expect(new Set(order.slice(0, 4).map((r) => r.group)).size).toBe(4);
-    // Последний рецепт уходит на неделе с номером «сколько рецептов»; лиду старше этого не уходит ничего
-    await lead(T0 - (7 * order.length + 4) * DAY);
-    const last = await lead(T0 - 7 * order.length * DAY - HOUR);
+    // Последний рецепт уходит на неделе с номером «сколько рецептов плюс одна» (рецепты идут с третьей недели);
+    // лиду старше этого не уходит ничего
+    await lead(T0 - (7 * (order.length + 1) + 4) * DAY);
+    const last = await lead(T0 - 7 * (order.length + 1) * DAY - HOUR);
     await run(T0);
     expect(sent).toHaveLength(1);
     expect(Object.keys(await logged(last.id))).toEqual([recipeKey(order.length - 1)]);
@@ -514,15 +518,15 @@ describe('письма после бесплатного урока (lead-*)', (
   });
 
   it('письмо с закрытым окном не уходит: старому лиду не уходят письма первой недели, только рецепт своей недели', async () => {
-    // Лид 30 дней назад: первая неделя давно прошла, открыто окно рецепта 28-го дня
+    // Лид 30 дней назад: первые две недели давно прошли, открыто окно рецепта 28-го дня (второй еженедельный)
     const old = await lead(T0 - 30 * DAY);
-    // Лид 5,5 дня назад: окна урока и рецепта закрылись (на 4-й и 5-й день), открыты программа, история и отзыв;
-    // раньше всех закроется окно письма о программе
-    const recent = await lead(T0 - 5.5 * DAY);
-    // Лид 11 дней назад: первая неделя кончилась, до рецепта 14-го дня ещё три дня
-    const between = await lead(T0 - 11 * DAY);
+    // Лид 7,5 дня назад: окна урока и рецепта закрылись (на 4-й и 6-й день), открыты программа и история;
+    // раньше закроется окно письма о программе
+    const recent = await lead(T0 - 7.5 * DAY);
+    // Лид 17 дней назад: первые две недели кончились, до рецепта 21-го дня ещё четыре дня
+    const between = await lead(T0 - 17 * DAY);
     await run(T0);
-    expect(Object.keys(await logged(old.id))).toEqual([recipeKey(3)]);
+    expect(Object.keys(await logged(old.id))).toEqual([recipeKey(2)]);
     expect(Object.keys(await logged(recent.id))).toEqual(['lead-3']);
     expect(await logged(between.id)).toEqual({});
   });
@@ -558,11 +562,12 @@ describe('письма после бесплатного урока (lead-*)', (
     for (const cat of c.categories) if (!cat.free) cat.salesPaused = true;
     setCatalogForTests(c);
     const u = await lead(T0);
-    // 5,5 дня: открыты окна письма о программе (закроется раньше) и истории Лили. Купить нечего: уходит только история
-    await run(T0 + 5.5 * DAY);
-    expect(Object.keys(await logged(u.id))).toEqual(['lead-2']);
+    // 7,5 дня: открыты окна письма о программе (закроется раньше) и истории Лили. Купить нечего: уходит только история
     await run(T0 + 7.5 * DAY);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-2']);
     await run(T0 + 9.5 * DAY);
+    await run(T0 + 11.5 * DAY);
+    await run(T0 + 13.5 * DAY);
     expect(sent).toHaveLength(1);
   });
 });

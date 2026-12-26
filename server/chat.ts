@@ -142,6 +142,8 @@ function resolveCode(code: string, ctx: ChatContext): ChatAction | null {
       // free:КОД_ПРОГРАММЫ: бесплатная тренировка этой программы на своей странице. Код не назван или у программы
       // такой тренировки нет: бесплатный урок. Старое окно чата поле path не знает и ведёт на урок, как раньше.
       const trial = rawSlug && cat ? freeWorkoutOf(cat) : null;
+      // Человек уже на странице этой тренировки: кнопка на эту же страницу ему не нужна
+      if (trial && ctx.page === 'free' && ctx.program?.slug === cat?.slug) return null;
       if (trial) return { kind: 'free', path: trial.page };
       return freeLessonReady() ? { kind: 'free' } : null;
     }
@@ -279,7 +281,11 @@ export function contextPrompt(ctx: ChatContext): string {
       : 'на странице программы',
     programs: 'на странице со списком программ',
     account: 'в личном кабинете',
-    free: 'на странице бесплатного урока',
+    // /free/<программа>/: страница бесплатной тренировки-пробы; форма с email на ней же (роль теста получала отсюда
+    // кнопку «Бесплатный урок», которая уводила на урок о диастазе)
+    free: ctx.program
+      ? `на странице бесплатной тренировки программы «${ctx.program.title.ru}» (код ${ctx.program.slug}). Форма с email стоит на этой же странице: кнопки free и free:${ctx.program.slug} не ставь, пока человек сам не спросит, что ещё есть бесплатного`
+      : 'на странице бесплатного урока',
     other: 'на сайте',
   };
   const lines = [
