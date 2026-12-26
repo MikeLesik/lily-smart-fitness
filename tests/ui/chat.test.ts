@@ -135,6 +135,29 @@ async function ask(question: string): Promise<void> {
   await flush();
 }
 
+describe('кнопка бесплатной тренировки под ответом', () => {
+  it('ведёт на страницу тренировки и названа тренировкой; без адреса и с чужим адресом это урок на /free/', async () => {
+    const stream = new Stream();
+    fakeApi({ chat: [stream] });
+    await boot();
+    await open();
+    await ask('Есть бесплатная тренировка?');
+    stream.event({
+      type: 'done',
+      text: 'Есть.',
+      actions: [{ kind: 'free', path: '/free/glutes/' }, { kind: 'free' }, { kind: 'free', path: 'https://example.com/free/x/' }],
+    });
+    stream.end();
+    await flush(50);
+    const row = buttons(last());
+    expect(row.map((b) => [text(b), b.getAttribute('href')])).toEqual([
+      ['Бесплатная тренировка', '/free/glutes/'],
+      ['Бесплатный урок', '/free/'],
+      ['Бесплатный урок', '/free/'],
+    ]);
+  });
+});
+
 describe('кнопка в углу экрана', () => {
   const launcher = () => $('.chat-launcher');
 

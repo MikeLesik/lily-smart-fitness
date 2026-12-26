@@ -8,13 +8,21 @@
       "and": "и",
       "workoutLanguageSubtitles": "",
       "workoutLanguage": "",
-      "recipeOffer": "А если хочешь заниматься с Лилей дома, загляни в программу «{program}».",
+      "recipeOffer": {
+        "text": "А если хочешь заниматься с Лилей дома, загляни в программу «{program}»:",
+        "link": "смотреть программу",
+        "href": "/programs/{programSlug}/"
+      },
       "unopened": {
-        "text": "Бесплатное видео ждёт тебя в кабинете:",
-        "link": "открыть",
+        "text": "Твоё бесплатное видео ещё не открыто. Войди по своей почте, на неё придёт код:",
+        "link": "войти",
         "href": "/account/"
       },
-      "soonProgram": "Программа «{program}» скоро откроется: на её странице на сайте можно оставить почту, пришлём письмо о старте."
+      "soonProgram": {
+        "text": "Программа «{soon}» скоро откроется:",
+        "link": "оставить почту",
+        "href": "/programs/{soonSlug}/#wait"
+      }
     },
     "en": {
       "unsubscribe": "Unsubscribe",
@@ -23,13 +31,21 @@
       "and": "and",
       "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
       "workoutLanguage": "The workout is in Russian.",
-      "recipeOffer": "And if you would like to train with Lily at home, have a look at “{program}”.",
+      "recipeOffer": {
+        "text": "And if you would like to train with Lily at home, have a look at “{program}”:",
+        "link": "see the program",
+        "href": "/en/programs/{programSlug}/"
+      },
       "unopened": {
-        "text": "Your free video is waiting in your account:",
-        "link": "open it",
+        "text": "You have not opened your free video yet. Sign in with your email and we will send you a code:",
+        "link": "sign in",
         "href": "/en/account/"
       },
-      "soonProgram": "“{program}” opens soon: leave your email on its page on the site and we will write when it starts."
+      "soonProgram": {
+        "text": "“{soon}” opens soon:",
+        "link": "leave your email",
+        "href": "/en/programs/{soonSlug}/#wait"
+      }
     }
   },
   "lead-1": {
@@ -98,8 +114,7 @@
         "Сегодня рецепт от Лили.",
         "{intro}",
         "Понадобится: {ingredients}.",
-        "Шаги приготовления на сайте.",
-        "{offer}"
+        "Шаги приготовления на сайте."
       ],
       "imageAfter": 2,
       "button": {
@@ -114,8 +129,7 @@
         "Today, a recipe from Lily.",
         "{intro}",
         "You will need: {ingredients}.",
-        "The steps are on the site.",
-        "{offer}"
+        "The steps are on the site."
       ],
       "imageAfter": 2,
       "button": {
@@ -306,7 +320,8 @@
         "Карина занималась с Лилей дома. Вот её отзыв:",
         "«Я родила всего 6 месяцев назад. Пока ещё нет нормального сна, зачастую в тарелке хаос, времени идти в спортзал нет, поэтому я доверилась Лиле и её домашним тренировкам. Я ещё не в самой своей лучшей форме, но промежуточный результат очень мне нравится и даёт мотивацию продолжать: я уже могу надеть старые джинсы и чувствовать себя уверенно. Рада, что решилась на эти тренировки всего по 20 минут.»",
         "Карина, Краснодар",
-        "Если захочешь заниматься с Лилей дома, программа «{program}» стоит {price}, {access}. Превью можно посмотреть бесплатно."
+        "Если захочешь заниматься с Лилей дома, программа «{program}» стоит {price}, {access}. Превью можно посмотреть бесплатно.",
+        "{caution}"
       ],
       "button": {
         "text": "Смотреть программу",
@@ -320,7 +335,8 @@
         "Karina trained with Lily at home. Here is her review:",
         "“I gave birth just 6 months ago. I still don’t get proper sleep, my plate is often chaos and there is no time for the gym, so I trusted Lily and her home workouts. I’m not in my best shape yet, but I really like the result so far and it keeps me going: I can already wear my old jeans and feel confident. I’m glad I went for these workouts, just 20 minutes each.”",
         "Karina, Krasnodar",
-        "If you would like to train with Lily at home, “{program}” costs {price}, {access}. You can watch the preview for free."
+        "If you would like to train with Lily at home, “{program}” costs {price}, {access}. You can watch the preview for free.",
+        "{caution}"
       ],
       "button": {
         "text": "See the program",

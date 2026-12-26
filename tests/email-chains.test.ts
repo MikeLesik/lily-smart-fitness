@@ -360,7 +360,7 @@ describe('письма после бесплатного урока (lead-*)', (
     const out = await lead(T0, { verified: false });
     const inside = await lead(T0);
     for (let h = 1; h <= 15 * 24; h += 12) await run(T0 + h * HOUR);
-    const reminder = 'Бесплатное видео ждёт тебя в кабинете: ';
+    const reminder = 'Твоё бесплатное видео ещё не открыто. Войди по своей почте, на неё придёт код: ';
     const recipes = recipeOrder();
     const reminded = sent.filter((x) => x.to[0] === out.email && x.text.includes(reminder)).map((x) => x.subject);
     // первое письмо само ведёт к видео, у письма с историей своя строка («по-прежнему ждёт»)
@@ -373,7 +373,7 @@ describe('письма после бесплатного урока (lead-*)', (
     ]);
     const about = sent.find((x) => x.to[0] === out.email && x.subject === subjectOf('lead-3'))!;
     expect(about.text).toContain(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3\n`);
-    expect(about.html.replace(/\u00a0/g, ' ')).toContain('Бесплатное видео ждёт тебя в кабинете: <a class="lm-link" href="');
+    expect(about.html.replace(/\u00a0/g, ' ')).toContain('на неё придёт код: <a class="lm-link" href="');
     // рецепт второй недели пришёл, но уже без напоминания
     expect(sent.some((x) => x.to[0] === out.email && x.subject === `Рецепт от Лили: ${recipes[1].title.ru}`)).toBe(true);
     expect(sent.filter((x) => x.to[0] === inside.email && x.text.includes(reminder))).toEqual([]);
@@ -390,11 +390,17 @@ describe('письма после бесплатного урока (lead-*)', (
     const workout = await workoutLead(T0);
     for (let h = 1; h <= 4 * 24; h += 12) await run(T0 + h * HOUR);
     const about = (email: string) => sent.find((x) => x.to[0] === email && x.subject === subjectOf('lead-3'))!.text.replace(/\u00a0/g, ' ');
+    expect(about(lesson.email)).toContain('Это программа для ягодиц, не восстановительная.\n');
     expect(about(lesson.email)).toContain(
-      'Это программа для ягодиц, не восстановительная. Программа «Послеродовое восстановление» скоро откроется: на её странице на сайте можно оставить почту, пришлём письмо о старте.',
+      `Программа «Послеродовое восстановление» скоро откроется: ${ORIGIN}/programs/postpartum/?utm_source=email&utm_medium=chain&utm_campaign=lead-3#wait`,
     );
     expect(about(workout.email)).not.toContain('не восстановительная');
     expect(about(workout.email)).not.toContain('скоро откроется');
+    // письмо с отзывом Карины (она пишет о восстановлении после родов) и ценой: та же оговорка, только пришедшим за уроком
+    for (let h = 4 * 24 + 12; h <= 8 * 24; h += 12) await run(T0 + h * HOUR);
+    const price = (email: string) => sent.find((x) => x.to[0] === email && x.subject === subjectOf('lead-4'))!.text.replace(/\u00a0/g, ' ');
+    expect(price(lesson.email)).toContain('Превью можно посмотреть бесплатно.\n\nЭто программа для ягодиц, не восстановительная.\n');
+    expect(price(workout.email)).not.toContain('не восстановительная');
   });
 
   it('вошла по коду после первого письма: остальные идут в свои дни, как и без входа', async () => {
@@ -475,11 +481,11 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(ru.html.replace(/\u00a0/g, ' ')).toContain(`alt="${first.title.ru}"`);
     // состав стоит в самом письме, цена программы в нём не повторяется (она есть в письмах о программе)
     expect(ru.text).toContain(`Понадобится: ${first.ingredients[0].items.ru.join('; ')}`);
-    expect(ru.text).toContain('загляни в программу «Сильные ягодицы».');
+    expect(ru.text).toContain(`загляни в программу «Сильные ягодицы»: ${ORIGIN}/programs/yagodicy/?utm_source=email&utm_medium=chain&utm_campaign=lead-recipe`);
     expect(ru.text).not.toContain('€');
     expect(en.text).toContain(first.intro.en);
     expect(en.text).toContain(`${ORIGIN}/en/recipes/${first.slug}/?utm_source=email&utm_medium=chain&utm_campaign=lead-recipe`);
-    expect(en.text).toContain('have a look at “Strong glutes”.');
+    expect(en.text).toContain(`have a look at “Strong glutes”: ${ORIGIN}/en/programs/yagodicy/?utm_source=email&utm_medium=chain&utm_campaign=lead-recipe`);
     expect(en.text).not.toContain('€');
   });
 

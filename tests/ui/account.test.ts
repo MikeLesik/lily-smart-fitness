@@ -413,7 +413,8 @@ describe('профиль: галочка «Письма от Лили»', () => 
   it('строка с галочкой и пояснением; состояние из /api/me', async () => {
     await boot(FakeServer.with(withConsent(true), catalog()), { hash: '#/profile' });
     expect(text($('.cab-consent'))).toBe('Письма от Лили: советы и новости программ');
-    expect(text($('#consent-note'))).toBe('Код входа и письмо о покупке приходят всегда');
+    // галочка в профиле выключает только советы: об этом и сказано под ней (роль F4 путала её с отпиской из письма)
+    expect(text($('#consent-note'))).toBe('Галочка отключает только советы и рецепты. Код входа, письмо о покупке и письма о твоей программе от неё не зависят.');
     expect(box().checked).toBe(true);
     expect(box().getAttribute('aria-describedby')).toBe('consent-note');
     expect($('#consent-error')?.hasAttribute('hidden')).toBe(true);
@@ -425,7 +426,7 @@ describe('профиль: галочка «Письма от Лили»', () => 
   it('английский кабинет', async () => {
     await boot(FakeServer.with(withConsent(false), catalog()), { lang: 'en', hash: '#/profile' });
     expect(text($('.cab-consent'))).toBe('Emails from Lily: tips and program news');
-    expect(text($('#consent-note'))).toBe('Your sign-in code and purchase email always arrive');
+    expect(text($('#consent-note'))).toBe('This switches off tips and recipes only. Your sign-in code, purchase email and emails about your program do not depend on it.');
   });
 
   it('нажатие шлёт POST /api/consent; галочка стоит так, как ответил сервер', async () => {

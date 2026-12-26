@@ -67,6 +67,8 @@ export function renderRecipesIndex(lang: Lang): string {
     })
     .join('');
 
+  // дорога к бесплатной тренировке есть и в списке рецептов, не только на странице рецепта
+  const indexTrial = featuredFreeWorkout();
   const body =
     `<section class="prg-intro rcp-intro" aria-labelledby="rcp-title">` +
     `<h1 class="prg-title prg-title--index" id="rcp-title">${esc(t.recipesTitle)}</h1>` +
@@ -78,6 +80,9 @@ export function renderRecipesIndex(lang: Lang): string {
     `<p class="prg-lead">${esc(t.recipeChannelText)}</p>` +
     `<div class="prg-actions rcp-actions">` +
     channelLink(t.recipeChannelButton, 'btn-primary') +
+    (indexTrial
+      ? `<a class="cab-secondary" href="${t.prefix}${esc(indexTrial.page)}">${esc(fmt(t.heroFree, { length: duration(indexTrial.video.durationSec ?? 0, lang) }))}</a>`
+      : '') +
     `<a class="cab-secondary" href="${t.prefix}/programs/">${esc(t.recipeCtaButton)}</a>` +
     `</div>` +
     `</section>`;

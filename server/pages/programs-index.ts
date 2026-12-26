@@ -1,6 +1,6 @@
-import { accessTerm, hasEnglishSubtitles, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, featuredFreeWorkout, hasEnglishSubtitles, isComingSoon, isVideoReady, paidCategories, publishedCategories, type CatalogCategory } from '../catalog';
 import { esc, picture } from './html';
-import { SITE, STRINGS, accessText, fmt, formatPrice, loc, plural, priceRiseNote, priceWasHtml, type Lang } from './i18n';
+import { SITE, STRINGS, accessText, duration, fmt, formatPrice, loc, plural, priceRiseNote, priceWasHtml, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
 import { buyButton, bundleDeal, countMeta, coverOf } from './program';
 
@@ -100,11 +100,24 @@ export function renderProgramsIndex(lang: Lang): string {
     // Тема урока это описание его видео: подзаголовок раздела описывает весь раздел (урок и тренировку)
     const lesson = free.videos.find((v) => !v.preview && isVideoReady(v));
     const sub = (loc(lesson?.description, lang) || loc(free.subtitle, lang)).trim().replace(/\.$/, '');
+    const trial = featuredFreeWorkout();
     body +=
       `<section class="prg-section prg-free" aria-labelledby="prg-free-title">` +
       `<h2 class="prg-h2" id="prg-free-title">${esc(t.freeTitle)}</h2>` +
-      `<p class="prg-lead">${esc(sub ? fmt(t.freeText, { subtitle: lowerFirst(sub) }) : t.freeTextNoSubtitle)}</p>` +
-      `<div class="prg-actions"><a class="cab-secondary" href="${t.prefix}/free/">${esc(t.freeButton)}</a></div>` +
+      `<p class="prg-lead">${esc(
+        sub
+          ? trial
+            ? fmt(t.freeTextWorkout, { workout: loc(trial.video.title, lang), subtitle: lowerFirst(sub) })
+            : fmt(t.freeText, { subtitle: lowerFirst(sub) })
+          : t.freeTextNoSubtitle,
+      )}</p>` +
+      `<div class="prg-actions">` +
+      // пришедшей за ягодицами урок о животе после родов не по теме: первой стоит бесплатная тренировка программы
+      (trial
+        ? `<a class="cab-secondary" href="${t.prefix}${esc(trial.page)}">${esc(fmt(t.heroFree, { length: duration(trial.video.durationSec ?? 0, lang) }))}</a>`
+        : '') +
+      `<a class="cab-secondary" href="${t.prefix}/free/">${esc(t.freeButton)}</a>` +
+      `</div>` +
       `</section>`;
   }
 
