@@ -188,6 +188,10 @@ interface CommonText {
   workoutLanguage: string;
   /** Последний абзац письма с рецептом: о программе, которую сейчас можно купить ({program} {price} {access}). */
   recipeOffer: string;
+  /** Напоминание о бесплатном видео тем, кто оставил почту и ни разу не вошёл по коду: строка со ссылкой перед кнопкой. */
+  unopened: { text: string; link: string; href: string };
+  /** О программе, которая «Скоро» ({program}): конец оговорки в письме о программе у пришедших за уроком. */
+  soonProgram: string;
 }
 
 const TEXTS = texts as unknown as Record<LetterKey, Record<Lang, LetterText>> & { _common: Record<Lang, CommonText> };
@@ -296,9 +300,14 @@ function programVars(cat: CatalogCategory, l: Lang): Record<string, string> {
   return { program: loc(cat.title, l), slug: cat.slug };
 }
 
-function lead3Vars(cat: CatalogCategory, l: Lang): Record<string, string> {
+function lead3Vars(cat: CatalogCategory, l: Lang, lesson: boolean): Record<string, string> {
   const ready = readyMainVideos(cat);
+  // Пришла за уроком о диастазе, а письмо о другой программе: её оговорка из каталога и программа, которая «Скоро»
+  // (лист ожидания на её странице). Пришедшей за тренировкой для ягодиц абзац не нужен, он пустой и пропадает.
+  const soon = paidCategories().find((c) => c.slug !== cat.slug && findSellable(c.slug)?.comingSoon === true);
+  const caution = [loc(cat.caution, l).trim(), soon ? fmt(TEXTS._common[l].soonProgram, { program: loc(soon.title, l) }) : ''].filter(Boolean).join(' ');
   return {
+    caution: lesson ? caution : '',
     ...programVars(cat, l),
     count: workouts(mainVideos(cat).length, l),
     open: fmt(plural(ready.length, STRINGS[l].openForms, l), { n: ready.length }),
@@ -450,7 +459,8 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
     case 'lead-recipe':
       return recipeVars(recipeOrder()[0], leadProgram(), locale);
     case 'lead-3':
-      return lead3Vars(cat, locale);
+      // пробное письмо показывает вариант с оговоркой (как у пришедшей за уроком)
+      return lead3Vars(cat, locale, true);
     case 'lead-4':
       return lead4Vars(cat, locale);
     case 'lead-review':
@@ -521,7 +531,7 @@ function leadVars(letter: LetterKey, workout: CatalogVideo | null, program: Cata
     case 'lead-1-workout':
       return freeWorkoutVars(workout!, l);
     case 'lead-3':
-      return lead3Vars(program!, l);
+      return lead3Vars(program!, l, !workout);
     case 'lead-4':
       return lead4Vars(program!, l);
     case 'lead-review':
@@ -568,10 +578,13 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
     const workout = freeWorkout(r.lead_video);
     // Выключатель LEAD_NEEDS_VERIFIED: при true не вошедшей по коду уходит только первое письмо
     const onlyFirst = LEAD_NEEDS_VERIFIED && r.verified_at === null;
-    const recipeLetter = (n: number, end: number) => {
+    // Ни разу не вошла по коду: письма недели после первого напоминают о бесплатном видео (строка перед кнопкой).
+    // Первое письмо само о видео; рецепты следующих недель идут без напоминания.
+    const unopened: Record<string, string> = r.verified_at === null ? { unopened: '1' } : {};
+    const recipeLetter = (n: number, end: number, extra: Record<string, string> = {}) => {
       const recipe = order[n];
       const key = recipe && `lead-recipe:${recipe.slug}`;
-      if (key && !sent.has(key)) out.push(candidate(r, 'lead-recipe', key, end, recipeVars(recipe, program, l)));
+      if (key && !sent.has(key)) out.push(candidate(r, 'lead-recipe', key, end, { ...recipeVars(recipe, program, l), ...extra }));
     };
 
     for (const slot of LEAD_WEEK) {
@@ -581,13 +594,13 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
       if (slot.program && !program) continue;
       if (onlyFirst && slot.letter !== 'lead-1') continue;
       if (slot.letter === 'lead-recipe') {
-        recipeLetter(0, end);
+        recipeLetter(0, end, unopened);
         continue;
       }
       // Письмо этого дня у женщины одно: общее или о тренировке
       if (sent.has(slot.letter) || (slot.twin && sent.has(slot.twin))) continue;
       const letter = workout && slot.twin ? slot.twin : slot.letter;
-      out.push(candidate(r, letter, letter, end, leadVars(letter, workout, program, l)));
+      out.push(candidate(r, letter, letter, end, { ...leadVars(letter, workout, program, l), ...(slot.day === 1 ? {} : unopened) }));
     }
 
     // После первой недели: неделя 2 (14-й день) = рецепт 1, неделя 3 = рецепт 2…
@@ -881,9 +894,11 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const image = t.imageAfter ? vars.image : '';
   if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, [t.signature ?? '', t.sentFrom ?? ''], c.unsubscribe, unsubscribeUrl);
 
-  const alsoHref = t.also ? withUtm(`${origin}${fill(t.also.href)}`, letter) : '';
+  // Своя вторая ссылка письма или напоминание о бесплатном видео не вошедшей по коду (подстановка unopened)
+  const also = t.also ?? (vars.unopened ? c.unopened : undefined);
+  const alsoHref = also ? withUtm(`${origin}${fill(also.href)}`, letter) : '';
   const text =
-    `${paragraphs.join('\n\n')}\n\n${t.also ? `${t.also.text} ${alsoHref}\n\n` : ''}${t.button.text}: ${href}\n\n` +
+    `${paragraphs.join('\n\n')}\n\n${also ? `${also.text} ${alsoHref}\n\n` : ''}${t.button.text}: ${href}\n\n` +
     `${c.help} ${TELEGRAM}\n\n${c.unsubscribe}: ${unsubscribeUrl}\n`;
   const html = letterShell(
     locale,
@@ -896,8 +911,8 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
           ? [row('padding-top:18px;', `<img src="${esc(origin + image)}" width="432" alt="${esc(vars.imageAlt ?? '')}" style="display:block;width:100%;max-width:432px;height:auto;border:0;border-radius:8px;">`)]
           : []),
       ]),
-      ...(t.also
-        ? [row(`padding-top:12px;${TEXT_STYLE}`, `${esc(t.also.text)} <a class="lm-link" href="${esc(alsoHref)}" style="color:#6B7B5E;">${esc(t.also.link)}</a>`)]
+      ...(also
+        ? [row(`padding-top:12px;${TEXT_STYLE}`, `${esc(also.text)} <a class="lm-link" href="${esc(alsoHref)}" style="color:#6B7B5E;">${esc(also.link)}</a>`)]
         : []),
       // под кнопкой сразу разделитель и строка помощи: нижний отступ кнопки меньше обычного
       buttonRow(esc(href), esc(t.button.text), '26px 0 6px'),

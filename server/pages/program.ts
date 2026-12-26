@@ -8,7 +8,7 @@ import {
   coverSmall,
   freeWorkoutOf,
   hasEnglishSubtitles,
-  hasFreeLesson,
+  freeLessonVideo,
   isBundleComingSoon,
   isComingSoon,
   isMainVideo,
@@ -623,6 +623,7 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   const title = loc(cat.title, lang);
   const price = formatPrice(cat.price, lang);
+  const lesson = freeLessonVideo();
   return (
     `<section class="prg-section prg-buy prg-buy--soon" id="buy" aria-labelledby="prg-buy-title">` +
     `<div class="prg-buy-box">` +
@@ -637,8 +638,10 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
     `<p class="prg-wait-msg" role="status" aria-live="polite" hidden></p>` +
     `</form>` +
     // Пока программа закрыта, есть чем заняться сейчас: бесплатный урок (роль теста ушла с этой страницы ни с чем)
-    (hasFreeLesson()
-      ? `<p class="prg-note prg-soon-free">${esc(t.soonFree).replace('{link}', `<a href="${t.prefix}/free/">${esc(t.soonFreeLink)}</a>`)}</p>`
+    (lesson
+      ? `<p class="prg-note prg-soon-free">${esc(
+          t.soonFree.replace('{title}', loc(lesson.title, lang)).replace('{length}', duration(lesson.durationSec ?? 0, lang)),
+        ).replace('{link}', `<a href="${t.prefix}/free/">${esc(t.soonFreeLink)}</a>`)}</p>`
       : '') +
     `<div class="prg-actions">` +
     `<a class="cab-secondary" href="${esc(telegramLink(fmt(t.telegramQuestion, { title })))}" target="_blank" rel="noopener" data-soon-write>${esc(t.soonWrite)}</a>` +

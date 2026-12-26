@@ -35,6 +35,10 @@
         "after": "2027-01-10",
         "amount": 8900
       },
+      "caution": {
+        "ru": "Важно: это программа для ягодиц с гантелью и резинкой, не восстановительная. После родов и кесарева начинай, когда врач разрешил нагрузку; при диастазе сначала напиши Лиле.",
+        "en": "One note: this is a glutes program with a dumbbell and a band, not a recovery program. After giving birth or a C-section, start once your doctor has cleared you for exercise; with diastasis, message Lily first."
+      },
       "freeWorkout": {
         "video": "free-02",
         "page": "/free/glutes/",

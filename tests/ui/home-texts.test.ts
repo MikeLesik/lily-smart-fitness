@@ -12,6 +12,8 @@ describe('главная: цифры не спорят со страницей �
     expect(ru).not.toContain('20 минут в день');
     expect(ru).toContain('Около 25 минут на тренировку плюс короткая разминка. Достаточно трёх раз в неделю.');
     expect(ru).toContain('Коврик, резинка и гантель: вместо гантели подойдёт бутылка воды.');
+    // страница программы и письма называют ещё стул и слайдер: FAQ главной говорит то же
+    expect(ru).toContain('В части тренировок ещё стул и слайдер (подойдут носки на гладком полу).');
     expect(ru).not.toContain('пара гантелей');
   });
 
@@ -21,6 +23,7 @@ describe('главная: цифры не спорят со страницей �
     expect(en).not.toContain('20 minutes a day');
     expect(en).toContain('About 25 minutes per workout plus a short warm-up.');
     expect(en).toContain('A mat, a resistance band and a dumbbell');
+    expect(en).toContain('Some workouts also use a chair and a slider (socks on a smooth floor work).');
   });
 });
 

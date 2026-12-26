@@ -356,6 +356,47 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
   });
 
+  it('не вошла по коду: письма недели после первого напоминают о бесплатном видео в кабинете; вошедшей и в рецепте второй недели напоминания нет', async () => {
+    const out = await lead(T0, { verified: false });
+    const inside = await lead(T0);
+    for (let h = 1; h <= 15 * 24; h += 12) await run(T0 + h * HOUR);
+    const reminder = 'Бесплатное видео ждёт тебя в кабинете: ';
+    const recipes = recipeOrder();
+    const reminded = sent.filter((x) => x.to[0] === out.email && x.text.includes(reminder)).map((x) => x.subject);
+    // первое письмо само ведёт к видео, у письма с историей своя строка («по-прежнему ждёт»)
+    expect(reminded).toEqual([
+      `Рецепт от Лили: ${recipes[0].title.ru}`,
+      subjectOf('lead-3'),
+      subjectOf('lead-review'),
+      subjectOf('lead-faq'),
+      subjectOf('lead-4'),
+    ]);
+    const about = sent.find((x) => x.to[0] === out.email && x.subject === subjectOf('lead-3'))!;
+    expect(about.text).toContain(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3\n`);
+    expect(about.html.replace(/\u00a0/g, ' ')).toContain('Бесплатное видео ждёт тебя в кабинете: <a class="lm-link" href="');
+    // рецепт второй недели пришёл, но уже без напоминания
+    expect(sent.some((x) => x.to[0] === out.email && x.subject === `Рецепт от Лили: ${recipes[1].title.ru}`)).toBe(true);
+    expect(sent.filter((x) => x.to[0] === inside.email && x.text.includes(reminder))).toEqual([]);
+  });
+
+  it('пришла за уроком о диастазе: письмо о программе говорит, что она не восстановительная, и называет программу «Скоро»; пришедшей за тренировкой абзаца нет', async () => {
+    const c = withFreeWorkout();
+    Object.assign(c.categories.find((x) => x.slug === 'yagodicy')!, {
+      caution: { ru: 'Это программа для ягодиц, не восстановительная.', en: 'This is a glutes program, not a recovery one.' },
+    });
+    c.categories.find((x) => x.slug === 'postpartum')!.salesPaused = true;
+    setCatalogForTests(c);
+    const lesson = await lead(T0);
+    const workout = await workoutLead(T0);
+    for (let h = 1; h <= 4 * 24; h += 12) await run(T0 + h * HOUR);
+    const about = (email: string) => sent.find((x) => x.to[0] === email && x.subject === subjectOf('lead-3'))!.text.replace(/\u00a0/g, ' ');
+    expect(about(lesson.email)).toContain(
+      'Это программа для ягодиц, не восстановительная. Программа «Послеродовое восстановление» скоро откроется: на её странице на сайте можно оставить почту, пришлём письмо о старте.',
+    );
+    expect(about(workout.email)).not.toContain('не восстановительная');
+    expect(about(workout.email)).not.toContain('скоро откроется');
+  });
+
   it('вошла по коду после первого письма: остальные идут в свои дни, как и без входа', async () => {
     const u = await lead(T0, { verified: false });
     await run(T0 + DAY + 60);

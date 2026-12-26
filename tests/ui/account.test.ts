@@ -208,6 +208,26 @@ describe('открытая программа, которая выходит ч�
 });
 
 describe('программа без доступа', () => {
+  it('срок доступа и срок цены видны до покупки: в строке под названием и над кнопкой «Купить»; у купившей их нет', async () => {
+    const rising = () => {
+      const c = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+      Object.assign(c.categories.find((x) => x.slug === 'glutes')!, {
+        accessUntil: null,
+        accessDays: null,
+        accessMonths: 2,
+        priceRise: { until: '2027-01-10', price: { amount: 8900, currency: 'eur' } },
+      });
+      return c as never;
+    };
+    await boot(FakeServer.with(me(), rising()), { hash: '#/c/glutes' });
+    expect(text($('.cab-head .cab-meta'))).toMatch(/ · доступ 2 месяца$/);
+    expect(text($('.cab-offer-price'))).toBe('€89 €69 до 10 января, потом €89');
+
+    await boot(FakeServer.with(OWNER, rising()), { hash: '#/c/glutes' });
+    expect(text($('.cab-head .cab-meta'))).not.toContain('доступ 2');
+    expect($('.cab-offer-price')).toBeNull();
+  });
+
   it('показывает кнопку «Купить» и превью, видео под замком', async () => {
     await boot(FakeServer.with(me(), catalog()), { hash: '#/c/glutes' });
 

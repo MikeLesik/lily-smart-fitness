@@ -88,9 +88,10 @@ describe('страница программы отвечает на вопрос
   it('программа «Скоро» предлагает бесплатный урок, пока ждёшь (E3)', async () => {
     setCatalogForTests(real());
     const ru = await html(programRu, '/programs/postpartum/', { slug: 'postpartum' });
-    expect(ru).toMatch(/<p class="prg-note prg-soon-free">А пока посмотри <a href="\/free\/">бесплатный урок Лили<\/a>\.<\/p>/);
+    // урок назван и сказано, сколько он длится (роль E3: «что это за урок, не сказано»)
+    expect(ru).toContain('<p class="prg-note prg-soon-free">А пока посмотри <a href="/free/">бесплатный урок Лили</a>: «Диастаз: 3 причины», 1 мин.</p>');
     const en = await html(programEn, '/en/programs/postpartum/', { slug: 'postpartum' });
-    expect(en).toMatch(/<p class="prg-note prg-soon-free">Meanwhile, watch <a href="\/en\/free\/">Lily’s free lesson<\/a>\.<\/p>/);
+    expect(en).toContain('<p class="prg-note prg-soon-free">Meanwhile, watch <a href="/en/free/">Lily’s free lesson</a>: “Diastasis: 3 causes”, 1 min.</p>');
     // у программы в продаже этой строки нет
     expect(await html(programRu, '/programs/glutes/', { slug: 'glutes' })).not.toContain('prg-soon-free');
   });
@@ -178,8 +179,10 @@ describe('письма первой недели', () => {
 
   it('письмо с вопросами предупреждает тех, кто после родов (E4)', () => {
     setCatalogForTests(real());
-    expect(letter('lead-faq', 'ru')).toContain('После родов, кесарева или при диастазе начинай, когда врач разрешил нагрузку, и сначала напиши Лиле.');
-    expect(letter('lead-faq', 'en')).toContain('After giving birth, a C-section or with diastasis, start once your doctor has cleared you for exercise, and message Lily first.');
+    // строка стоит в ответе на вопрос о новичке (вопросов в письме по-прежнему три) и говорит то же, что страница программы
+    expect(letter('lead-faq', 'ru')).toContain('чёткими инструкциями. После родов и кесарева начинай, когда врач разрешил нагрузку; при диастазе сначала напиши Лиле.');
+    expect(letter('lead-faq', 'en')).toContain('clear instructions. After giving birth or a C-section, start once your doctor has cleared you for exercise; with diastasis, message Lily first.');
+    expect(letter('lead-faq', 'ru')).not.toMatch(/\n\nПосле родов/);
   });
 
   it('письмо с историей Лили возвращает к бесплатному видео ту, кто его не открыла (B3)', () => {

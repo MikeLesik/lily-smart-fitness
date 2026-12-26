@@ -99,6 +99,11 @@ export interface CatalogCategory {
    */
   /** of: id тренировки программы, из которой собрана бесплатная проба (необязательно). */
   freeWorkout?: { video: string; page: string; of?: string };
+  /**
+   * Оговорка программы: кому с ней нужно быть осторожной. Стоит в письме о программе у тех, кто пришёл за уроком
+   * о диастазе, а не за тренировкой для ягодиц (server/email-chains.ts, lead-3).
+   */
+  caution?: Localized;
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
   /** Кадр 9:16 для превью-плеера (/assets/images/programs/<slug>-preview.jpg), иначе обложка. */
@@ -241,9 +246,11 @@ export function featuredFreeWorkout(): { page: string; video: CatalogVideo } | n
   return null;
 }
 
-/** Есть ли готовый бесплатный урок (страница /free/ показывает форму, а не «скоро»). */
-export function hasFreeLesson(): boolean {
-  return publishedCategories().some((c) => c.free && c.videos.some((v) => !v.preview && isVideoReady(v)));
+/** Бесплатный урок страницы /free/: первое готовое видео бесплатного раздела, которое не проба какой-то программы. */
+export function freeLessonVideo(): CatalogVideo | null {
+  const trials = new Set(publishedCategories().map((c) => c.freeWorkout?.video));
+  const free = publishedCategories().find((c) => c.free);
+  return free?.videos.find((v) => !v.preview && isVideoReady(v) && !trials.has(v.id)) ?? null;
 }
 
 /** Объявленное повышение цены, пока оно впереди: до какого дня включительно цена прежняя и какой станет. */
@@ -299,7 +306,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 31;
+export const CABINET_CLIENT_VERSION = 32;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
