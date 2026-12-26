@@ -2,7 +2,7 @@
 *.psd
 .dev.vars
 .wrangler/
-node_modules/
+node_modules
 .claude/settings.local.json
 # Резервные копии базы (npm run db:backup): в них почты клиентов
 backups/
