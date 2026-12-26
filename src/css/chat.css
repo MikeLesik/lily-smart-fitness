@@ -453,7 +453,7 @@ html.chat-open body {
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
   width: 10.5rem;
   min-height: 7.625rem;
   padding: 0.875rem 0.875rem 0.75rem;
@@ -473,21 +473,29 @@ html.chat-open body {
   border-color: rgba(196, 162, 101, 0.6);
 }
 
+/* Значок карточки: кружок с короткой стрелкой вверх, тот же значок, что у кнопки отправки.
+   Длинной стрелки слева внизу нет с 26.12.2026 (Михаил: «Мне не нравятся длинные стрелки») */
 .chat-suggest-go {
-  display: block;
-  line-height: 0;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
   color: var(--gold);
-  transition: transform var(--transition-fast);
+  border: 1px solid rgba(196, 162, 101, 0.75);
+  border-radius: 50%;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .chat-suggest-go svg {
   display: block;
-  width: 1.75rem;
-  height: 0.625rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .chat-suggest-item:hover .chat-suggest-go {
-  transform: translateX(3px);
+  color: var(--warm-black);
+  background: var(--gold);
 }
 
 /* Мышь: ленту вбок листать неудобно, карточки стоят в два столбца */

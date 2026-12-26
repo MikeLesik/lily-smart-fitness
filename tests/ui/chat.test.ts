@@ -619,6 +619,22 @@ describe('экран приветствия с фото Лили', () => {
     expect(($('.chat-intro') as Field).hidden).toBe(false);
   });
 
+  // Михаил 26.12.2026: «Мне не нравятся длинные стрелки». В карточке вопроса тот же значок, что у золотой кнопки
+  // отправки (нажала на карточку, вопрос ушёл), в кружке; длинной стрелки 28×10 больше нет
+  it('в карточке вопроса короткая стрелка вверх, тот же значок, что у кнопки отправки', async () => {
+    fakeApi();
+    await boot();
+    await open();
+    const icons = $$('.chat-suggest-item .chat-suggest-go svg');
+    expect(icons).toHaveLength(2);
+    const send = $('.chat-send svg path')?.getAttribute('d');
+    expect(send).toBeTruthy();
+    for (const icon of icons) {
+      expect(icon.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(icon.querySelector('path')?.getAttribute('d')).toBe(send);
+    }
+  });
+
   it('по-английски и без программы', async () => {
     fakeApi({ config: { enabled: true, suggestions: ['Which program should I choose?'] } });
     await boot({ path: '/en/', lang: 'en', title: '' });
@@ -831,6 +847,15 @@ describe('вид окна в chat.css', () => {
 
   it('экран с фото показан только в виде is-hero', () => {
     expect(css).toMatch(/\.chat-dialog:not\(\.is-hero\) \.chat-hero[^{]*\{\s*display: none;/);
+  });
+
+  it('значок карточки вопроса стоит справа внизу в кружке с золотым кольцом, сам значок маленький', () => {
+    const rule = css.match(/\n\.chat-suggest-go \{[^}]*\}/)?.[0] || '';
+    expect(rule).toMatch(/align-self: flex-end;/);
+    expect(rule).toMatch(/border: 1px solid rgba\(196, 162, 101, 0\.75\);/);
+    expect(rule).toMatch(/border-radius: 50%;/);
+    expect(rule).toMatch(/width: 1\.75rem;[^}]*height: 1\.75rem;/);
+    expect(css).toMatch(/\n\.chat-suggest-go svg \{[^}]*width: 0\.875rem;[^}]*height: 0\.875rem;/);
   });
 });
 
