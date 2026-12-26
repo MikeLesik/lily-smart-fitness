@@ -133,8 +133,8 @@ const ru = {
   soonTitle: 'Программа скоро появится',
   soonInside: 'Видео появятся скоро.',
   soonWrite: 'Написать Лиле',
-  /** Строка под листом ожидания: чем заняться, пока программа закрыта ({link} = soonFreeLink на /free/). */
-  soonFree: 'А пока посмотри {link}.',
+  /** Строка под листом ожидания: чем заняться, пока программа закрыта ({link} = soonFreeLink на /free/, {title} и {length} урока). */
+  soonFree: 'А пока посмотри {link}: «{title}», {length}.',
   soonFreeLink: 'бесплатный урок Лили',
   // Лист ожидания у программы «Скоро» (js/waitlist.js)
   waitText: 'Оставь email: пришлём одно письмо, когда программа откроется.',
@@ -364,7 +364,7 @@ const en: Strings = {
   soonTitle: 'This program is coming soon',
   soonInside: 'The videos are coming soon.',
   soonWrite: 'Message Lily',
-  soonFree: 'Meanwhile, watch {link}.',
+  soonFree: 'Meanwhile, watch {link}: “{title}”, {length}.',
   soonFreeLink: 'Lily’s free lesson',
   waitText: 'Leave your email: we will send one email when the program opens.',
   waitEmail: 'Your email',

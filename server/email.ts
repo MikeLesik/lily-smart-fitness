@@ -17,7 +17,9 @@ interface Message {
 /**
  * Отправка через Resend. Без RESEND_API_KEY письмо не уходит:
  * локально и в тестах текст пишется в консоль, в остальных средах это ошибка.
- * Reply-To не ставим: входящей почты на lily.coach нет, связь через Telegram.
+ * Reply-To не ставим: ответ уходит на адрес отправителя hello@lily.coach, а он с 26.12.2026 пересылается
+ * (Cloudflare Email Routing, правило в аккаунте Михаила). Отправитель с другого адреса @lily.coach ответов не получит:
+ * пересылается только hello@.
  */
 async function send(env: Env, msg: Message): Promise<void> {
   if (!env.RESEND_API_KEY) {

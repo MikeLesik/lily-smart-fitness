@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 31;
+  var VERSION = 32;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -923,7 +923,8 @@
       '<div class="cab-head">' +
         '<h1 class="cab-title">' + esc(L(cat.title)) + '</h1>' +
         (cat.subtitle ? '<p class="cab-sub">' + esc(L(cat.subtitle)) + '</p>' : '') +
-        (soon ? '' : '<p class="cab-meta">' + esc(countMeta(cat)) + '</p>') +
+        // до покупки рядом со счётом тренировок стоит срок доступа: его не было видно до окна оплаты
+        (soon ? '' : '<p class="cab-meta">' + esc(countMeta(cat) + (open ? '' : offerAccess(cat))) + '</p>') +
         (open && accessUntil(cat) ? '<p class="cab-meta cab-access">' + esc(fmt(t.accessUntil, { date: dateLong(accessUntil(cat)) })) + '</p>' : '') +
       '</div>' + paidNotice();
 
@@ -948,7 +949,8 @@
         '<div class="cab-actions">' + buyButton(cat.slug, L(cat.title), cat.price, true) + '</div>';
     } else {
       var preview = firstPreview(cat);
-      html += '<p class="cab-text">' + esc((preview ? previewText(cat, preview) + ' ' : '') + lockedText(cat)) + '</p>' +
+      // срок цены над кнопкой, как в блоке под бесплатным видео: по ссылке «О программе» он не должен пропадать
+      html += '<p class="cab-text">' + esc((preview ? previewText(cat, preview) + ' ' : '') + lockedText(cat)) + '</p>' + offerPrice(cat) +
         '<div class="cab-actions">' + buyButton(cat.slug, L(cat.title), cat.price) + (preview ? previewButton(preview) : '') + '</div>';
     }
 

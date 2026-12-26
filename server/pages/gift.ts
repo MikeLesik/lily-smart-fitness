@@ -20,7 +20,7 @@ const T = {
     description:
       'Подарочный сертификат на программу домашних тренировок с Лилей Лесик: оплачиваешь сейчас, доступ начинается в день, когда код активируют.',
     title: 'Подари тренировки с Лилей',
-    lead: 'Оплачиваешь программу сейчас, сертификат с кодом приходит тебе на почту. Даришь, когда захочешь: доступ начнётся в день, когда код активируют.',
+    lead: 'Оплачиваешь программу сейчас, сертификат с кодом приходит тебе на почту сразу после оплаты. Даришь, когда захочешь: доступ начнётся в день, когда код активируют.',
     haveCode: 'Получила подарок?',
     haveCodeLink: 'Введи код',
     chooseOne: 'Программа в подарок',
@@ -69,7 +69,7 @@ const T = {
     description:
       'A gift certificate for a home workout program with Lily Lesik: pay now, access starts on the day the code is activated.',
     title: 'Give workouts with Lily as a gift',
-    lead: 'You pay for the program now and get a certificate with a code by email. Give it whenever you like: access starts on the day the code is activated.',
+    lead: 'You pay for the program now and get a certificate with a code by email right after payment. Give it whenever you like: access starts on the day the code is activated.',
     haveCode: 'Got a gift?',
     haveCodeLink: 'Enter the code',
     chooseOne: 'The gift',

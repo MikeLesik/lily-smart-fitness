@@ -8,7 +8,13 @@
       "and": "и",
       "workoutLanguageSubtitles": "",
       "workoutLanguage": "",
-      "recipeOffer": "А если хочешь заниматься с Лилей дома, загляни в программу «{program}»."
+      "recipeOffer": "А если хочешь заниматься с Лилей дома, загляни в программу «{program}».",
+      "unopened": {
+        "text": "Бесплатное видео ждёт тебя в кабинете:",
+        "link": "открыть",
+        "href": "/account/"
+      },
+      "soonProgram": "Программа «{program}» скоро откроется: на её странице на сайте можно оставить почту, пришлём письмо о старте."
     },
     "en": {
       "unsubscribe": "Unsubscribe",
@@ -17,7 +23,13 @@
       "and": "and",
       "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
       "workoutLanguage": "The workout is in Russian.",
-      "recipeOffer": "And if you would like to train with Lily at home, have a look at “{program}”."
+      "recipeOffer": "And if you would like to train with Lily at home, have a look at “{program}”.",
+      "unopened": {
+        "text": "Your free video is waiting in your account:",
+        "link": "open it",
+        "href": "/en/account/"
+      },
+      "soonProgram": "“{program}” opens soon: leave your email on its page on the site and we will write when it starts."
     }
   },
   "lead-1": {
@@ -200,7 +212,7 @@
         "Виктория занималась с Лилей дома. Вот её отзыв:",
         "«Мне были необходимы домашние тренировки с грамотным тренером, так как времени на спортзал нет, а красивое тело хочется. Я не ожидала, что домашние тренировки могут так изменить тело, дать энергию, разгрузить тело от сидячей работы.»",
         "Виктория, США",
-        "Тренировки программы «{program}» тоже домашние: {count}, одна занимает {length}. Превью можно посмотреть бесплатно."
+        "Тренировки программы «{program}» тоже домашние. Превью можно посмотреть бесплатно."
       ],
       "button": {
         "text": "Смотреть превью",
@@ -214,7 +226,7 @@
         "Victoria trained with Lily at home. Here is her review:",
         "“I needed home workouts with a knowledgeable trainer: there is no time for the gym, but I do want a beautiful body. I didn’t expect home workouts could change my body this much, give me energy and take the load of a desk job off it.”",
         "Victoria, USA",
-        "The “{program}” program is home workouts too: {count}, each takes {length}. You can watch the preview for free."
+        "The “{program}” program is home workouts too. You can watch the preview for free."
       ],
       "button": {
         "text": "Watch the preview",
@@ -230,6 +242,7 @@
         "Если захочется заниматься дальше, вот что внутри программы «{program}».",
         "В программе {count}{openTail}. Одна тренировка занимает {length}.",
         "Что понадобится: {equipment}.",
+        "{caution}",
         "На странице программы можно бесплатно посмотреть превью, без регистрации."
       ],
       "button": {
@@ -244,6 +257,7 @@
         "If you would like to keep training, here is what is inside “{program}”.",
         "It has {count}{openTail}. One workout takes {length}.",
         "What you need: {equipment}.",
+        "{caution}",
         "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian with English subtitles."
       ],
       "button": {
@@ -258,8 +272,7 @@
       "preheader": "Новичкам, про время и про оплату",
       "paragraphs": [
         "Перед началом чаще всего спрашивают три вещи.",
-        "Подойдёт ли новичку? Да. Программы Лили подойдут даже тем, кто никогда не брал в руки гантели: каждое движение сопровождается чёткими инструкциями.",
-        "После родов, кесарева или при диастазе начинай, когда врач разрешил нагрузку, и сначала напиши Лиле.",
+        "Подойдёт ли новичку? Да. Программы Лили подойдут даже тем, кто никогда не брал в руки гантели: каждое движение сопровождается чёткими инструкциями. После родов и кесарева начинай, когда врач разрешил нагрузку; при диастазе сначала напиши Лиле.",
         "Сколько времени нужно? Одна тренировка занимает {length}, перед ней короткая разминка. Достаточно трёх раз в неделю.",
         "Как открыть программу после оплаты? Она появится в личном кабинете сразу. Входишь по email: приходит код из 6 цифр, пароль не нужен. Если карта не проходит, например из России, напиши Лиле в Telegram: она подскажет, как оплатить переводом, и откроет доступ.",
         "Программа «{program}» стоит {price}, {access}."
@@ -274,8 +287,7 @@
       "preheader": "For beginners, about time and payment",
       "paragraphs": [
         "Before starting, people usually ask three things.",
-        "Is it OK for a beginner? Yes. Lily’s programs work even if you have never held a dumbbell: every movement comes with clear instructions.",
-        "After giving birth, a C-section or with diastasis, start once your doctor has cleared you for exercise, and message Lily first.",
+        "Is it OK for a beginner? Yes. Lily’s programs work even if you have never held a dumbbell: every movement comes with clear instructions. After giving birth or a C-section, start once your doctor has cleared you for exercise; with diastasis, message Lily first.",
         "How much time does it take? One workout takes {length}, with a short warm-up before it. Three times a week is enough.",
         "How do I open the program after paying? It appears in your account right away. You sign in by email with a 6-digit code, no password needed. If your card doesn’t go through, message Lily on Telegram and she will help.",
         "“{program}” costs {price}, {access}."
@@ -385,7 +397,7 @@
       "subject": "Остались вопросы о программе «{program}»?",
       "preheader": "Коротко о главном перед покупкой",
       "paragraphs": [
-        "Недавно ты начала оплату программы «{program}». Если ещё думаешь, вот коротко о главном.",
+        "Недавно ты начала оплату программы «{program}», но не закончила: деньги не списаны. Если ещё думаешь, вот коротко о главном.",
         "Программа подойдёт и новичку: каждое движение сопровождается чёткими инструкциями. В ней {count}, одна занимает {length}, достаточно трёх раз в неделю.",
         "Программа откроется в личном кабинете сразу после оплаты. Стоит {price}, {access}.",
         "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, попробуй другую карту, Apple Pay или Google Pay. Не получается или платишь из России: напиши Лиле в Telegram, она подскажет, как оплатить переводом, и откроет доступ."
@@ -399,7 +411,7 @@
       "subject": "Any questions about “{program}”?",
       "preheader": "The essentials before you buy",
       "paragraphs": [
-        "You recently started paying for “{program}”. If you are still deciding, here are the essentials.",
+        "You started checking out “{program}” but did not finish, so nothing was charged. If you are still deciding, here are the essentials.",
         "It works for beginners too: every movement comes with clear instructions. There are {count}, each takes {length}, and three times a week is enough.",
         "The program opens in your account right after payment. It costs {price}, {access}.",
         "You can watch workout previews on the program page for free. If your card doesn’t go through, try another card, Apple Pay or Google Pay. If that doesn’t work, message Lily on Telegram and she will help."
@@ -471,7 +483,7 @@
       "paragraphs": [
         "Доступ к программе «{program}» открыт до {date}.",
         "Ты прошла {done} из {count}. До этой даты все тренировки ждут тебя в кабинете.",
-        "После срока программу можно купить снова в кабинете: {price}, {access}."
+        "После срока программу можно купить снова в кабинете: {price}, {access}. Отметки о пройденных тренировках сохранятся."
       ],
       "button": {
         "text": "Открыть программу",
@@ -484,7 +496,7 @@
       "paragraphs": [
         "Your access to “{program}” is open until {date}.",
         "You have done {done} of {count}. Until then, all the workouts are in your account.",
-        "After that date you can buy the program again in your account: {price}, {access}."
+        "After that date you can buy the program again in your account: {price}, {access}. Your progress marks will stay."
       ],
       "button": {
         "text": "Open the program",
