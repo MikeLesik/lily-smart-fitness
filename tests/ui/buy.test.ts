@@ -221,7 +221,10 @@ describe('окно покупки: что покупаем', () => {
     expect(text($('.buy-title'))).toBe('Круглые ягодицы');
     // Тренировки без превью, разминки и вступления; срок с заглавной буквы на своей строке
     expect(metaLines()).toEqual(['8 тренировок', 'Доступ до 31 января']);
-    expect(text($('[data-buy-total]'))).toBe('К оплате€69');
+    expect(text($('[data-buy-total] [data-buy-label]'))).toBe('К оплате');
+    expect(text($('[data-buy-sum]'))).toBe('€69');
+    // «Доступ 2 месяца» и сумма без этих слов читались как подписка (пятый прогон ролей, 26.12.2026)
+    expect(text($('[data-buy-once]'))).toBe('Одна оплата, без подписки');
     expect($('[data-buy-cover] img')?.getAttribute('src')).toBe('/assets/images/programs/glutes.jpg');
     expect($('[data-buy-cover] img')?.getAttribute('alt')).toBe('');
   });
@@ -239,7 +242,8 @@ describe('окно покупки: что покупаем', () => {
     await click($('#buy'));
     expect(text($('.buy-title'))).toBe('Round Glutes');
     expect(metaLines()).toEqual(['8 workouts', 'Access until 31 January']);
-    expect(text($('[data-buy-total]'))).toBe('Total€69');
+    expect(text($('[data-buy-total] [data-buy-label]'))).toBe('Total');
+    expect(text($('[data-buy-once]'))).toBe('One payment, no subscription');
     expect(text(submit())).toBe('Continue to payment');
     expect(text($('#buy-email-hint'))).toBe('Your access is linked to this email. We will send a sign-in link there.');
   });
@@ -1107,5 +1111,47 @@ describe('окно покупки на телефоне', () => {
     expect(phone).toMatch(/\.buy-dialog \{[^}]*margin: auto 0 0;/);
     expect(phone).toMatch(/\.buy-dialog:has\(\.buy-email:not\(\[hidden\]\)\) \{[^}]*margin: 0\.5rem 0 auto;/);
     expect(phone).not.toContain(':focus) {');
+  });
+});
+
+// Письмо о начатой оплате ведёт на страницу программы с ?pay=<программа>: окно покупки открывается само,
+// без второго нажатия «Купить» (пятый прогон ролей, 26.12.2026: «снова Купить, почта, карта»).
+describe('ссылка из письма: окно покупки открывается само (?pay=)', () => {
+  const at = (url: string) => win.history.replaceState({}, '', url);
+  afterEach(() => at('/'));
+
+  it('?pay=glutes открывает окно этой программы, отмечает buy_open и убирает метку из адреса', async () => {
+    at('/programs/glutes/?pay=glutes&from=checkout-1#buy');
+    const { track } = await page(serverFor(GUEST, null));
+    expect(dialog()?.open).toBe(true);
+    expect(text($('.buy-title'))).toBe('Круглые ягодицы');
+    expect(shown('[data-buy-email]')).toBe(true);
+    expect(track).toHaveBeenCalledWith('buy_open', { slug: 'glutes', from: 'link' });
+    // обновление страницы и «Назад» окно заново не открывают; остальное в адресе и якорь на месте
+    expect(win.location.search).toBe('?from=checkout-1');
+    expect(win.location.hash).toBe('#buy');
+  });
+
+  it('программа уже куплена: вместо окна оплаты сразу программа в кабинете', async () => {
+    at('/programs/glutes/?pay=glutes');
+    const { assign } = await page(serverFor(OWNER, null));
+    expect(dialog()?.open ?? false).toBe(false);
+    expect(assign).toHaveBeenCalledWith('/account/#/c/glutes');
+  });
+
+  it('кнопки «Купить» этой программы на странице нет или метка не похожа на код программы: ничего не открывается', async () => {
+    at('/programs/glutes/?pay=morning');
+    await page(serverFor(GUEST, null));
+    expect(dialog()?.open ?? false).toBe(false);
+    at('/programs/glutes/?pay=%3Cscript%3E');
+    await page(serverFor(GUEST, null));
+    expect(dialog()?.open ?? false).toBe(false);
+  });
+
+  it('без метки окно само не открывается', async () => {
+    at('/programs/glutes/#buy');
+    const { track } = await page(serverFor(GUEST, null));
+    expect(dialog()?.open ?? false).toBe(false);
+    expect(track).not.toHaveBeenCalledWith('buy_open', expect.anything());
   });
 });

@@ -202,6 +202,13 @@
   color: var(--text-muted);
 }
 
+/* Под «К оплате»: оплата одна, не подписка */
+.buy-once {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: var(--text-xs);
+}
+
 .buy-price {
   font-family: var(--font-display);
   font-size: 1.75rem;

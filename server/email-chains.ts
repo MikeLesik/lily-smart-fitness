@@ -24,10 +24,11 @@ import { esc } from './pages/html';
 /**
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
  *
- * Девять писем. После бесплатного урока (lead-1…lead-4) только с галочкой «Хочу получать письма от Лили»;
+ * После бесплатного урока (lead-1…lead-4, рецепты) только с согласием на письма;
  * входить по коду для них не нужно (LEAD_NEEDS_VERIFIED = false).
  * Пришедшей за бесплатной тренировкой (страница /free/glutes/, users.lead_video) первые два письма свои:
- * lead-1-workout и lead-2-workout вместо lead-1 и lead-2, в те же дни; lead-3 и lead-4 общие.
+ * lead-1-workout и lead-2-workout вместо lead-1 и lead-2, в те же дни, и lead-workout-tips (о самой тренировке)
+ * вместо рецепта третьего дня; lead-3 и lead-4 общие.
  * Служебные (start-nudge, new-workout, access-ending) всем, у кого есть доступ к программе и кто не отписался
  * (решение 2 Михаила). Доступ это оплата на сайте или ручная выдача: вручную доступ получают и те, кто платит
  * переводом, например в рублях (Михаил 14.12.2026: «все у кого есть доступ должны получать письма»).
@@ -45,6 +46,7 @@ export const LETTERS = [
   'lead-1',
   'lead-1-workout',
   'lead-recipe',
+  'lead-workout-tips',
   'lead-2',
   'lead-2-workout',
   'lead-review',
@@ -117,7 +119,10 @@ interface LeadSlot {
  */
 const LEAD_WEEK: LeadSlot[] = [
   { letter: 'lead-1', day: 1, twin: 'lead-1-workout' },
-  { letter: 'lead-recipe', day: 3 },
+  // Пришедшей за бесплатной тренировкой на третий день письмо о самой тренировке (26.12.2026, пятый прогон ролей:
+  // рецепт и письмо о программе шли подряд «не о том, ради чего оставила почту», и роль отписывалась на втором из них).
+  // Рецепты у неё начинаются с третьей недели. Письмо уходит, только если у тренировки в каталоге есть подсказки (tips).
+  { letter: 'lead-recipe', day: 3, twin: 'lead-workout-tips' },
   // Письмо о программе стоит третьим, история Лили четвёртым (26.12.2026): с прежним порядком о программе шли
   // четыре письма подряд, и роли синтетического теста отписывались на первом из них.
   { letter: 'lead-3', day: 5, program: true },
@@ -178,6 +183,8 @@ interface LetterText {
    * Нужна той, кто оставила почту и видео так и не открыла: без неё к видео ведёт только первое письмо.
    */
   also?: LinkLine;
+  /** Строка о программе перед кнопкой; стоит, только когда программу сейчас можно купить (подстановка slug). */
+  offer?: LinkLine;
 }
 
 /** Строка со ссылкой перед кнопкой письма: текст, слова ссылки и адрес на сайте (в них работают подстановки письма). */
@@ -308,6 +315,32 @@ function freeWorkoutVars(video: CatalogVideo, l: Lang): Record<string, string> {
   };
 }
 
+/** Сколько подсказок несёт письмо о тренировке: абзацы {tip1}…{tip4} в content/emails.json. */
+const TIPS_MAX = 4;
+
+/** У бесплатной тренировки есть подсказки на обоих языках: о ней можно написать отдельное письмо. */
+function hasTips(video: CatalogVideo | null): video is CatalogVideo {
+  return !!video?.tips && video.tips.ru.length > 0 && video.tips.en.length > 0;
+}
+
+/**
+ * Письмо о самой тренировке: подсказки из каталога (пустые абзацы пропадают) и, если программу сейчас можно купить,
+ * строка о ней: где это упражнение в программе, сколько в ней тренировок и сколько длится одна. Цены в письме нет.
+ */
+function tipsVars(video: CatalogVideo, program: CatalogCategory | null, l: Lang): Record<string, string> {
+  const tips = video.tips?.[l] ?? [];
+  const out: Record<string, string> = { ...freeWorkoutVars(video, l) };
+  for (let i = 0; i < TIPS_MAX; i++) out[`tip${i + 1}`] = (tips[i] ?? '').trim();
+  if (program) {
+    Object.assign(out, programVars(program, l), {
+      inProgram: loc(video.inProgram, l).trim(),
+      count: workouts(mainVideos(program).length, l),
+      programLength: lengthOf(readyMainVideos(program), l),
+    });
+  }
+  return out;
+}
+
 function programVars(cat: CatalogCategory, l: Lang): Record<string, string> {
   return { program: loc(cat.title, l), slug: cat.slug };
 }
@@ -340,6 +373,9 @@ function lead3Vars(cat: CatalogCategory, l: Lang, lesson: boolean): Record<strin
         : '',
     length: lengthOf(ready, l),
     equipment: equipmentOf(cat, null, l),
+    // Цена со сроком и доступ уже в письме пятого дня (26.12.2026): раньше они появлялись только на девятый
+    price: priceWithRise(cat, l),
+    access: accessText(cat, l),
   };
 }
 
@@ -493,6 +529,11 @@ export function sampleVars(letter: LetterKey, locale: 'ru' | 'en'): Record<strin
       return {};
     case 'lead-recipe':
       return recipeVars(recipeOrder()[0], leadProgram(), locale);
+    case 'lead-workout-tips': {
+      // пробное письмо: тренировка с подсказками, иначе последняя в разделе (абзацы подсказок тогда пустые и пропадают)
+      const videos = freeVideos();
+      return tipsVars(videos.find(hasTips) ?? videos[videos.length - 1] ?? SAMPLE_PROGRAM.videos[0], leadProgram(), locale);
+    }
     case 'lead-3':
       // пробное письмо показывает вариант с оговоркой (как у пришедшей за уроком)
       return lead3Vars(cat, locale, true);
@@ -567,6 +608,8 @@ function leadVars(letter: LetterKey, workout: CatalogVideo | null, program: Cata
       return lessonVars(l);
     case 'lead-1-workout':
       return freeWorkoutVars(workout!, l);
+    case 'lead-workout-tips':
+      return tipsVars(workout!, program, l);
     case 'lead-3':
       return lead3Vars(program!, l, !workout);
     case 'lead-4':
@@ -590,7 +633,8 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
   const program = leadProgram();
   const order = recipeOrder();
   // Последнее письмо: рецепт с номером order.length - 1 на неделе order.length + RECIPE_FROM_WEEK - 2; дальше окно закрыто навсегда
-  const lastEnd = (Math.max(order.length, 1) + RECIPE_FROM_WEEK - 2) * WEEK + LEAD_WINDOW;
+  // У получившей на третий день письмо о тренировке рецепты идут с первого, поэтому кончаются на неделю позже.
+  const lastEnd = (Math.max(order.length, 1) + RECIPE_FROM_WEEK - 1) * WEEK + LEAD_WINDOW;
   const anchor = 'MAX(f.free_at, COALESCE(u.consent_at, 0))';
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, u.lead_video, u.verified_at, ${anchor} AS anchor
@@ -623,6 +667,12 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
       r.verified_at === null && waiting
         ? { unopened: '1', freeTitle: loc(waiting.title, l), freeLength: lengthOf([waiting], l), freeVideoId: waiting.id }
         : {};
+    // Пришла за тренировкой с подсказками: на третий день письмо о ней вместо рецепта. Если рецепт третьего дня
+    // (первый по порядку) ей уже ушёл (до этой правки), всё как раньше. Получившей письмо о тренировке недельные
+    // рецепты идут с первого: рецепт третьего дня она не получала.
+    const tipsLead = hasTips(workout);
+    const firstRecipeSent = !!order[0] && sent.has(`lead-recipe:${order[0].slug}`);
+    const weeklyFrom = sent.has('lead-workout-tips') ? 0 : 1;
     const recipeLetter = (n: number, end: number, extra: Record<string, string> = {}) => {
       const recipe = order[n];
       const key = recipe && `lead-recipe:${recipe.slug}`;
@@ -635,20 +685,22 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
       if (now < start || now >= end) continue;
       if (slot.program && !program) continue;
       if (onlyFirst && slot.letter !== 'lead-1') continue;
-      if (slot.letter === 'lead-recipe') {
+      // Письмо о тренировке вместо рецепта: только если у тренировки есть подсказки и рецепт этого дня ещё не ушёл
+      const twin = workout && slot.twin && (slot.twin !== 'lead-workout-tips' || (tipsLead && !firstRecipeSent)) ? slot.twin : null;
+      const letter = twin ?? slot.letter;
+      if (letter === 'lead-recipe') {
         recipeLetter(0, end, unopened);
         continue;
       }
       // Письмо этого дня у женщины одно: общее или о тренировке
       if (sent.has(slot.letter) || (slot.twin && sent.has(slot.twin))) continue;
-      const letter = workout && slot.twin ? slot.twin : slot.letter;
       out.push(candidate(r, letter, letter, end, { ...leadVars(letter, workout, program, l), ...(slot.day === 1 ? {} : unopened) }));
     }
 
     // После первых двух недель: неделя 3 (21-й день) = рецепт 1, неделя 4 = рецепт 2…
     const week = Math.floor((now - r.anchor) / WEEK);
     const end = r.anchor + week * WEEK + LEAD_WINDOW;
-    if (week >= RECIPE_FROM_WEEK && now < end && !onlyFirst) recipeLetter(week - RECIPE_FROM_WEEK + 1, end);
+    if (week >= RECIPE_FROM_WEEK && now < end && !onlyFirst) recipeLetter(week - RECIPE_FROM_WEEK + weeklyFrom, end);
   }
   return out;
 }
@@ -940,10 +992,11 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   // вошедшей в письме с рецептом программа (подстановка programSlug).
   // Не вошедшей по коду (подстановка unopened) письмо начинается с напоминания о её бесплатном видео, а программу
   // рецепт ей не называет: двух зовущих строк разом письмо не несёт. У письма со своей второй ссылкой напоминания нет.
-  const link = (x: LinkLine) => ({ text: fill(x.text), link: fill(x.link), href: withUtm(`${origin}${fill(x.href)}`, letter) });
+  const link = (x: LinkLine) => ({ text: fill(x.text).trim(), link: fill(x.link), href: withUtm(`${origin}${fill(x.href)}`, letter) });
   const first = (vars.unopened && !t.also ? [c.unopened] : []).map(link);
   const also = [
     ...(t.also ? [t.also] : []),
+    ...(t.offer && vars.slug ? [t.offer] : []),
     ...(vars.soonSlug ? [c.soonProgram] : []),
     ...(!vars.unopened && letter === 'lead-recipe' && vars.programSlug ? [c.recipeOffer] : []),
   ].map(link);

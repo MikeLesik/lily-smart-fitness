@@ -9,6 +9,8 @@ import {
   chainsEnabled,
   dueLetters,
   isPersonal,
+  leadProgram,
+  letterKind,
   recipeOrder,
   renderLetter,
   runEmailChains,
@@ -17,7 +19,7 @@ import {
   type LetterKey,
 } from '../server/email-chains';
 import { setCatalogForTests, type Catalog } from '../server/catalog';
-import { duration } from '../server/pages/i18n';
+import { accessText, duration, priceWithRise } from '../server/pages/i18n';
 import { PROGRAM_REVIEWS } from '../server/pages/reviews';
 import type { Env } from '../server/env';
 import fixture from './fixtures/catalog.json';
@@ -984,5 +986,130 @@ describe('часы: /api/health', () => {
     await env.DB.prepare('DELETE FROM rate_limits').run();
     await call(health, { path: '/api/health', env: ON });
     expect(sent.map((s) => s.to[0])).toEqual([first.email, second.email]);
+  });
+});
+
+// Пятый прогон ролей (26.12.2026): пришедшая за «5 минут для ягодиц» на третий день получала рецепт, на пятый
+// письмо о программе без цены, и на нём отписывалась. Теперь на третий день письмо о самой тренировке.
+describe('письмо о самой тренировке (lead-workout-tips)', () => {
+  /** Тренировка с подсказками из видео (как free-02 в настоящем каталоге). */
+  function withTips(): Catalog {
+    const c = withFreeWorkout();
+    const v = c.categories.find((x) => x.free)!.videos[1];
+    v.tips = {
+      ru: ['Стопа держит четыре точки опоры.', 'Возвращаясь, дави в стопу.'],
+      en: ['The foot keeps four support points.', 'Push into the foot to come back up.'],
+    };
+    v.inProgram = { ru: 'Это упражнение из первой тренировки программы.', en: 'This exercise is from the first workout of the program.' };
+    return c;
+  }
+
+  it('у пришедшей за тренировкой на третий день письмо о ней вместо рецепта: подсказки из каталога, кнопка на видео, строка о программе', async () => {
+    setCatalogForTests(withTips());
+    const u = await workoutLead(T0);
+    for (let h = 1; h <= 14 * 24; h += 12) await run(T0 + h * HOUR);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout', 'lead-workout-tips', 'lead-3', 'lead-2-workout', 'lead-review', 'lead-faq', 'lead-4']);
+    const tips = sent[1];
+    expect(tips.subject).toBe('Тренировка для ягодиц: на что смотреть, когда повторяешь');
+    expect(tips.text).toContain('Стопа держит четыре точки опоры.');
+    expect(tips.text).toContain('Возвращаясь, дави в стопу.');
+    expect(tips.text).toContain('Это упражнение из первой тренировки программы.');
+    expect(tips.text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
+    expect(tips.text).toContain(`${ORIGIN}/programs/${leadProgram()!.slug}/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips`);
+    // цены в письме о тренировке нет: она в письме о программе на пятый день
+    expect(tips.text).not.toContain('€');
+    // рецепта в первые две недели у неё нет
+    expect(sent.some((s) => s.subject.startsWith('Рецепт от Лили'))).toBe(false);
+  });
+
+  it('рецепты у неё идут с третьей недели и с первого рецепта; последний рецепт тоже уходит', async () => {
+    setCatalogForTests(withTips());
+    const u = await workoutLead(T0);
+    for (let d = 1; d <= 14; d++) await run(T0 + d * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toHaveLength(7);
+    await run(T0 + 21 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toContain(recipeKey(0));
+    await run(T0 + 28 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toContain(recipeKey(1));
+    const last = recipeOrder().length - 1;
+    await run(T0 + (last + 3) * 7 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toContain(recipeKey(last));
+    // после последнего рецепта писем больше нет
+    const count = await logCount();
+    await run(T0 + (last + 4) * 7 * DAY + 60);
+    expect(await logCount()).toBe(count);
+  });
+
+  it('рецепт третьего дня уже ушёл (до этой правки): письмо о тренировке вдогонку не идёт, недельные рецепты со второго', async () => {
+    setCatalogForTests(withTips());
+    const u = await workoutLead(T0);
+    await run(T0 + DAY + 60);
+    await env.DB.prepare('INSERT INTO email_log (user_id, letter, sent_at) VALUES (?, ?, ?)').bind(u.id, recipeKey(0), T0 + 3 * DAY).run();
+    await run(T0 + 4 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout', recipeKey(0)]);
+    for (let d = 5; d <= 14; d++) await run(T0 + d * DAY + 60);
+    expect(Object.keys(await logged(u.id))).not.toContain('lead-workout-tips');
+    await run(T0 + 21 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toContain(recipeKey(1));
+  });
+
+  it('пришедшей за уроком на третий день по-прежнему рецепт', async () => {
+    setCatalogForTests(withTips());
+    const u = await lead(T0);
+    await run(T0 + DAY + 60);
+    await run(T0 + 3 * DAY + 60);
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1', recipeKey(0)]);
+  });
+
+  it('не вошла по коду: письмо о тренировке начинается с напоминания о её видео', async () => {
+    setCatalogForTests(withTips());
+    await workoutLead(T0, { verified: false });
+    await run(T0 + DAY + 60);
+    await run(T0 + 3 * DAY + 60);
+    expect(sent[1].subject).toBe('Тренировка для ягодиц: на что смотреть, когда повторяешь');
+    expect(sent[1].text.startsWith('Твоё бесплатное видео «Тренировка для ягодиц»')).toBe(true);
+  });
+
+  it('английской лиду письмо по-английски', async () => {
+    setCatalogForTests(withTips());
+    await workoutLead(T0, { locale: 'en' });
+    await run(T0 + DAY + 60);
+    await run(T0 + 3 * DAY + 60);
+    expect(sent[1].subject).toBe('Glutes workout: what to watch when you repeat it');
+    expect(sent[1].text).toContain('The foot keeps four support points.');
+    expect(sent[1].text).toContain('This exercise is from the first workout of the program.');
+    expect(sent[1].text).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
+  });
+
+  it('купить сейчас нечего: письмо уходит без строки о программе', async () => {
+    const c = withTips();
+    for (const cat of c.categories) if (!cat.free) cat.salesPaused = true;
+    setCatalogForTests(c);
+    await workoutLead(T0);
+    await run(T0 + DAY + 60);
+    await run(T0 + 3 * DAY + 60);
+    expect(sent[1].subject).toBe('Тренировка для ягодиц: на что смотреть, когда повторяешь');
+    expect(sent[1].text).not.toContain('/programs/');
+    expect(sent[1].text).not.toContain('Это упражнение из первой тренировки программы.');
+  });
+
+  it('письмо есть в списке, с текстом на двух языках, вид «советы»', () => {
+    expect(LETTERS).toContain('lead-workout-tips');
+    expect(letterKind('lead-workout-tips' as LetterKey)).toBe('marketing');
+    const all = emails as unknown as Record<string, Record<'ru' | 'en', { paragraphs: string[] }>>;
+    expect(all['lead-workout-tips'].ru.paragraphs.length).toBe(all['lead-workout-tips'].en.paragraphs.length);
+  });
+});
+
+describe('письмо о программе на пятый день (lead-3): цена и срок доступа', () => {
+  it('называет цену со сроком и доступ: до пятого прогона ролей цена появлялась только на девятый день', async () => {
+    await lead(T0);
+    await lead(T0, { locale: 'en' });
+    for (const d of [1, 3, 5]) await run(T0 + d * DAY + 60);
+    const program = leadProgram()!;
+    const ru = sent.find((s) => s.subject === subjectOf('lead-3'))!;
+    const en = sent.find((s) => s.subject === subjectOf('lead-3', 'en'))!;
+    expect(ru.text).toContain(`стоит ${priceWithRise(program, 'ru')}, ${accessText(program, 'ru')}.`);
+    expect(en.text).toContain(`costs ${priceWithRise(program, 'en')}, ${accessText(program, 'en')}.`);
   });
 });

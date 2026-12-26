@@ -880,6 +880,24 @@
             "ru": "стена для опоры, по желанию гантель или бутылка воды",
             "en": "a wall for support, optionally a dumbbell or a water bottle"
           },
+          "tips": {
+            "ru": [
+              "Стопа держит четыре точки опоры: подушка под большим пальцем, подушка под мизинцем, пятка и внешняя сторона стопы. Стопой как будто схватываешь пол: так включается большая ягодичная.",
+              "У стены: колено прижато к стене, ноги стоят широко. На вдохе раскрывай таз, он уходит немного наискосок, между бёдер.",
+              "Чтобы вернуться, дави в стопу, а не выпрямляйся спиной. На каждую ногу хватит 8–10 повторов, можно без гантели.",
+              "И в обычной ходьбе: наступай на пятку, перекатывайся через подушку под мизинцем и отталкивайся подушкой под большим пальцем. Тогда ягодицы работают и на прогулке, особенно в горку."
+            ],
+            "en": [
+              "The foot keeps four support points: the pad under the big toe, the pad under the little toe, the heel and the outer side of the foot. Grip the floor with your foot: that switches on the gluteus maximus.",
+              "At the wall: the knee is pressed against the wall and your feet are wide apart. Open your hips as you breathe in; they move slightly diagonally, between your thighs.",
+              "To come back up, push into the foot instead of straightening with your back. 8–10 reps per leg are enough, and you can do it without a dumbbell.",
+              "And in everyday walking: land on the heel, roll over the pad under the little toe and push off with the pad under the big toe. Then your glutes work on a walk too, especially uphill."
+            ]
+          },
+          "inProgram": {
+            "ru": "Это упражнение из первой тренировки программы: там оно идёт в два круга вместе с наклоном и приседом на одной ноге, с резинкой и гантелью.",
+            "en": "This exercise comes from the first workout of the program: there it runs for two rounds together with a single-leg hinge and a single-leg squat, with a band and a dumbbell."
+          },
           "durationSec": 301,
           "preview": false,
           "landscape": true,
