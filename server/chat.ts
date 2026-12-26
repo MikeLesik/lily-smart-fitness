@@ -87,6 +87,8 @@ export type ChatAction =
   | { kind: 'account'; slug?: string }
   /** path: страница бесплатной тренировки программы (/free/<имя>/); без него кнопка ведёт на бесплатный урок. */
   | { kind: 'free'; path?: string }
+  /** Страница «Подарить программу»; slug: программа, выбранная на ней заранее. */
+  | { kind: 'gift'; slug?: string }
   | { kind: 'programs' | 'coaching' | 'login' | 'ask_lily' | 'telegram' };
 
 export interface ChatContext {
@@ -146,6 +148,14 @@ function resolveCode(code: string, ctx: ChatContext): ChatAction | null {
       if (trial && ctx.page === 'free' && ctx.program?.slug === cat?.slug) return null;
       if (trial) return { kind: 'free', path: trial.page };
       return freeLessonReady() ? { kind: 'free' } : null;
+    }
+    case 'gift': {
+      // Подарить можно то же, что на странице подарка (giftablePrograms в pages/gift.ts): платную программу, которая
+      // сейчас продаётся. Своя уже купленная программа подарку не мешает. Названная программа закрыта: кнопка ведёт
+      // на страницу подарка без выбора; дарить нечего: кнопки нет.
+      const giftable = paidCategories().filter((c) => !isComingSoon(c));
+      if (!giftable.length) return null;
+      return cat && giftable.some((c) => c.slug === cat.slug) ? { kind: 'gift', slug: cat.slug } : { kind: 'gift' };
     }
     case 'account':
     case 'login':
@@ -244,6 +254,7 @@ ${NEXT_OPEN}код, код${NEXT_CLOSE}
 - preview:КОД_ПРОГРАММЫ: посмотреть бесплатное превью тренировок.
 - free: бесплатный урок.
 - free:КОД_ПРОГРАММЫ: бесплатная тренировка этой программы (если она есть в фактах программы). Спрашивают о бесплатной тренировке: ставь этот код, а не free.
+- gift:КОД_ПРОГРАММЫ: страница «Подарить программу» с этой программой. Спрашивают, как подарить программу или купить её для другого человека: ставь gift, а не buy (buy оплачивает доступ самой покупательнице, подарочного кода не будет).
 - programs: список всех программ.
 - coaching: тарифы персонального сопровождения на главной.
 - login: страница входа в кабинет.
