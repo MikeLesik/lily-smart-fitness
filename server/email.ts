@@ -15,17 +15,18 @@ interface Message {
 }
 
 /**
- * Отправка через Resend. Без RESEND_API_KEY письмо не уходит:
+ * Отправка через Resend. Возвращает номер письма в Resend (null: локально, в тестах или ответ без номера).
+ * Без RESEND_API_KEY письмо не уходит:
  * локально и в тестах текст пишется в консоль, в остальных средах это ошибка.
  * Reply-To не ставим: ответ уходит на адрес отправителя hello@lily.coach, а он с 26.12.2026 пересылается
  * (Cloudflare Email Routing, правило в аккаунте Михаила). Отправитель с другого адреса @lily.coach ответов не получит:
  * пересылается только hello@.
  */
-async function send(env: Env, msg: Message): Promise<void> {
+async function send(env: Env, msg: Message): Promise<string | null> {
   if (!env.RESEND_API_KEY) {
     if (env.APP_ENV === 'local' || env.APP_ENV === 'test') {
       console.log(`[email] to ${msg.to}: ${msg.subject}\n${msg.text}`);
-      return;
+      return null;
     }
     throw new EmailError('RESEND_API_KEY is not set');
   }
@@ -51,6 +52,13 @@ async function send(env: Env, msg: Message): Promise<void> {
   if (!res.ok) {
     console.error('[email] resend failed', res.status, (await res.text()).slice(0, 300));
     throw new EmailError(`resend ${res.status}`);
+  }
+  // Номер письма в Resend: по нему вебхук Resend сообщает о доставке (functions/api/resend/webhook.ts)
+  try {
+    const data = (await res.json()) as { id?: unknown };
+    return typeof data.id === 'string' ? data.id : null;
+  } catch {
+    return null;
   }
 }
 
@@ -184,8 +192,8 @@ export function oneClickUnsubscribeUrl(pageUrl: string): string {
  * Письмо цепочки (server/email-chains.ts собирает тему, текст и HTML). К запросу в Resend добавляются заголовки
  * отписки: почтовые службы показывают кнопку «Отписаться» и шлют POST на /api/unsubscribe без захода на сайт.
  */
-export async function sendLetter(env: Env, to: string, r: { subject: string; text: string; html: string }, unsubscribeUrl: string): Promise<void> {
-  await send(env, {
+export async function sendLetter(env: Env, to: string, r: { subject: string; text: string; html: string }, unsubscribeUrl: string): Promise<string | null> {
+  return send(env, {
     to,
     subject: r.subject,
     text: r.text,

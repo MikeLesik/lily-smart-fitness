@@ -12,6 +12,7 @@ import {
   renderLetter,
   sampleVars,
   unsubscribeUrl,
+  upcomingLetters,
   type LetterKey,
   type Rendered,
 } from '../../../server/email-chains';
@@ -50,6 +51,12 @@ async function sample(env: Env, origin: string, admin: { id: string }, letter: L
  *   sentToday: писем цепочек с начала суток UTC, тех же суток, по которым считается дневной предел DAY_LIMIT.
  *   sent у письма: все его строки в email_log (start-nudge:<программа> и т. п. считаются под start-nudge).
  * GET ?letter=<ключ>&lang=ru|en → { subject, text }: текстовая версия письма для предпросмотра.
+ * С 26.12.2026:
+ *   delivery: записан ли ключ уведомлений Resend (без него о доставке ничего не известно); у письма delivered, opened,
+ *   bounced: скольким дошло, сколько открыли, у скольких адрес отклонён.
+ * GET ?sent=<ключ> → { recipients: [{ email, key, sentAt, deliveredAt, openedAt, bouncedAt }] }: кому ушло, новые сверху, до 200.
+ * GET ?queue=<дней> → { queue: [{ at, userId, email, letter, key, subject }] }: что цепочка отправит сейчас и в следующие дни
+ *   (до 14), если ничего не изменится: upcomingLetters в server/email-chains.ts. Считается и при выключенной цепочке.
  */
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const admin = await requireAdmin(env, request);
@@ -64,6 +71,26 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     return json({ subject: r.subject, text: r.text });
   }
 
+  if (url.searchParams.has('sent')) {
+    const letter = url.searchParams.get('sent');
+    if (!isLetter(letter)) return json({ error: 'invalid_letter' }, 400);
+    const { results } = await env.DB.prepare(
+      `SELECT u.email, l.letter, l.sent_at, l.delivered_at, l.opened_at, l.bounced_at
+       FROM email_log l JOIN users u ON u.id = l.user_id
+       WHERE l.letter = ?1 OR l.letter LIKE ?1 || ':%' ORDER BY l.sent_at DESC LIMIT 200`,
+    )
+      .bind(letter)
+      .all<{ email: string; letter: string; sent_at: number; delivered_at: number | null; opened_at: number | null; bounced_at: number | null }>();
+    return json({
+      recipients: results.map((r) => ({ email: r.email, key: r.letter, sentAt: r.sent_at, deliveredAt: r.delivered_at, openedAt: r.opened_at, bouncedAt: r.bounced_at })),
+    });
+  }
+
+  if (url.searchParams.has('queue')) {
+    const days = Math.min(Math.max(Math.floor(Number(url.searchParams.get('queue')) || 7), 1), 14);
+    return json({ queue: await upcomingLetters(env, nowSec(), days) });
+  }
+
   const now = nowSec();
   const [users, today, log] = await Promise.all([
     env.DB.prepare(
@@ -75,9 +102,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     // Ключ в журнале: «lead-1» или «start-nudge:glutes»; письмо это часть до двоеточия
     env.DB.prepare(
       `SELECT CASE WHEN instr(letter, ':') > 0 THEN substr(letter, 1, instr(letter, ':') - 1) ELSE letter END AS key,
-              COUNT(*) AS sent, MAX(sent_at) AS last
+              COUNT(*) AS sent, MAX(sent_at) AS last,
+              COUNT(delivered_at) AS delivered, COUNT(opened_at) AS opened, COUNT(bounced_at) AS bounced
        FROM email_log GROUP BY key`,
-    ).all<{ key: string; sent: number; last: number }>(),
+    ).all<{ key: string; sent: number; last: number; delivered: number; opened: number; bounced: number }>(),
   ]);
   const byKey = new Map(log.results.map((r) => [r.key, r]));
   const origin = url.origin;
@@ -88,6 +116,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     unsubscribed: users?.unsubscribed ?? 0,
     sentToday: today?.n ?? 0,
     dayLimit: DAY_LIMIT,
+    delivery: Boolean(env.RESEND_WEBHOOK_SECRET),
     letters: LETTERS.map((key) => ({
       key,
       kind: letterKind(key),
@@ -97,6 +126,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       },
       sent: byKey.get(key)?.sent ?? 0,
       lastSentAt: byKey.get(key)?.last ?? null,
+      delivered: byKey.get(key)?.delivered ?? 0,
+      opened: byKey.get(key)?.opened ?? 0,
+      bounced: byKey.get(key)?.bounced ?? 0,
     })),
   });
 };

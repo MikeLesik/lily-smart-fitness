@@ -19,6 +19,43 @@ export async function requireAdmin(env: Env, request: Request): Promise<User | R
   return user;
 }
 
+/**
+ * Условие SQL «настоящий человек»: учётка не помечена тестовой (users.is_test) и не админская. Так свои заходы, пробные
+ * заказы и учётки для проверок не идут в цифры сводки, блока «Сегодня» и рекламы.
+ * alias: имя таблицы users в запросе; param: параметр со списком почт админов, например '?4' (значение даёт adminList).
+ */
+export function realUser(alias: string, param: string): string {
+  return `${alias}.is_test = 0 AND lower(${alias}.email) NOT IN (SELECT value FROM json_each(${param}))`;
+}
+
+/** Почты админов для realUser: JSON-массив, одним параметром запроса. */
+export function adminList(env: Env): string {
+  return JSON.stringify(adminEmails(env));
+}
+
+/** Валюты оплаты доступа, выданного вручную. */
+export const MANUAL_CURRENCIES = ['eur', 'rub', 'usd'] as const;
+
+export interface ManualPayment {
+  amount: number | null;
+  currency: string | null;
+  note: string | null;
+}
+
+/**
+ * Оплата ручного доступа из тела запроса: amount в минимальных единицах (копейки, центы), целое от 0; null или
+ * отсутствие суммы = оплата не записана. Заметка до 200 знаков. null = данные неверные.
+ */
+export function readManualPayment(body: { amount?: unknown; currency?: unknown; note?: unknown }): ManualPayment | null {
+  const rawNote = body.note === undefined || body.note === null ? '' : body.note;
+  if (typeof rawNote !== 'string' || rawNote.trim().length > 200) return null;
+  const note = rawNote.trim() || null;
+  if (body.amount === undefined || body.amount === null) return { amount: null, currency: null, note };
+  if (typeof body.amount !== 'number' || !Number.isInteger(body.amount) || body.amount < 0 || body.amount > 1_000_000_000) return null;
+  if (typeof body.currency !== 'string' || !(MANUAL_CURRENCIES as readonly string[]).includes(body.currency)) return null;
+  return { amount: body.amount, currency: body.currency, note };
+}
+
 /** Ячейка CSV: кавычки удвоены, формулы (=, +, -, @) не исполнятся в Excel/Sheets. */
 export function csvCell(value: unknown): string {
   let s = value == null ? '' : String(value);
