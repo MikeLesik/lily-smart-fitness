@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 34;
+  var VERSION = 35;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -124,6 +124,7 @@
       receiptMissingText: 'Такой покупки в этом кабинете нет.',
       soon: 'Скоро',
       soonVideos: 'Видео появятся скоро.',
+      soonWait: 'Сообщить о старте',
       upcomingNote: 'Новые тренировки появляются здесь по мере выхода.',
       upcomingNoteDays: 'Новые тренировки выходят {days}.',
       releaseOn: 'Выйдет {date}',
@@ -246,6 +247,7 @@
       receiptMissingText: 'There is no such purchase in this account.',
       soon: 'Coming soon',
       soonVideos: 'The videos are coming soon.',
+      soonWait: 'Tell me when it opens',
       upcomingNote: 'New workouts appear here as they come out.',
       upcomingNoteDays: 'New workouts come out {days}.',
       releaseOn: 'Out on {date}',
@@ -934,7 +936,9 @@
 
     // «Скоро»: видео ещё нет, ни покупки, ни превью, ни пустого списка
     if (soon) {
-      app.innerHTML = html + '<p class="cab-text">' + esc(t.soonVideos) + '</p>';
+      // Лист ожидания живёт на странице программы (форма #wait); у бесплатного раздела такой страницы нет
+      app.innerHTML = html + '<p class="cab-text">' + esc(t.soonVideos) + '</p>' +
+        (cat.free ? '' : '<div class="cab-actions"><a class="cab-secondary" href="' + BASE + '/programs/' + esc(cat.slug) + '/#wait">' + esc(t.soonWait) + '</a></div>');
       return;
     }
 

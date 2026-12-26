@@ -30,14 +30,17 @@ function programLine(cat: CatalogCategory): string {
   const parts: string[] = [];
   if (subtitle) parts.push(subtitle + '.');
   if (isComingSoon(cat)) {
-    parts.push(`Скоро: сейчас купить нельзя, на странице можно оставить email и получить письмо, когда программа откроется. Цена ${formatPrice(cat.price, 'ru')}.`);
+    parts.push(
+      'Скоро: сейчас купить нельзя, на странице можно оставить email и получить письмо, когда программа откроется.' +
+        (cat.price ? ` Цена ${formatPrice(cat.price, 'ru')}.` : ''),
+    );
   } else {
     parts.push(`${priceWithRise(cat, 'ru')}, оплата один раз, ${accessText(cat)}.`);
   }
   if (cat.rolling && ready.length < mains.length) {
     const days = cat.releaseDays ? ` Новые выходят ${loc(cat.releaseDays, 'ru')}.` : '';
     parts.push(`Тренировок ${mains.length}, открыто ${ready.length}.${days}`);
-  } else {
+  } else if (mains.length) {
     parts.push(`Тренировок ${mains.length}.`);
   }
   const equipment = loc(cat.equipment, 'ru').trim();
@@ -101,7 +104,7 @@ export function llmsText(): string {
     `- Работа с Лилей лично, полностью онлайн: план питания, тренировки, поддержка в Telegram. Тарифы и цены: ${SITE}/#services. Чтобы начать, нужно написать Лиле в Telegram.`,
     '',
     '## English',
-    `- [Home](${SITE}/en/), [Programs](${SITE}/en/programs/), [Free lesson](${SITE}/en/free/), [Gift a program](${SITE}/en/gift/), [Recipes](${SITE}/en/recipes/). The site is in Russian and English; the workout videos are in Russian${videoLanguageEn(paid)}.`,
+    `- [Home](${SITE}/en/), [Programs](${SITE}/en/programs/), [Free lesson](${SITE}/en/free/), [Gift a program](${SITE}/en/gift/), [Recipes](${SITE}/en/recipes/). The site is in Russian and English; the workout videos are in Russian${videoLanguageEn(paid.filter((c) => c.videos.some(isMainVideo)))}.`,
     '',
     '## Optional',
     `- [Оферта](${SITE}/legal/terms/)`,

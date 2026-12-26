@@ -254,7 +254,8 @@ describe('неготовые видео (без providerVideoId)', () => {
     expect(catalog.bundles.find((b) => b.slug === 'all')!.published).toBe(false);
     const body = await (await call(getCatalog)).json<{ categories: Array<{ slug: string }>; bundles: unknown[] }>();
     // Порядок на сайте = порядок в каталоге: «Круглые ягодицы» первые (решение Михаила 01.12.2026, они продаются)
-    expect(body.categories.map((x) => x.slug)).toEqual(['glutes', 'postpartum', 'free']);
+    // С 26.12.2026 за ними три объявленные программы («Скоро», без цены и видео)
+    expect(body.categories.map((x) => x.slug)).toEqual(['glutes', 'postpartum', 'postpartum-core', 'posture', 'glutes-2', 'free']);
     expect(body.bundles).toEqual([]);
   });
 });

@@ -70,7 +70,10 @@ function programFacts(cat: CatalogCategory): string {
   // Объявленное повышение цены (priceRise в каталоге): помощник называет обе цены и день смены
   const rise = priceRise(cat);
   lines.push(
-    rise
+    // Объявленная программа: цены ещё нет, помощник её не выдумывает
+    !cat.price
+      ? 'Цена: ещё не объявлена. Не называй её и не предполагай.'
+      : rise
       ? `Цена: ${formatPrice(cat.price, 'ru')} до ${dayMonth(rise.until, 'ru')} включительно, с ${dayMonth(nextDay(rise.until), 'ru')} ${formatPrice(rise.price, 'ru')}, оплата один раз.`
       : `Цена: ${formatPrice(cat.price, 'ru')}, оплата один раз.`,
   );
@@ -114,8 +117,10 @@ function programFacts(cat: CatalogCategory): string {
     if (dated.length) {
       lines.push(`Дни выхода следующих: ${dated.map((x) => `«${loc(x.v.title, 'ru')}» ${fullDate(x.date as string)}`).join('; ')}.`);
     }
-  } else {
+  } else if (mains.length) {
     lines.push(`Состав: тренировок ${mains.length}.`, ...mains.map(videoLine));
+  } else {
+    lines.push('Состав: ещё не объявлен. Сколько будет тренировок и когда программа выйдет, на сайте не сказано.');
   }
 
   const intro = cat.videos.filter((v) => v.intro && !v.preview && isVideoReady(v));
@@ -134,12 +139,15 @@ function programFacts(cat: CatalogCategory): string {
   if (equipment) lines.push(`Что понадобится на всю программу: ${equipment}.`);
   const forWhom = cat.forWhom?.ru ?? [];
   if (forWhom.length) lines.push(`Для кого: ${forWhom.join('; ')}.`);
-  lines.push(`Доступ: ${accessLine(cat)}.`);
-  lines.push(
-    hasEnglishSubtitles(cat)
-      ? 'Субтитры: у всех видео программы есть английские субтитры. В английском кабинете они включаются сами, в русском их можно включить кнопкой плеера.'
-      : 'Субтитры: английских субтитров у видео этой программы нет.',
-  );
+  lines.push(cat.price ? `Доступ: ${accessLine(cat)}.` : 'Доступ: срок ещё не объявлен.');
+  // Видео ещё нет: о субтитрах сказать нечего
+  if (mains.length) {
+    lines.push(
+      hasEnglishSubtitles(cat)
+        ? 'Субтитры: у всех видео программы есть английские субтитры. В английском кабинете они включаются сами, в русском их можно включить кнопкой плеера.'
+        : 'Субтитры: английских субтитров у видео этой программы нет.',
+    );
+  }
   if (!soon && ready.some((v) => previewOfVideo(cat, v.id))) {
     lines.push('Превью: на странице программы у тренировок есть бесплатные короткие превью, смотреть можно без входа.');
   }

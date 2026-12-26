@@ -70,3 +70,48 @@ describe('цена «от» на первом экране главной', () =
     expect(minPrice()).toBe('€49');
   });
 });
+
+describe('объявленная программа на главной: «Скоро» без цены (26.12.2026)', () => {
+  /** Каталог с программой, у которой ещё нет ни видео, ни цены: так сервер отдаёт объявленную программу. */
+  function withAnnounced(): unknown {
+    const cat = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    cat.categories.push({
+      slug: 'posture',
+      title: { ru: 'Осанка: спина и шея', en: 'Posture: back and neck' },
+      subtitle: { ru: 'Для тех, кто много сидит', en: 'For those who sit a lot' },
+      cover: '/assets/images/programs/posture.jpg',
+      free: false,
+      price: null,
+      comingSoon: true,
+      videos: [],
+    });
+    return cat;
+  }
+  const card = () => $$('.program-card').find((el) => text(el).includes('Осанка: спина и шея'))!;
+
+  it('карточка есть: «Скоро» и ссылка к листу ожидания на странице программы', async () => {
+    await home(withAnnounced());
+    expect(card()).toBeTruthy();
+    const wait = card().querySelector('a.program-card-wait')!;
+    expect(wait.getAttribute('href')).toBe('/programs/posture/#wait');
+    expect(text(wait)).toBe('Скоросообщить о старте');
+    expect(card().querySelector('[data-buy]')).toBeNull();
+  });
+
+  it('цены в карточке нет: ни строки, ни пустого места под неё', async () => {
+    await home(withAnnounced());
+    expect(card().querySelector('.program-card-price')).toBeNull();
+    expect(text(card())).not.toContain('€');
+  });
+
+  it('цена «от» на первом экране её не замечает', async () => {
+    await home(withAnnounced());
+    expect(text(doc.querySelector('[data-min-price]')!)).toBe('€69');
+  });
+
+  it('английская главная: «Coming soon», ссылка на английскую страницу', async () => {
+    await home(withAnnounced(), 'en');
+    const wait = $$('.program-card').find((el) => text(el).includes('Posture: back and neck'))!.querySelector('a.program-card-wait')!;
+    expect(wait.getAttribute('href')).toBe('/en/programs/posture/#wait');
+  });
+});

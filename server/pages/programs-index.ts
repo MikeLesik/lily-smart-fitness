@@ -39,7 +39,12 @@ function card(cat: CatalogCategory, lang: Lang, index: number): string {
     `<h2 class="prg-card-title"><a href="${href}">${esc(title)}</a></h2>` +
     (cat.subtitle ? `<p class="prg-card-sub">${esc(loc(cat.subtitle, lang))}</p>` : '') +
     // Срок цены, пока повышение впереди: «до 10 января, потом €89» (у программы «Скоро» не пишем: купить её нельзя)
-    `<p class="prg-card-meta"><span class="prg-card-price">${esc(price)}${!soon && priceWasHtml(cat, lang) ? ' ' + priceWasHtml(cat, lang) : ''}</span>${!soon && priceRiseNote(cat, lang) ? `<span>${esc(priceRiseNote(cat, lang))}</span>` : ''}${meta}</p>` +
+    (cat.price
+      ? `<p class="prg-card-meta"><span class="prg-card-price">${esc(price)}${!soon && priceWasHtml(cat, lang) ? ' ' + priceWasHtml(cat, lang) : ''}</span>${!soon && priceRiseNote(cat, lang) ? `<span>${esc(priceRiseNote(cat, lang))}</span>` : ''}${meta}</p>`
+      : // объявленная программа: цены ещё нет
+        meta
+        ? `<p class="prg-card-meta">${meta}</p>`
+        : '') +
     `<div class="prg-card-actions">` +
     primary +
     `<a class="cab-secondary" href="${href}">${esc(t.more)}<span class="visually-hidden">: ${esc(title)}</span></a>` +
