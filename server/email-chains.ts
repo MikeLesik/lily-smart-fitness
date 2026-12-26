@@ -593,8 +593,16 @@ function localeOf(locale: string): Lang {
   return locale === 'en' ? 'en' : 'ru';
 }
 
-function sentKeys(row: UserCols): Set<string> {
-  return new Set(row.sent ? row.sent.split(',') : []);
+/**
+ * Письма, которые считаются ушедшими сверх журнала: по человеку ключи писем. Нужны только прогнозу очереди
+ * (upcomingLetters): так письмо, поставленное в очередь на сегодня, не встаёт в неё снова на завтра.
+ */
+type Assumed = ReadonlyMap<string, ReadonlySet<string>>;
+
+function sentKeys(row: UserCols, assumed?: Assumed): Set<string> {
+  const keys = new Set(row.sent ? row.sent.split(',') : []);
+  for (const k of assumed?.get(row.id) ?? []) keys.add(k);
+  return keys;
 }
 
 function candidate(row: UserCols, letter: LetterKey, logKey: string, deadline: number, vars: Record<string, string>, urgent = false): Candidate {
@@ -627,7 +635,7 @@ function leadVars(letter: LetterKey, workout: CatalogVideo | null, program: Cata
  * Первые две недели письмо через день (LEAD_WEEK), дальше раз в неделю рецепт (recipeOrder), пока рецепты не кончатся.
  * Вход по коду не нужен (LEAD_NEEDS_VERIFIED).
  */
-async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function leadCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const free = freeLesson();
   if (!free) return [];
   const program = leadProgram();
@@ -653,7 +661,7 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
 
   const out: Candidate[] = [];
   for (const r of results) {
-    const sent = sentKeys(r);
+    const sent = sentKeys(r, assumed);
     const l = localeOf(r.locale);
     // Пришла за бесплатной тренировкой, и она есть в каталоге: первое письмо и история о ней, а не об уроке
     const workout = freeWorkout(r.lead_video);
@@ -709,7 +717,7 @@ async function leadCandidates(env: Env, now: number): Promise<Candidate[]> {
  * price-rise: объявленное повышение цены (priceRise в каталоге) через три дня. Всем с галочкой «Письма от Лили», кто не
  * отписался и у кого этой программы нет; одно письмо на повышение. Уходит первым из писем дня: срок у него настоящий.
  */
-async function priceRiseCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function priceRiseCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const cat of paidCategories()) {
     const rise = priceRise(cat, now);
@@ -726,7 +734,7 @@ async function priceRiseCandidates(env: Env, now: number): Promise<Candidate[]> 
       .bind(now, cat.slug)
       .all<UserCols>();
     for (const r of results) {
-      if (sentKeys(r).has(key)) continue;
+      if (sentKeys(r, assumed).has(key)) continue;
       out.push(candidate(r, 'price-rise', key, start, priceRiseVars(cat, rise, localeOf(r.locale))));
     }
   }
@@ -739,7 +747,7 @@ async function priceRiseCandidates(env: Env, now: number): Promise<Candidate[]> 
  * если программу сейчас нельзя купить и если отписалась. Галочка «Письма от Лили» не нужна: это ответ на её действие.
  * Первое письмо не ждёт 20 часов после другого письма цепочки (urgent), второе ждёт.
  */
-async function checkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function checkoutCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, s.scope, s.created_at AS started_at,
             EXISTS (SELECT 1 FROM email_log r WHERE r.user_id = u.id AND r.sent_at > ?1 - ${GAP_SEC}) AS recent
@@ -757,7 +765,7 @@ async function checkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
   for (const r of results) {
     const cat = paidCategories().find((c) => c.slug === r.scope);
     if (!cat || findSellable(cat.slug)?.comingSoon !== false) continue;
-    const sent = sentKeys(r);
+    const sent = sentKeys(r, assumed);
     const vars = checkoutVars(cat, localeOf(r.locale));
     const second = r.started_at + CHECKOUT_SECOND;
     if (now < second) {
@@ -772,7 +780,7 @@ async function checkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
 }
 
 /** start-nudge: доступ открыт 3 дня назад (оплата или ручная выдача), а основных видео программы ещё не открывала. */
-async function nudgeCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function nudgeCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, e.scope, e.created_at AS granted_at
      FROM entitlements e JOIN users u ON u.id = e.user_id
@@ -789,7 +797,7 @@ async function nudgeCandidates(env: Env, now: number): Promise<Candidate[]> {
   for (const r of results) {
     const cat = paidCategories().find((c) => c.slug === r.scope);
     const key = `start-nudge:${r.scope}`;
-    if (!cat || sentKeys(r).has(key) || seen.has(`${r.id} ${key}`)) continue;
+    if (!cat || sentKeys(r, assumed).has(key) || seen.has(`${r.id} ${key}`)) continue;
     const ids = mainVideos(cat).map((v) => v.id);
     if (!ids.length) continue;
     const started = await env.DB.prepare('SELECT 1 AS x FROM progress WHERE user_id = ?1 AND video_id IN (SELECT value FROM json_each(?2)) LIMIT 1')
@@ -812,7 +820,7 @@ function findMainVideo(id: string): { cat: CatalogCategory; video: CatalogVideo 
 }
 
 /** new-workout: о видео из known_videos с announce = 1 тем, чей действующий доступ к программе старше появления видео. */
-async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function newWorkoutCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const { results: videos } = await env.DB.prepare(
     `SELECT video_id, first_seen_at FROM known_videos
      WHERE announce = 1 AND first_seen_at <= ?1 AND first_seen_at > ?1 - ${NEW_WORKOUT_WINDOW}
@@ -835,7 +843,7 @@ async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]>
       .bind(now, found.cat.slug, v.first_seen_at)
       .all<UserCols>();
     for (const r of results) {
-      if (sentKeys(r).has(key)) continue;
+      if (sentKeys(r, assumed).has(key)) continue;
       out.push(candidate(r, 'new-workout', key, v.first_seen_at + NEW_WORKOUT_WINDOW, workoutVars(found.cat, found.video, localeOf(r.locale))));
     }
   }
@@ -846,7 +854,7 @@ async function newWorkoutCandidates(env: Env, now: number): Promise<Candidate[]>
  * access-ending: действующий доступ к программе со сроком, до конца 7 дней или меньше. Не пишем, если доступ к этой программе
  * продлён другим правом (новая покупка, ручная выдача, старое «all»): тогда он не кончается.
  */
-async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
+async function endingCandidates(env: Env, now: number, assumed?: Assumed): Promise<Candidate[]> {
   const { results } = await env.DB.prepare(
     `SELECT ${USER_COLS}, e.id AS right_id, e.scope, e.expires_at
      FROM entitlements e JOIN users u ON u.id = e.user_id
@@ -863,7 +871,7 @@ async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
   for (const r of results) {
     const cat = paidCategories().find((c) => c.slug === r.scope);
     const key = `access-ending:${r.right_id}`;
-    if (!cat || sentKeys(r).has(key)) continue;
+    if (!cat || sentKeys(r, assumed).has(key)) continue;
     const ids = readyMainVideos(cat).map((v) => v.id);
     const done = await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM progress WHERE user_id = ?1 AND completed = 1 AND video_id IN (SELECT value FROM json_each(?2))',
@@ -879,14 +887,14 @@ async function endingCandidates(env: Env, now: number): Promise<Candidate[]> {
  * Письма, которые пора отправить: не больше limit, одной женщине одно (то, чьё окно закроется раньше),
  * срочные первыми. Ничего не записывает.
  */
-export async function dueLetters(env: Env, now: number, limit: number): Promise<DueLetter[]> {
+export async function dueLetters(env: Env, now: number, limit: number, assumed?: Assumed): Promise<DueLetter[]> {
   const all = [
-    ...(await leadCandidates(env, now)),
-    ...(await priceRiseCandidates(env, now)),
-    ...(await checkoutCandidates(env, now)),
-    ...(await nudgeCandidates(env, now)),
-    ...(await newWorkoutCandidates(env, now)),
-    ...(await endingCandidates(env, now)),
+    ...(await leadCandidates(env, now, assumed)),
+    ...(await priceRiseCandidates(env, now, assumed)),
+    ...(await checkoutCandidates(env, now, assumed)),
+    ...(await nudgeCandidates(env, now, assumed)),
+    ...(await newWorkoutCandidates(env, now, assumed)),
+    ...(await endingCandidates(env, now, assumed)),
   ];
   const order = (c: Candidate) => LETTERS.indexOf(c.due.letter);
   const best = new Map<string, Candidate>();
@@ -898,6 +906,40 @@ export async function dueLetters(env: Env, now: number, limit: number): Promise<
     .sort((a, b) => a.deadline - b.deadline || order(a) - order(b))
     .slice(0, Math.max(0, limit))
     .map((c) => c.due);
+}
+
+export interface UpcomingLetter {
+  /** На какой момент письмо подошло бы: now (уйдёт в ближайший запуск) или now + N суток. */
+  at: number;
+  userId: string;
+  email: string;
+  letter: LetterKey;
+  /** Ключ в email_log, как у DueLetter.logKey. */
+  key: string;
+  /** Тема, с которой письмо уйдёт этой женщине: её язык, её программа, её рецепт или дата. */
+  subject: string;
+}
+
+/**
+ * Очередь писем на ближайшие дни для админки (с 26.12.2026): что цепочка отправила бы сейчас и в это же время в каждый
+ * из следующих days дней, если ничего не изменится (никто не купит, не отпишется, не выйдет новая тренировка).
+ * Те же правила, что у отправки (dueLetters): одной женщине одно письмо за проход, письмо из очереди считается ушедшим
+ * для следующих дней. Ничего не записывает и не отправляет; работает и там, где цепочка выключена.
+ */
+export async function upcomingLetters(env: Env, now: number, days: number): Promise<UpcomingLetter[]> {
+  const assumed = new Map<string, Set<string>>();
+  const out: UpcomingLetter[] = [];
+  for (let d = 0; d <= days; d++) {
+    const at = now + d * DAY;
+    for (const due of await dueLetters(env, at, 500, assumed)) {
+      // Адрес сайта и ссылка отписки на тему не влияют
+      const subject = renderLetter(due.letter, due.locale, due.vars, 'https://lily.coach', 'https://lily.coach/unsubscribe/').subject;
+      out.push({ at, userId: due.userId, email: due.email, letter: due.letter, key: due.logKey, subject });
+      if (!assumed.has(due.userId)) assumed.set(due.userId, new Set());
+      assumed.get(due.userId)!.add(due.logKey);
+    }
+  }
+  return out;
 }
 
 /**
@@ -947,8 +989,15 @@ export async function runEmailChains(env: Env, origin: string, now: number = now
     }
     try {
       const unsub = await unsubscribeUrl(env, origin, { id: d.userId, locale: d.locale });
-      await sendLetter(env, d.email, renderLetter(d.letter, d.locale, d.vars, origin, unsub), unsub);
+      const resendId = await sendLetter(env, d.email, renderLetter(d.letter, d.locale, d.vars, origin, unsub), unsub);
       sent += 1;
+      // Номер письма в Resend: по нему придёт сообщение о доставке. Не записался: письмо всё равно ушло.
+      if (resendId) {
+        await env.DB.prepare('UPDATE email_log SET resend_id = ?1 WHERE user_id = ?2 AND letter = ?3 AND sent_at = ?4')
+          .bind(resendId, d.userId, d.logKey, now)
+          .run()
+          .catch((err) => console.warn('[chains] resend id not saved', String(err)));
+      }
     } catch (err) {
       await release();
       failed += 1;

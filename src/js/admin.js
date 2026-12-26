@@ -12,6 +12,11 @@
    «Задать вопрос» (js/chat.js), с отметкой «Отвечено».
    «Письма» (с 06.12.2026): письма-цепочки (server/email-chains.ts), включена ли цепочка, счётчики,
    текст каждого письма и пробное письмо себе на почту.
+   С 26.12.2026 (Михаил: «Все делай» про шесть доработок):
+   «Сегодня» (/api/admin/today): кому написать самой; «Реклама» (/api/admin/ads): расход из Meta рядом с заявками
+   и покупками сайта; у человека «История» (видео, письма, начатая оплата, лист ожидания), пометка «тест»,
+   продление доступа, оплата переводом и письмо «Доступ открыт» заново (/api/admin/user, /api/admin/entitlement);
+   в «Письмах» кому ушло, доставка и очередь на 7 дней; в листе ожидания список почт и удаление записи.
    ============================================ */
 
 (function () {
@@ -29,6 +34,25 @@
   /** Раздел «Письма»: ответ /api/admin/emails и язык, на котором показываем темы, текст и шлём пробное. */
   var mails = null;
   var mailLang = 'ru';
+  /** Очередь писем на 7 дней (/api/admin/emails?queue=7): null, пока не загружена или не загрузилась. */
+  var queue = null;
+  var queueFailed = false;
+  /** Ответ /api/admin/today: перерисовывается, когда догружаются письма (названия писем берутся из них). */
+  var todayData = null;
+  /** Люди из последнего ответа /api/admin/users по id: из них рисуется «История». */
+  var people = {};
+  /** Строка под карточкой человека после перечитывания списка: id → текст. */
+  var personNote = {};
+  /** Период раздела «Реклама», дней. */
+  var adsPeriod = 7;
+  var adsSeq = 0;
+  /** Программа, у которой список листа ожидания остаётся открытым после удаления записи. */
+  var waitOpen = '';
+  var DAY = 86400;
+
+  function nowSec() {
+    return Math.floor(Date.now() / 1000);
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -65,7 +89,47 @@
     var cur = String(currency || 'eur').toUpperCase();
     var whole = amount % 100 === 0;
     var n = (amount / 100).toLocaleString('ru-RU', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
-    return cur === 'EUR' ? '€' + n : n + ' ' + cur;
+    if (cur === 'EUR') return '€' + n;
+    if (cur === 'RUB') return n + ' ₽';
+    return n + ' ' + cur;
+  }
+
+  /** Сколько прошло: «сегодня», «вчера», «5 дней назад». */
+  function ago(sec) {
+    var d = Math.floor((nowSec() - sec) / DAY);
+    if (d <= 0) return 'сегодня';
+    if (d === 1) return 'вчера';
+    return d + ' ' + plural(d, ['день', 'дня', 'дней']) + ' назад';
+  }
+
+  /** Поле формы по имени. */
+  function field(form, name) {
+    return form.querySelector('[name="' + name + '"]');
+  }
+
+  /** Сумма из поля: '' → null (не указана), «6500», «6 500,50» → копейки, иначе NaN. */
+  function parseAmount(raw) {
+    var v = String(raw || '').replace(/\s/g, '').replace(',', '.');
+    if (!v) return null;
+    if (!/^\d+(\.\d{1,2})?$/.test(v)) return NaN;
+    return Math.round(parseFloat(v) * 100);
+  }
+
+  var CURRENCIES = [['rub', '₽ рубли'], ['eur', '€ евро'], ['usd', '$ доллары']];
+
+  function currencyOptions(selected) {
+    return CURRENCIES.map(function (c) {
+      return '<option value="' + c[0] + '"' + (c[0] === selected ? ' selected' : '') + '>' + c[1] + '</option>';
+    }).join('');
+  }
+
+  /** Название видео по id из каталога; незнакомое остаётся id. */
+  function videoTitle(id) {
+    var found = null;
+    catalog.categories.forEach(function (c) {
+      (c.videos || []).forEach(function (v) { if (v.id === id) found = v; });
+    });
+    return found && found.title ? found.title.ru : id;
   }
 
   function plural(n, forms) {
@@ -115,15 +179,21 @@
       '</div>' +
 
       '<nav class="adm-nav" aria-label="Разделы админки">' +
+        '<a href="#today">Сегодня<span class="adm-count" id="nav-today" hidden></span></a>' +
         '<a href="#summary">Сводка</a>' +
         '<a href="#analytics">Аналитика</a>' +
+        '<a href="#ads">Реклама</a>' +
         '<a href="#questions">Вопросы<span class="adm-count" id="nav-q" hidden></span></a>' +
         '<a href="#people">Люди</a>' +
         '<a href="#grant">Выдать доступ</a>' +
         '<a href="#telegram">Telegram</a>' +
         '<a href="#emails">Письма</a>' +
+        '<a href="#waitlist">Лист ожидания</a>' +
         '<a href="#export">Выгрузка</a>' +
       '</nav>' +
+
+      card('today', 'Сегодня', 'Кому стоит написать самой: начала оплату и не закончила, доступ открыт, а тренировки не начаты, доступ кончается. Свои и тестовые учётки сюда не попадают.',
+        '<div id="today-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
 
       card('summary', 'Сводка', '', '<div id="summary-body"><p class="adm-hint">Загружаем…</p></div>') +
 
@@ -135,19 +205,30 @@
         '</div>' +
         '<div id="analytics-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
 
+      card('ads', 'Реклама', 'Сколько потрачено в Meta и что с этого получил сайт. Из Meta цифры только читаются.',
+        '<div class="adm-seg" role="group" aria-label="Период рекламы">' +
+          PERIODS.map(function (d) {
+            return '<button type="button" class="adm-seg-btn" data-ads-days="' + d + '" aria-pressed="' + (d === adsPeriod ? 'true' : 'false') + '">' + d + ' ' + plural(d, ['день', 'дня', 'дней']) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div id="ads-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
+
       card('questions', 'Вопросы с сайта', 'Что посетительницы передали Лиле из окна «Задать вопрос». Ответь в Telegram или письмом и отметь «Отвечено».',
         '<div id="questions-body" aria-live="polite"><p class="adm-hint">Загружаем…</p></div>') +
 
-      card('people', 'Люди', 'Все, кто входил на сайт: доступы и заказы. Новые сверху.',
+      card('people', 'Люди', 'Все, кто входил на сайт: доступы, заказы и история. Новые сверху. Тестовая учётка работает как обычная, но не идёт в цифры сводки, блока «Сегодня» и рекламы.',
         '<label class="adm-search"><span class="visually-hidden">Поиск по email</span>' +
           '<input class="cab-input" type="search" id="search" placeholder="Поиск по email" autocomplete="off"></label>' +
         '<p class="adm-hint adm-found" id="found" aria-live="polite"></p>' +
         '<div class="adm-people" id="users"></div>') +
 
-      card('grant', 'Выдать доступ', 'Например, после оплаты переводом. Если такого email ещё нет, человек появится в списке и войдёт по коду из письма.',
-        '<form class="adm-form" id="grant-form" novalidate>' +
+      card('grant', 'Выдать доступ', 'Например, после оплаты переводом. Если такого email ещё нет, человек появится в списке и войдёт по коду из письма. Сумму можно не указывать; указанная попадёт в сводку и в выгрузку покупателей.',
+        '<form class="adm-form adm-form--grant" id="grant-form" novalidate>' +
           '<label><span class="adm-field">Email</span><input class="cab-input" type="email" name="email" autocomplete="off" required></label>' +
           '<label><span class="adm-field">Программа</span><select class="adm-select" name="scope">' + scopeOptions() + '</select></label>' +
+          '<label><span class="adm-field">Оплата, если была</span><input class="cab-input" type="text" name="amount" inputmode="decimal" autocomplete="off" placeholder="6500"></label>' +
+          '<label><span class="adm-field">Валюта</span><select class="adm-select" name="currency">' + currencyOptions('rub') + '</select></label>' +
+          '<label class="adm-form-wide"><span class="adm-field">Заметка</span><input class="cab-input" type="text" name="note" maxlength="200" autocomplete="off" placeholder="перевод на карту"></label>' +
           '<button type="submit" class="btn-primary">Выдать</button>' +
         '</form>' +
         '<p class="adm-msg" id="grant-msg" role="status" hidden></p>') +
@@ -175,18 +256,139 @@
       searchTimer = setTimeout(loadUsers, 300);
     });
     document.getElementById('users').addEventListener('click', onRevoke);
+    document.getElementById('users').addEventListener('click', onPersonClick);
+    document.getElementById('users').addEventListener('submit', onPaySubmit);
+    document.getElementById('today-body').addEventListener('click', onTodayClick);
+    document.querySelector('#ads .adm-seg').addEventListener('click', onAdsPeriodClick);
     document.getElementById('tg').addEventListener('click', onTelegramClick);
     document.getElementById('waitlist-body').addEventListener('click', onWaitlistClick);
     document.getElementById('tg').addEventListener('change', onTelegramChange);
     document.getElementById('questions-body').addEventListener('click', onQuestionClick);
     document.getElementById('emails-body').addEventListener('click', onEmailsClick);
     document.querySelector('#analytics .adm-seg').addEventListener('click', onPeriodClick);
+    loadToday();
     loadSummary();
     loadAnalytics();
+    loadAds();
     loadTelegram();
     loadQuestions();
     loadWaitlist();
     loadEmails();
+    loadQueue();
+  }
+
+  /* ---------- Сегодня: кому написать самой ---------- */
+
+  function mailto(email, subject) {
+    return 'mailto:' + esc(email) + (subject ? '?subject=' + encodeURIComponent(subject) : '');
+  }
+
+  /**
+   * Название письма, в теме которого есть подстановки (программа, рецепт, дата): тема из content/emails.json без них.
+   * Образец темы из раздела «Письма» здесь не годится: он про программу и дату образца, а не этой женщины.
+   */
+  var MAIL_NAME = {
+    'lead-recipe': 'Рецепт от Лили',
+    'lead-workout-tips': 'На что смотреть, когда повторяешь тренировку',
+    'lead-3': 'Что внутри программы',
+    'lead-faq': 'Три вопроса о программе',
+    'price-rise': 'Цена программы вырастет',
+    'checkout-2': 'Остались вопросы о программе?',
+    'start-nudge': 'С чего начать программу',
+    'new-workout': 'Новая тренировка в программе',
+    'access-ending': 'Доступ к программе заканчивается'
+  };
+
+  /** Название письма по ключу из журнала («start-nudge:glutes»): короткое или тема письма. Письма ещё не загружены: сам ключ. */
+  function letterTitle(key) {
+    var base = String(key).split(':')[0];
+    if (MAIL_NAME[base]) return MAIL_NAME[base];
+    var l = (mails && mails.letters || []).find(function (x) { return x.key === base; });
+    return l ? l.subject.ru : base;
+  }
+
+  /** Сколько осталось до конца доступа или когда он закончился. */
+  function termText(expiresAt) {
+    if (expiresAt <= nowSec()) return 'закончился ' + ago(expiresAt);
+    var n = Math.ceil((expiresAt - nowSec()) / DAY);
+    return plural(n, ['остался', 'осталось', 'осталось']) + ' ' + n + ' ' + plural(n, ['день', 'дня', 'дней']) + ', до ' + date(expiresAt);
+  }
+
+  function todayRow(email, sub, subject) {
+    return '<li class="adm-row">' +
+      '<span class="adm-row-main"><span class="adm-row-title">' + esc(email) + '</span>' +
+        '<span class="adm-row-sub">' + esc(sub) + '</span></span>' +
+      '<span class="adm-row-side adm-row-tools">' +
+        '<a class="adm-link" href="' + mailto(email, subject) + '">Написать</a>' +
+        '<button type="button" class="adm-link" data-person="' + esc(email) + '">Карточка</button>' +
+      '</span>' +
+    '</li>';
+  }
+
+  function todayGroup(kind, title, rows) {
+    return rows.length ? '<h3 class="adm-h3">' + title + '</h3><ul class="adm-rows" data-today="' + kind + '">' + rows.join('') + '</ul>' : '';
+  }
+
+  var CHECKOUT_MAILS = ['писем о ней ещё не было', 'первое письмо ушло', 'оба письма ушли'];
+
+  function renderToday(d) {
+    var unpaid = d.unpaid.map(function (r) {
+      return todayRow(r.email, scopeTitle(r.scope) + ' · ' + ago(r.startedAt) + ' · ' + CHECKOUT_MAILS[Math.min(r.letters.length, 2)], scopeTitle(r.scope));
+    });
+    var idle = d.notStarted.map(function (r) {
+      return todayRow(r.email, scopeTitle(r.scope) + ' · доступ открыт ' + ago(r.grantedAt) + ' · ' + (SOURCE[r.source] || r.source), scopeTitle(r.scope));
+    });
+    var ending = d.ending.map(function (r) {
+      return todayRow(r.email, scopeTitle(r.scope) + ' · ' + termText(r.expiresAt), scopeTitle(r.scope));
+    });
+    var bounced = d.bounced.map(function (r) {
+      return todayRow(r.email, 'письмо «' + letterTitle(r.letter) + '» · ' + ago(r.bouncedAt) + ' · почта его не приняла', '');
+    });
+    var questions = d.questions
+      ? '<ul class="adm-rows" data-today="questions"><li class="adm-row">' +
+          '<span class="adm-row-main"><span class="adm-row-title">Вопросы без ответа: ' + d.questions + '</span>' +
+            '<span class="adm-row-sub">передали Лиле из окна «Задать вопрос»</span></span>' +
+          '<span class="adm-row-side"><a class="adm-link" href="#questions">Открыть</a></span>' +
+        '</li></ul>'
+      : '';
+    var n = unpaid.length + idle.length + ending.length + bounced.length + (d.questions ? 1 : 0);
+    var badge = document.getElementById('nav-today');
+    badge.hidden = !n;
+    badge.textContent = n ? String(n) : '';
+    if (!n) {
+      return '<p class="adm-hint adm-empty">Сегодня писать некому: начатых оплат без покупки, доступов без единой тренировки и заканчивающихся сроков нет.</p>';
+    }
+    return questions +
+      todayGroup('unpaid', 'Начали оплату и не оплатили', unpaid) +
+      todayGroup('notStarted', 'Доступ открыт, а тренировки не начаты', idle) +
+      todayGroup('ending', 'Доступ кончается', ending) +
+      todayGroup('bounced', 'Письмо не дошло', bounced);
+  }
+
+  function showToday() {
+    if (todayData) document.getElementById('today-body').innerHTML = renderToday(todayData);
+  }
+
+  function loadToday() {
+    api('/api/admin/today').then(function (res) {
+      if (!res.ok) {
+        todayData = null;
+        document.getElementById('today-body').innerHTML = '<p class="adm-hint">Не получилось загрузить список на сегодня. Обнови страницу.</p>';
+        return;
+      }
+      todayData = res.data;
+      showToday();
+    });
+  }
+
+  /** «Карточка»: находит человека в разделе «Люди» и показывает его. */
+  function onTodayClick(e) {
+    var btn = e.target.closest('[data-person]');
+    if (!btn) return;
+    document.getElementById('search').value = btn.getAttribute('data-person');
+    loadUsers();
+    var box = document.getElementById('people');
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'start' });
   }
 
   /* ---------- Сводка: продажи, вопросы, новые люди, последние покупки ---------- */
@@ -215,7 +417,13 @@
         stat('Вопросы ждут ответа', String(d.questions.waiting), d.questions.waiting ? 'открыть' : 'все отвечены', '#questions') +
         stat('Новые люди за 7 дней', String(d.users.week), 'всего ' + d.users.total) +
         stat('Лиды урока за 7 дней', String(d.leads.week), 'всего ' + d.leads.total) +
-      '</div>';
+      '</div>' +
+      // Оплаты переводом записаны у доступов, выданных вручную; в евро не пересчитываются, поэтому отдельной строкой
+      (d.manual && d.manual.length
+        ? '<p class="adm-hint adm-manual">Оплаты переводом (доступы, выданные вручную): ' + d.manual.map(function (m) {
+            return esc(money(m.sum, m.currency)) + ' · ' + m.count;
+          }).join(', ') + '</p>'
+        : '');
     var recent = d.recent.length
       ? '<h3 class="adm-h3">Последние покупки</h3><ul class="adm-rows">' + d.recent.map(function (o) {
           var refunded = o.status === 'refunded';
@@ -478,6 +686,101 @@
     loadAnalytics();
   }
 
+  /* ---------- Реклама: расход из Meta и то, что с рекламы получил сайт ---------- */
+
+  var AD_STATUS = {
+    ACTIVE: 'идёт', PAUSED: 'на паузе', CAMPAIGN_PAUSED: 'на паузе', ADSET_PAUSED: 'на паузе',
+    ARCHIVED: 'в архиве', DELETED: 'удалена', IN_PROCESS: 'на проверке', WITH_ISSUES: 'есть проблема'
+  };
+
+  /** Цена одного: расход на число, «€2,36». */
+  function per(spend, n, currency) {
+    return money(Math.round(spend / n), currency);
+  }
+
+  function siteParts(site, spend, currency) {
+    var parts = [];
+    if (site.leads) parts.push('заявки ' + site.leads + (spend ? ' по ' + per(spend, site.leads, currency) : ''));
+    if (site.checkouts) parts.push('начали оплату ' + site.checkouts);
+    if (site.purchases) parts.push('покупки ' + site.purchases + (spend ? ' по ' + per(spend, site.purchases, currency) : ''));
+    return parts;
+  }
+
+  function renderAds(d) {
+    var cur = (d.account && d.account.currency) || 'eur';
+    var t = d.totals;
+    var meta = d.configured && !d.error;
+    var head = '';
+    if (!d.configured) {
+      head = '<p class="adm-msg">Расход, показы и клики появятся, когда в сайт будет записан ключ Meta (META_ADS_TOKEN). Пока здесь только то, что видит сам сайт: заявки и покупки пришедших с рекламы.</p>';
+    } else if (d.error === 'account') {
+      head = '<p class="adm-msg">Ключ Meta видит несколько рекламных кабинетов. Чтобы сайт не показал чужую рекламу, запиши номер кабинета Лили в META_AD_ACCOUNT. Ниже только то, что видит сам сайт.</p>';
+    } else if (d.error) {
+      head = '<p class="adm-msg">Meta не ответила (' + esc(d.detail || 'нет ответа') + '). Ниже только то, что видит сам сайт.</p>';
+    }
+    var buys = t.purchases
+      ? (meta && t.spend ? per(t.spend, t.purchases, cur) + ' за покупку · ' : '') + 'выручка ' + money(t.revenue, 'eur')
+      : 'покупок нет';
+    var stats = '<div class="adm-stats">' +
+      (meta
+        ? stat('Расход', money(t.spend, cur), t.impressions.toLocaleString('ru-RU') + ' ' + plural(t.impressions, ['показ', 'показа', 'показов'])) +
+          stat('Клики', String(t.clicks), t.clicks ? per(t.spend, t.clicks, cur) + ' за клик' : 'кликов нет') +
+          stat('Заявки', String(t.leads), t.leads ? (t.spend ? per(t.spend, t.leads, cur) + ' за заявку' : 'с рекламы') : 'заявок нет')
+        : stat('Заявки', String(t.leads), t.leads ? 'с рекламы' : 'заявок нет') +
+          stat('Начали оплату', String(t.checkouts), t.checkouts ? 'с рекламы' : 'никто не начинал')) +
+      stat('Покупки', String(t.purchases), buys) +
+    '</div>';
+
+    var campaigns = d.campaigns.length
+      ? '<h3 class="adm-h3">Кампании</h3><ul class="adm-rows" data-ads="campaigns">' + d.campaigns.map(function (c) {
+          var sub = [AD_STATUS[c.status] || String(c.status || '').toLowerCase() || 'статус неизвестен',
+            'показы ' + c.impressions.toLocaleString('ru-RU'), 'клики ' + c.clicks].concat(siteParts(c.site, c.spend, cur));
+          if (c.metaLeads !== c.site.leads) sub.push('по счёту Meta заявок ' + c.metaLeads);
+          if (c.metaPurchases !== c.site.purchases) sub.push('по счёту Meta покупок ' + c.metaPurchases);
+          return '<li class="adm-row">' +
+            '<span class="adm-row-main"><span class="adm-row-title">' + esc(c.name) + '</span>' +
+              '<span class="adm-row-sub">' + esc(sub.join(' · ')) + '</span></span>' +
+            '<span class="adm-row-side"><span class="adm-row-title">' + esc(money(c.spend, cur)) + '</span>' +
+              '<span class="adm-row-sub">расход</span></span>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '';
+    var other = d.other.length
+      ? '<h3 class="adm-h3">' + (meta ? 'С рекламы, но не из этих кампаний' : 'Пришли с рекламы') + '</h3><ul class="adm-rows" data-ads="other">' + d.other.map(function (o) {
+          return '<li class="adm-row">' +
+            '<span class="adm-row-main"><span class="adm-row-title">' + esc(o.utm || 'без метки кампании') + '</span>' +
+              '<span class="adm-row-sub">' + esc(siteParts(o, 0, cur).join(' · ') || 'ничего') + '</span></span>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '';
+    var empty = !campaigns && !other
+      ? '<p class="adm-hint adm-empty">' + (meta ? 'За период рекламу не показывали, и с неё никто не пришёл.' : 'За период с рекламы никто не пришёл.') + '</p>'
+      : '';
+    return head + stats + campaigns + other + empty +
+      '<p class="adm-hint">Заявки, начатые оплаты и покупки считает сайт: человек первый раз пришёл по ссылке объявления. Заявка это почта за бесплатный урок.</p>';
+  }
+
+  function loadAds() {
+    var seq = ++adsSeq;
+    var body = document.getElementById('ads-body');
+    body.setAttribute('aria-busy', 'true');
+    api('/api/admin/ads?days=' + adsPeriod).then(function (res) {
+      if (seq !== adsSeq) return;
+      body.removeAttribute('aria-busy');
+      body.innerHTML = res.ok ? renderAds(res.data) : '<p class="adm-hint">Не получилось загрузить рекламу. Обнови страницу.</p>';
+    });
+  }
+
+  function onAdsPeriodClick(e) {
+    var btn = e.target.closest('[data-ads-days]');
+    if (!btn) return;
+    adsPeriod = +btn.getAttribute('data-ads-days');
+    document.querySelectorAll('#ads [data-ads-days]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+    loadAds();
+  }
+
   /* ---------- Вопросы с сайта: что передали Лиле из окна «Задать вопрос» ---------- */
 
   var PAGE = { home: 'главная', program: 'страница программы', programs: 'список программ', account: 'кабинет', free: 'бесплатный урок', other: 'сайт' };
@@ -526,8 +829,23 @@
             ? '<button type="button" class="adm-link" data-waitlist-send="' + esc(p.scope) + '" data-waitlist-n="' + p.waiting + '">Разослать письмо о старте</button>'
             : '') +
         '</span>' +
-      '</li>';
+      '</li>' + waitEntries(p);
     }).join('') + '</ul>';
+  }
+
+  /** Кто оставил почту: когда, откуда пришла, ушло ли письмо о старте; запись можно удалить (пробная, опечатка). */
+  function waitEntries(p) {
+    if (!p.entries || !p.entries.length) return '';
+    return '<li class="adm-wait"><details' + (waitOpen === p.scope ? ' open' : '') + '><summary>Кто в листе · ' + p.entries.length + '</summary><ul class="adm-lines">' +
+      p.entries.map(function (e) {
+        var utm = e.utm ? [e.utm.utm_source, e.utm.utm_medium, e.utm.utm_campaign].filter(Boolean).join(' / ') : '';
+        var sub = [date(e.createdAt)];
+        if (utm) sub.push(utm);
+        if (e.locale === 'en') sub.push('английская версия');
+        if (e.notifiedAt) sub.push('письмо ушло ' + shortDate(e.notifiedAt));
+        return '<li class="adm-line"><span>' + esc(e.email) + ' <span class="adm-row-sub">' + esc(sub.join(' · ')) + '</span></span>' +
+          '<button type="button" class="adm-link" data-waitlist-del="' + esc(e.email) + '" data-scope="' + esc(p.scope) + '" data-title="' + esc(p.title) + '">Удалить</button></li>';
+      }).join('') + '</ul></details></li>';
   }
 
   function loadWaitlist() {
@@ -539,6 +857,20 @@
   }
 
   function onWaitlistClick(e) {
+    var del = e.target.closest('[data-waitlist-del]');
+    if (del) {
+      var email = del.getAttribute('data-waitlist-del');
+      if (!window.confirm('Удалить ' + email + ' из листа ожидания «' + del.getAttribute('data-title') + '»?')) return;
+      del.disabled = true;
+      waitOpen = del.getAttribute('data-scope');
+      api('/api/admin/waitlist', { action: 'delete', scope: waitOpen, email: email }).then(function (res) {
+        var out = document.getElementById('waitlist-msg');
+        out.hidden = false;
+        out.textContent = res.ok ? 'Запись удалена.' : 'Не получилось удалить. Попробуй ещё раз.';
+        loadWaitlist();
+      });
+      return;
+    }
     var btn = e.target.closest('[data-waitlist-send]');
     if (!btn) return;
     var n = +btn.getAttribute('data-waitlist-n');
@@ -740,6 +1072,10 @@
     var rows = d.letters.map(function (l) {
       var key = esc(l.key);
       var sub = (MAIL_KIND[l.kind] || l.kind) + ' · ' + (MAIL_WHEN[l.key] || l.key) + (l.lastSentAt ? ' · последнее ' + shortDate(l.lastSentAt) : '');
+      // Что сообщил Resend: только когда уведомления подключены
+      if (d.delivery && l.sent) {
+        sub += ' · дошло ' + (l.delivered || 0) + (l.opened ? ' · открыли ' + l.opened : '') + (l.bounced ? ' · не дошло ' + l.bounced : '');
+      }
       return '<li class="adm-mail">' +
         '<div class="adm-mail-head">' +
           '<span class="adm-row-main"><span class="adm-row-title">' + esc(l.subject[mailLang]) + '</span>' +
@@ -749,27 +1085,124 @@
         '<div class="adm-mail-tools">' +
           '<button type="button" class="adm-link" data-mail-text="' + key + '" aria-expanded="false" aria-controls="mail-text-' + key + '">Текст</button>' +
           '<button type="button" class="adm-link" data-mail-test="' + key + '">Отправить мне пробное</button>' +
+          (l.sent ? '<button type="button" class="adm-link" data-mail-sent="' + key + '" aria-expanded="false" aria-controls="mail-sent-' + key + '">Кому ушло</button>' : '') +
         '</div>' +
         '<p class="adm-msg" id="mail-msg-' + key + '" role="status" hidden></p>' +
         '<div class="adm-mail-text" id="mail-text-' + key + '" hidden></div>' +
+        '<div class="adm-mail-sent" id="mail-sent-' + key + '" hidden></div>' +
       '</li>';
     }).join('');
     return '<p class="adm-status">' + esc(status) + '</p>' +
       '<p class="adm-hint">' + esc(counts) + '</p>' +
+      (d.delivery === false
+        ? '<p class="adm-hint">Дошли ли письма, сайт не знает: не подключены уведомления почтового сервиса Resend (ключ RESEND_WEBHOOK_SECRET).</p>'
+        : '') +
       langs +
-      '<ul class="adm-mails">' + rows + '</ul>';
+      '<ul class="adm-mails">' + rows + '</ul>' +
+      '<h3 class="adm-h3">Очередь на 7 дней</h3>' +
+      '<div id="mail-queue" aria-live="polite"></div>';
   }
 
   function showEmails() {
     document.getElementById('emails-body').innerHTML = mails
       ? renderEmails(mails)
       : '<p class="adm-hint">Не получилось загрузить письма. Обнови страницу.</p>';
+    showQueue();
+    // Названия писем в блоке «Сегодня» берутся отсюда
+    showToday();
   }
 
   function loadEmails() {
     api('/api/admin/emails').then(function (res) {
       mails = res.ok ? res.data : null;
       showEmails();
+    });
+  }
+
+  /** Что известно о письме: «не дошло», «открыла», «дошло» или только «отправлено». */
+  function letterState(l) {
+    if (l.bouncedAt) return 'не дошло';
+    if (l.openedAt) return 'открыла';
+    if (l.deliveredAt) return 'дошло';
+    return 'отправлено';
+  }
+
+  /** К чему относится письмо: «new-workout:glutes-08» → название тренировки, «start-nudge:glutes» → программа. */
+  function letterAbout(key) {
+    var p = String(key).split(':');
+    if (p.length < 2) return '';
+    if (p[0] === 'new-workout') return videoTitle(p[1]);
+    if (p[0] === 'start-nudge' || p[0] === 'checkout-1' || p[0] === 'checkout-2') return scopeTitle(p[1]);
+    return '';
+  }
+
+  /** День очереди: «сегодня», «завтра» или дата. */
+  function queueDay(at) {
+    var d = Math.round((at - nowSec()) / DAY);
+    return d <= 0 ? 'сегодня' : d === 1 ? 'завтра' : shortDate(at);
+  }
+
+  var QUEUE_SHOWN = 40;
+
+  /** Очередь: что цепочка отправит сейчас и в ближайшие дни, если никто не купит и не отпишется. */
+  function showQueue() {
+    var box = document.getElementById('mail-queue');
+    if (!box) return;
+    if (queueFailed) {
+      box.innerHTML = '<p class="adm-hint">Не получилось загрузить очередь. Обнови страницу.</p>';
+      return;
+    }
+    if (!queue) {
+      box.innerHTML = '<p class="adm-hint">Загружаем…</p>';
+      return;
+    }
+    if (!queue.length) {
+      box.innerHTML = '<p class="adm-hint adm-empty">В ближайшие 7 дней писем в очереди нет.</p>';
+      return;
+    }
+    var off = mails && mails.state !== 'on';
+    box.innerHTML =
+      (off ? '<p class="adm-msg">Цепочка выключена: эти письма не уйдут, пока её не включат.</p>' : '') +
+      '<ul class="adm-lines">' + queue.slice(0, QUEUE_SHOWN).map(function (q) {
+        return '<li class="adm-line"><span>' + esc(queueDay(q.at)) + ' · ' + esc(q.email) +
+          ' <span class="adm-row-sub">' + esc(q.subject || letterTitle(q.key)) + '</span></span></li>';
+      }).join('') + '</ul>' +
+      (queue.length > QUEUE_SHOWN ? '<p class="adm-hint">и ещё ' + (queue.length - QUEUE_SHOWN) + '</p>' : '') +
+      '<p class="adm-hint">Так будет, если ничего не изменится: никто не купит и не отпишется. Одной женщине не больше одного письма в день.</p>';
+  }
+
+  function loadQueue() {
+    api('/api/admin/emails?queue=7').then(function (res) {
+      queue = res.ok ? res.data.queue || [] : null;
+      queueFailed = !res.ok;
+      showQueue();
+    });
+  }
+
+  /** «Кому ушло»: получатели письма под строкой, второе нажатие прячет. */
+  function toggleMailSent(btn) {
+    var key = btn.getAttribute('data-mail-sent');
+    var box = document.getElementById('mail-sent-' + key);
+    if (!box.hidden) {
+      box.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    btn.disabled = true;
+    api('/api/admin/emails?sent=' + encodeURIComponent(key)).then(function (res) {
+      btn.disabled = false;
+      if (!box.isConnected) return;
+      var list = res.ok ? res.data.recipients || [] : null;
+      box.innerHTML = !list
+        ? '<p class="adm-hint">Не получилось загрузить список. Попробуй ещё раз.</p>'
+        : '<ul class="adm-lines">' + list.map(function (r) {
+            var about = letterAbout(r.key);
+            return '<li class="adm-line"><span>' + esc(r.email) + ' <span class="adm-row-sub">' +
+              esc([shortDate(r.sentAt), about, letterState(r)].filter(Boolean).join(' · ')) + '</span></span></li>';
+          }).join('') + '</ul>' +
+          (list.length === 200 ? '<p class="adm-hint">Показаны последние 200.</p>' : '');
+      box.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
     });
   }
 
@@ -840,10 +1273,46 @@
       return;
     }
     var test = e.target.closest('[data-mail-test]');
-    if (test) sendTestMail(test);
+    if (test) {
+      sendTestMail(test);
+      return;
+    }
+    var sent = e.target.closest('[data-mail-sent]');
+    if (sent) toggleMailSent(sent);
   }
 
   /* ---------- Люди: доступы и заказы ---------- */
+
+  /** Кнопки у доступа: продлить (есть срок), записать оплату (выдан вручную), письмо «Доступ открыт», отозвать. */
+  function entTools(u, e, active) {
+    var id = esc(e.id);
+    var tools = '';
+    if (e.status === 'active' && e.expiresAt) {
+      tools += '<button type="button" class="adm-link" data-extend="' + id + '" data-user="' + esc(u.id) + '" data-until="' + e.expiresAt + '" data-label="' + esc(scopeTitle(e.scope) + ' для ' + u.email) + '">Продлить</button>';
+    }
+    if (e.status === 'active' && e.source === 'manual') {
+      tools += '<button type="button" class="adm-link" data-pay="' + id + '" aria-expanded="false" aria-controls="pay-' + id + '">Оплата</button>';
+    }
+    if (active && e.source !== 'free') {
+      tools += '<button type="button" class="adm-link" data-access-mail="' + id + '" data-user="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Письмо о доступе</button>';
+    }
+    if (active) {
+      tools += '<button type="button" class="adm-link" data-revoke="' + id + '" data-label="' + esc(scopeTitle(e.scope) + ' для ' + u.email) + '">Отозвать</button>';
+    }
+    return tools ? '<span class="adm-line-tools">' + tools + '</span>' : '';
+  }
+
+  /** Форма оплаты ручного доступа: сумма, валюта, заметка. Пустая сумма стирает запись об оплате. */
+  function payForm(u, e) {
+    var id = esc(e.id);
+    var amount = !e.paid ? '' : e.paid.amount % 100 === 0 ? String(e.paid.amount / 100) : (e.paid.amount / 100).toFixed(2).replace('.', ',');
+    return '<form class="adm-pay" id="pay-' + id + '" data-pay-form="' + id + '" data-user="' + esc(u.id) + '" hidden novalidate>' +
+      '<label><span class="adm-field">Сумма</span><input class="cab-input" type="text" name="amount" inputmode="decimal" autocomplete="off" value="' + esc(amount) + '"></label>' +
+      '<label><span class="adm-field">Валюта</span><select class="adm-select" name="currency">' + currencyOptions(e.paid ? e.paid.currency : 'rub') + '</select></label>' +
+      '<label class="adm-form-wide"><span class="adm-field">Заметка</span><input class="cab-input" type="text" name="note" maxlength="200" autocomplete="off" value="' + esc(e.note || '') + '"></label>' +
+      '<button type="submit" class="cab-secondary adm-btn">Сохранить</button>' +
+    '</form>';
+  }
 
   function renderUser(u) {
     var utm = [u.utm.utm_source, u.utm.utm_medium, u.utm.utm_campaign].filter(Boolean).join(' / ');
@@ -851,9 +1320,11 @@
       var expired = !!e.expiresAt && e.expiresAt * 1000 <= Date.now();
       var active = e.status === 'active' && !expired;
       var term = e.expiresAt ? (expired ? ' · закончился ' : ' · до ') + date(e.expiresAt) : '';
+      var paid = (e.paid ? ' · оплата ' + money(e.paid.amount, e.paid.currency) : '') + (e.note ? ' · ' + e.note : '');
       return '<li class="adm-line' + (active ? '' : ' adm-line--off') + '">' +
-        '<span>' + esc(scopeTitle(e.scope)) + ' <span class="adm-row-sub">' + esc(e.giftCode ? 'подарок, код ' + e.giftCode : (SOURCE[e.source] || e.source)) + esc(term) + (e.status === 'active' ? '' : ' · отозван') + '</span></span>' +
-        (active ? '<button type="button" class="adm-link" data-revoke="' + esc(e.id) + '" data-label="' + esc(scopeTitle(e.scope) + ' для ' + u.email) + '">Отозвать</button>' : '') +
+        '<span>' + esc(scopeTitle(e.scope)) + ' <span class="adm-row-sub">' + esc(e.giftCode ? 'подарок, код ' + e.giftCode : (SOURCE[e.source] || e.source)) + esc(term) + (e.status === 'active' ? '' : ' · отозван') + esc(paid) + '</span></span>' +
+        entTools(u, e, active) +
+        (e.status === 'active' && e.source === 'manual' ? payForm(u, e) : '') +
       '</li>';
     }).join('');
     var orders = u.orders.map(function (o) {
@@ -863,19 +1334,196 @@
         (o.gift ? '<span class="adm-row-sub adm-gift">' + esc(giftLine(o.gift)) + '</span>' : '') + '</span>' +
         (o.receiptUrl ? '<a class="adm-link" href="' + esc(o.receiptUrl) + '" target="_blank" rel="noopener">Чек</a>' : '') + '</li>';
     }).join('');
-    var head = '<div class="adm-person-head"><div class="adm-row-title adm-email">' + esc(u.email) + '</div>' +
-        '<div class="adm-row-sub">с ' + esc(date(u.createdAt)) + ' · ' + esc(u.locale) + (u.marketingConsent ? ' · согласие на письма' : '') +
-        (utm ? ' · ' + esc(utm) : '') + '</div></div>';
+    var tag = u.admin ? '<span class="adm-tag">админ</span>' : u.test ? '<span class="adm-tag">тест</span>' : '';
+    var facts = ['с ' + date(u.createdAt), u.locale];
+    if (u.lastLoginAt) facts.push('последний вход ' + date(u.lastLoginAt));
+    if (u.verifiedAt === null) facts.push('почта не подтверждена кодом');
+    if (u.unsubscribedAt) facts.push('отписалась от писем');
+    else if (u.marketingConsent) facts.push('согласие на письма');
+    if (utm) facts.push(utm);
+    var head = '<div class="adm-person-head"><div class="adm-row-title adm-email">' + esc(u.email) + tag + '</div>' +
+        '<div class="adm-row-sub">' + esc(facts.join(' · ')) + '</div></div>';
+    var h = u.history || { progress: [], letters: [] };
+    var seen = (h.progress.length ? ' · видео ' + h.progress.length : '') + (h.letters.length ? ' · писем ' + h.letters.length : '');
+    var uid = esc(u.id);
+    var foot = '<div class="adm-person-foot">' +
+        '<div class="adm-person-tools">' +
+          '<button type="button" class="adm-link" data-history="' + uid + '" aria-expanded="false" aria-controls="history-' + uid + '">История' + esc(seen) + '</button>' +
+          (u.admin ? '' : '<button type="button" class="adm-link" data-test-user="' + uid + '" data-test="' + (u.test ? '0' : '1') + '">' + (u.test ? 'Снять пометку «тест»' : 'Пометить тестовой') + '</button>') +
+        '</div>' +
+        '<p class="adm-msg" id="person-msg-' + uid + '" role="status" hidden></p>' +
+        '<div class="adm-history" id="history-' + uid + '" hidden></div>' +
+      '</div>';
     // Ни доступов, ни заказов: одна тихая строка вместо двух пустых колонок
     if (!ents && !orders) {
-      return '<article class="adm-person adm-person--empty">' + head + '<div class="adm-row-sub adm-person-none">доступов и заказов нет</div></article>';
+      return '<article class="adm-person adm-person--empty">' + head + '<div class="adm-row-sub adm-person-none">доступов и заказов нет</div>' + foot + '</article>';
     }
     return '<article class="adm-person">' + head +
       '<div class="adm-person-col"><span class="adm-col-label">Доступы</span>' +
         (ents ? '<ul class="adm-lines">' + ents + '</ul>' : '<span class="adm-row-sub">нет</span>') + '</div>' +
       '<div class="adm-person-col"><span class="adm-col-label">Заказы</span>' +
         (orders ? '<ul class="adm-lines">' + orders + '</ul>' : '<span class="adm-row-sub">нет</span>') + '</div>' +
+      foot +
     '</article>';
+  }
+
+  /* ---------- История человека: что смотрела, какие письма получила, начатая оплата, лист ожидания ---------- */
+
+  function histGroup(title, lines) {
+    return '<div class="adm-hist-group"><span class="adm-col-label">' + esc(title) + '</span><ul class="adm-lines">' +
+      lines.map(function (l) { return '<li class="adm-line"><span>' + esc(l[0]) + ' <span class="adm-row-sub">' + esc(l[1]) + '</span></span></li>'; }).join('') +
+    '</ul></div>';
+  }
+
+  function watched(p) {
+    if (p.completed) return 'досмотрела';
+    var min = Math.round(p.seconds / 60);
+    return min ? 'начала, ' + min + ' мин' : 'начала, меньше минуты';
+  }
+
+  function renderHistory(u) {
+    var h = u.history || {};
+    var parts = [];
+    var next = (queue || []).filter(function (q) { return q.userId === u.id; })[0];
+    if (next) parts.push(histGroup('Следующее письмо', [[next.subject || letterTitle(next.key), queueDay(next.at) + (mails && mails.state !== 'on' ? ' · цепочка выключена' : '')]]));
+    if (h.progress && h.progress.length) {
+      parts.push(histGroup('Смотрела', h.progress.map(function (p) { return [videoTitle(p.videoId), watched(p) + ' · ' + shortDate(p.updatedAt)]; })));
+    }
+    if (h.letters && h.letters.length) {
+      parts.push(histGroup('Письма', h.letters.map(function (l) {
+        return [letterTitle(l.key), [shortDate(l.sentAt), letterAbout(l.key), letterState(l)].filter(Boolean).join(' · ')];
+      })));
+    }
+    if (h.checkout && h.checkout.length) {
+      parts.push(histGroup('Начинала оплату', h.checkout.map(function (c) { return [scopeTitle(c.scope), date(c.createdAt)]; })));
+    }
+    if (h.waitlist && h.waitlist.length) {
+      parts.push(histGroup('Лист ожидания', h.waitlist.map(function (w) { return [scopeTitle(w.scope), date(w.createdAt)]; })));
+    }
+    return parts.join('') || '<p class="adm-hint adm-empty">Видео не открывала, писем от сайта не получала.</p>';
+  }
+
+  function personMessage(userId, textValue) {
+    var msg = document.getElementById('person-msg-' + userId);
+    if (!msg) return;
+    msg.textContent = textValue || '';
+    msg.hidden = !textValue;
+  }
+
+  /** После действия: строка под карточкой переживает перечитывание списка. */
+  function reloadPeople(userId, note) {
+    if (note) personNote[userId] = note;
+    loadUsers();
+    loadSummary();
+  }
+
+  function onPersonClick(e) {
+    var hist = e.target.closest('[data-history]');
+    if (hist) {
+      var id = hist.getAttribute('data-history');
+      var box = document.getElementById('history-' + id);
+      var open = box.hidden;
+      if (open) box.innerHTML = renderHistory(people[id] || {});
+      box.hidden = !open;
+      hist.setAttribute('aria-expanded', open ? 'true' : 'false');
+      return;
+    }
+
+    var test = e.target.closest('[data-test-user]');
+    if (test) {
+      test.disabled = true;
+      var uid = test.getAttribute('data-test-user');
+      api('/api/admin/user', { id: uid, test: test.getAttribute('data-test') === '1' }).then(function (res) {
+        if (!res.ok) {
+          test.disabled = false;
+          personMessage(uid, 'Не получилось сохранить пометку. Попробуй ещё раз.');
+          return;
+        }
+        // Пометка меняет цифры: сводка, «Сегодня» и реклама считаются без тестовых
+        reloadPeople(uid, '');
+        loadToday();
+        loadAds();
+      });
+      return;
+    }
+
+    var ext = e.target.closest('[data-extend]');
+    if (ext) {
+      var owner = ext.getAttribute('data-user');
+      var raw = window.prompt('На сколько дней продлить доступ: ' + ext.getAttribute('data-label') + '? Сейчас срок до ' +
+        date(+ext.getAttribute('data-until')) + '; если он уже прошёл, дни отсчитаются от сегодня.', '30');
+      if (raw === null || raw === undefined) return;
+      var value = String(raw).trim();
+      var days = Number(value);
+      if (!/^\d+$/.test(value) || days < 1 || days > 730) {
+        personMessage(owner, 'Нужно целое число дней, от 1 до 730.');
+        return;
+      }
+      ext.disabled = true;
+      api('/api/admin/entitlement', { id: ext.getAttribute('data-extend'), action: 'extend', days: days }).then(function (res) {
+        if (!res.ok) {
+          ext.disabled = false;
+          personMessage(owner, 'Не получилось продлить доступ (' + (res.data.error || res.status) + ').');
+          return;
+        }
+        reloadPeople(owner, 'Доступ продлён до ' + date(res.data.expiresAt) + '.');
+        loadToday();
+      });
+      return;
+    }
+
+    var pay = e.target.closest('[data-pay]');
+    if (pay) {
+      var form = document.getElementById('pay-' + pay.getAttribute('data-pay'));
+      form.hidden = !form.hidden;
+      pay.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+      return;
+    }
+
+    var mail = e.target.closest('[data-access-mail]');
+    if (mail) {
+      var to = mail.getAttribute('data-email');
+      var who = mail.getAttribute('data-user');
+      if (!window.confirm('Отправить письмо «Доступ открыт» на ' + to + '?')) return;
+      mail.disabled = true;
+      api('/api/admin/entitlement', { id: mail.getAttribute('data-access-mail'), action: 'email' }).then(function (res) {
+        mail.disabled = false;
+        personMessage(who, res.ok
+          ? 'Письмо «Доступ открыт» ушло на ' + res.data.to + '.'
+          : res.data.error === 'not_active' ? 'Доступ уже не действует: письмо не отправлено.'
+          : res.data.error === 'email_failed' ? 'Почта не приняла письмо. Попробуй ещё раз позже.'
+          : 'Не получилось отправить (' + (res.data.error || res.status) + ').');
+      });
+    }
+  }
+
+  /** Сохранение оплаты ручного доступа: сумма уходит в минимальных единицах валюты, пустая стирает запись. */
+  function onPaySubmit(e) {
+    var form = e.target.closest ? e.target.closest('[data-pay-form]') : null;
+    if (!form) return;
+    e.preventDefault();
+    var owner = form.getAttribute('data-user');
+    var amount = parseAmount(field(form, 'amount').value);
+    if (amount !== null && isNaN(amount)) {
+      personMessage(owner, 'Проверь сумму: только число, например 6500 или 6500,50.');
+      return;
+    }
+    var btn = form.querySelector('button');
+    btn.disabled = true;
+    api('/api/admin/entitlement', {
+      id: form.getAttribute('data-pay-form'),
+      action: 'payment',
+      amount: amount,
+      currency: field(form, 'currency').value,
+      note: field(form, 'note').value.trim()
+    }).then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) {
+        personMessage(owner, 'Не получилось сохранить оплату (' + (res.data.error || res.status) + ').');
+        return;
+      }
+      reloadPeople(owner, amount === null ? 'Запись об оплате стёрта.' : 'Оплата записана.');
+    });
   }
 
   function showUsers(list, query) {
@@ -884,7 +1532,12 @@
     found.textContent = query
       ? (list.length ? 'Нашлось: ' + list.length : 'Никого не нашли по «' + query + '».')
       : (list.length ? 'Всего в списке: ' + list.length : '');
+    people = {};
+    list.forEach(function (u) { people[u.id] = u; });
     box.innerHTML = list.map(renderUser).join('') || (query ? '' : '<p class="adm-hint adm-empty">Пользователей пока нет.</p>');
+    // Строка о только что сделанном действии: список перечитан, карточка нарисована заново
+    Object.keys(personNote).forEach(function (id) { personMessage(id, personNote[id]); });
+    personNote = {};
   }
 
   function loadUsers() {
@@ -902,23 +1555,41 @@
     e.preventDefault();
     var form = e.target;
     var msg = document.getElementById('grant-msg');
-    var email = form.email.value.trim();
-    var scope = form.scope.value;
+    var email = field(form, 'email').value.trim();
+    var scope = field(form, 'scope').value;
+    var amount = parseAmount(field(form, 'amount').value);
+    var note = field(form, 'note').value.trim();
+    if (amount !== null && isNaN(amount)) {
+      msg.hidden = false;
+      msg.textContent = 'Проверь сумму: только число, например 6500 или 6500,50. Доступ не выдан.';
+      return;
+    }
+    var body = { email: email, scope: scope };
+    if (amount !== null) {
+      body.amount = amount;
+      body.currency = field(form, 'currency').value;
+    }
+    if (note) body.note = note;
     var btn = form.querySelector('button');
     btn.disabled = true;
-    api('/api/admin/grant', { email: email, scope: scope }).then(function (res) {
+    api('/api/admin/grant', body).then(function (res) {
       btn.disabled = false;
       msg.hidden = false;
       if (res.ok) {
         msg.textContent = res.data.existing
-          ? 'У ' + email + ' уже есть доступ к «' + scopeTitle(scope) + '».'
-          : 'Готово: доступ к «' + scopeTitle(scope) + '» открыт для ' + email + (res.data.expiresAt ? ' до ' + date(res.data.expiresAt) : '') + '.';
-        form.email.value = '';
+          ? 'У ' + email + ' уже есть доступ к «' + scopeTitle(scope) + '». Оплату можно записать в карточке человека, кнопка «Оплата».'
+          : 'Готово: доступ к «' + scopeTitle(scope) + '» открыт для ' + email + (res.data.expiresAt ? ' до ' + date(res.data.expiresAt) : '') +
+            (amount !== null ? ', оплата ' + money(amount, body.currency) + ' записана' : '') + '.';
+        field(form, 'email').value = '';
+        field(form, 'amount').value = '';
+        field(form, 'note').value = '';
         document.getElementById('search').value = email;
         loadUsers();
         loadSummary();
       } else {
-        msg.textContent = res.data.error === 'invalid_email' ? 'Проверь email.' : 'Не получилось выдать доступ (' + (res.data.error || res.status) + ').';
+        msg.textContent = res.data.error === 'invalid_email' ? 'Проверь email.'
+          : res.data.error === 'invalid_payment' ? 'Проверь сумму и валюту. Доступ не выдан.'
+          : 'Не получилось выдать доступ (' + (res.data.error || res.status) + ').';
       }
     });
   }

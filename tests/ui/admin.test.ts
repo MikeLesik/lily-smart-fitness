@@ -9,7 +9,21 @@ setup();
 const SCRIPT = read('src/js/admin.js');
 const PAGE = read('src/admin/index.html');
 
-const CATALOG = { client: 21, categories: [{ slug: 'glutes', title: { ru: 'Круглые ягодицы', en: 'Round glutes' }, free: false }], bundles: [] };
+const CATALOG = {
+  client: 21,
+  categories: [
+    {
+      slug: 'glutes',
+      title: { ru: 'Круглые ягодицы', en: 'Round glutes' },
+      free: false,
+      videos: [
+        { id: 'glutes-01', title: { ru: 'Тренировка 1', en: 'Workout 1' } },
+        { id: 'glutes-02', title: { ru: 'Тренировка 2', en: 'Workout 2' } },
+      ],
+    },
+  ],
+  bundles: [],
+};
 
 const QUESTIONS = [
   {
@@ -152,8 +166,42 @@ function server(questions: unknown[] = QUESTIONS, users: unknown[] = []): FakeSe
     .on('GET /api/admin/questions', { body: { questions } })
     .on('POST /api/admin/questions', { body: { ok: true } })
     .on('GET /api/admin/waitlist', { body: { programs: [] } })
-    .on('GET /api/admin/emails', { body: EMAILS });
+    .on('GET /api/admin/emails', { body: EMAILS })
+    .on('GET /api/admin/emails?queue=7', { body: { queue: [] } })
+    .on('GET /api/admin/today', { body: NOTHING_TODAY })
+    .on('GET /api/admin/ads?days=7', { body: ADS_OFF });
 }
+
+/** Как отдаёт functions/api/admin/today.ts, когда писать некому. */
+const NOTHING_TODAY = { unpaid: [], notStarted: [], ending: [], bounced: [], questions: 0 };
+/** Как отдаёт functions/api/admin/ads.ts без ключа Meta и без людей с рекламы. */
+const ADS_OFF = {
+  configured: false,
+  days: 7,
+  since: '2026-12-20',
+  until: '2026-12-26',
+  totals: { spend: 0, impressions: 0, clicks: 0, leads: 0, checkouts: 0, purchases: 0, revenue: 0 },
+  campaigns: [],
+  other: [],
+};
+
+const DAY = 86400;
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+function fill(selector: string, value: string): void {
+  const el = $(selector) as unknown as { value: string } | null;
+  if (!el) throw new Error('Нет поля ' + selector);
+  el.value = value;
+}
+
+async function submit(selector: string): Promise<void> {
+  const form = $(selector);
+  if (!form) throw new Error('Нет формы ' + selector);
+  form.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+}
+
+const posted = (s: FakeServer, path: string) => s.calls.filter((c) => c.method === 'POST' && c.path === path).map((c) => c.body);
 
 /** Тело страницы админки без её тегов script и запуск admin.js. */
 async function boot(s: FakeServer): Promise<void> {
@@ -170,15 +218,18 @@ async function boot(s: FakeServer): Promise<void> {
 describe('админка: сводка и разделы', () => {
   it('разделы по порядку и навигация к ним', async () => {
     await boot(server());
-    expect($$('.adm-card').map((c) => c.id)).toEqual(['summary', 'analytics', 'questions', 'people', 'grant', 'telegram', 'emails', 'waitlist', 'export']);
+    expect($$('.adm-card').map((c) => c.id)).toEqual(['today', 'summary', 'analytics', 'ads', 'questions', 'people', 'grant', 'telegram', 'emails', 'waitlist', 'export']);
     expect($$('.adm-nav a').map((a) => a.getAttribute('href'))).toEqual([
+      '#today',
       '#summary',
       '#analytics',
+      '#ads',
       '#questions',
       '#people',
       '#grant',
       '#telegram',
       '#emails',
+      '#waitlist',
       '#export',
     ]);
     expect(text($('.adm-nav a[href="#emails"]'))).toBe('Письма');
@@ -471,7 +522,7 @@ describe('админка: письма', () => {
     expect(text(rows[1].querySelector('.adm-row-sub'))).toBe('служебное · через 3 дня после открытия доступа, если не начала');
     expect(text(rows[1].querySelector('.adm-row-side'))).toBe('0ушло');
     expect(rows.map((r) => Array.from(r.querySelectorAll('button')).map((b) => text(b)))).toEqual([
-      ['Текст', 'Отправить мне пробное'],
+      ['Текст', 'Отправить мне пробное', 'Кому ушло'],
       ['Текст', 'Отправить мне пробное'],
     ]);
   });
@@ -563,5 +614,451 @@ describe('админка: письма', () => {
     await boot(server().on('GET /api/admin/emails', { status: 500, body: { error: 'server_error' } }));
     expect(text($('#emails'))).toContain('Не получилось загрузить письма');
     expect($$('#questions .adm-q')).toHaveLength(2);
+  });
+});
+
+/* ---------- Доработки 26.12.2026: «Сегодня», история человека, оплата переводом, продление, реклама ---------- */
+
+describe('админка: что сделать сегодня', () => {
+  const today = () => ({
+    unpaid: [{ userId: 'u7', email: 'vera@example.com', scope: 'glutes', startedAt: nowSec() - 2 * DAY - 60, letters: ['checkout-1'] }],
+    notStarted: [{ userId: 'u8', email: 'ira@example.com', scope: 'glutes', grantedAt: nowSec() - 5 * DAY - 60, source: 'manual' }],
+    ending: [
+      { userId: 'u9', email: 'gone@example.com', scope: 'glutes', expiresAt: nowSec() - 2 * DAY - 60 },
+      { userId: 'u10', email: 'zoya@example.com', scope: 'glutes', expiresAt: nowSec() + 5 * DAY - 60 },
+    ],
+    bounced: [{ userId: 'u11', email: 'bad@example.com', letter: 'lead-1', bouncedAt: nowSec() - DAY - 60 }],
+    questions: 1,
+  });
+
+  it('группы с людьми: кто, какая программа и когда; у каждой «Написать» письмом', async () => {
+    await boot(server().on('GET /api/admin/today', { body: today() }));
+    const unpaid = $$('#today [data-today="unpaid"] .adm-row');
+    expect(unpaid).toHaveLength(1);
+    expect(text(unpaid[0])).toContain('vera@example.com');
+    expect(text(unpaid[0])).toContain('Круглые ягодицы · 2 дня назад · первое письмо ушло');
+    expect(unpaid[0].querySelector('a[href^="mailto:vera@example.com"]')).not.toBeNull();
+    expect(text(unpaid[0].querySelector('a[href^="mailto:"]'))).toBe('Написать');
+
+    expect(text($('#today [data-today="notStarted"] .adm-row'))).toContain('Круглые ягодицы · доступ открыт 5 дней назад · вручную');
+    const ending = $$('#today [data-today="ending"] .adm-row').map((r) => text(r));
+    expect(ending[0]).toContain('gone@example.com');
+    expect(ending[0]).toContain('закончился 2 дня назад');
+    expect(ending[1]).toContain('осталось 5 дней');
+    expect(text($('#today [data-today="bounced"] .adm-row'))).toContain('bad@example.com');
+    expect(text($('#today [data-today="bounced"] .adm-row'))).toContain('Твой бесплатный урок ждёт в кабинете');
+    expect($('#today a[href="#questions"]')).not.toBeNull();
+    expect(text($('#today'))).toContain('Вопросы без ответа: 1');
+    expect(text($('#nav-today'))).toBe('6');
+  });
+
+  it('«Карточка» находит человека в разделе «Люди»', async () => {
+    const s = server().on('GET /api/admin/today', { body: today() }).on('GET /api/admin/users?limit=200&q=vera%40example.com', { body: { users: [] } });
+    await boot(s);
+    await click($('#today [data-person="vera@example.com"]'));
+    expect(($('#search') as unknown as { value: string }).value).toBe('vera@example.com');
+    expect(s.count('GET /api/admin/users?limit=200&q=vera%40example.com')).toBe(1);
+  });
+
+  it('писать некому: одна строка об этом, без числа в навигации', async () => {
+    await boot(server());
+    expect(text($('#today-body'))).toContain('Сегодня писать некому');
+    expect(($('#nav-today') as unknown as { hidden: boolean }).hidden).toBe(true);
+    expect($$('#today .adm-row')).toHaveLength(0);
+  });
+
+  it('блок не загрузился: строка об этом, остальные разделы работают', async () => {
+    await boot(server().on('GET /api/admin/today', { status: 500, body: { error: 'server' } }));
+    expect(text($('#today-body'))).toContain('Не получилось загрузить');
+    expect($$('#questions .adm-q')).toHaveLength(2);
+  });
+});
+
+describe('админка: карточка человека', () => {
+  const person = (over: Record<string, unknown> = {}) => ({
+    id: 'u5',
+    email: 'vera@example.com',
+    locale: 'ru',
+    createdAt: 1796300000,
+    marketingConsent: true,
+    utm: { utm_source: 'meta_ads', utm_medium: 'paid', utm_campaign: 'glutes_lead_1_feed' },
+    test: false,
+    admin: false,
+    verifiedAt: 1796300100,
+    unsubscribedAt: null,
+    lastLoginAt: 1796400000,
+    entitlements: [
+      { id: 'e5', scope: 'glutes', source: 'manual', status: 'active', expiresAt: nowSec() + 20 * DAY, createdAt: 1796400000, paid: { amount: 650000, currency: 'rub' }, note: 'перевод на карту' },
+    ],
+    orders: [],
+    history: {
+      progress: [
+        { videoId: 'glutes-02', seconds: 125, completed: false, updatedAt: 1796500000 },
+        { videoId: 'glutes-01', seconds: 1380, completed: true, updatedAt: 1796400000 },
+      ],
+      letters: [
+        { key: 'start-nudge:glutes', sentAt: 1796450000, deliveredAt: 1796450005, openedAt: null, bouncedAt: null },
+        { key: 'lead-1', sentAt: 1796350000, deliveredAt: null, openedAt: null, bouncedAt: 1796350009 },
+      ],
+      checkout: [{ scope: 'glutes', createdAt: 1796390000 }],
+      waitlist: [{ scope: 'glutes', createdAt: 1796310000 }],
+    },
+    ...over,
+  });
+
+  const withPerson = (p: unknown) => server(QUESTIONS, [p]);
+
+  it('оплата переводом и заметка у доступа; пометки «тест» и «админ» у почты', async () => {
+    await boot(server(QUESTIONS, [person(), person({ id: 'u6', email: 'probe@example.com', test: true }), person({ id: 'u1', email: 'boss@example.com', admin: true })]));
+    const people = $$('#users .adm-person');
+    expect(text(people[0].querySelector('.adm-line'))).toContain('вручную');
+    expect(text(people[0].querySelector('.adm-line'))).toContain('оплата 6 500 ₽');
+    expect(text(people[0].querySelector('.adm-line'))).toContain('перевод на карту');
+    expect(people[0].querySelector('.adm-tag')).toBeNull();
+    expect(text(people[1].querySelector('.adm-tag'))).toBe('тест');
+    expect(text(people[2].querySelector('.adm-tag'))).toBe('админ');
+    expect(text(people[1].querySelector('[data-test-user]'))).toBe('Снять пометку «тест»');
+    // Админа тестовым помечать незачем: он и так не идёт в цифры
+    expect(people[2].querySelector('[data-test-user]')).toBeNull();
+    expect(text(people[0].querySelector('.adm-person-head'))).toContain('последний вход');
+  });
+
+  it('«История»: что смотрела, какие письма получила и дошли ли они, начатая оплата, лист ожидания, следующее письмо', async () => {
+    const queue = [{ at: nowSec() + 2 * DAY, userId: 'u5', email: 'vera@example.com', letter: 'lead-1', key: 'lead-1' }];
+    await boot(withPerson(person()).on('GET /api/admin/emails?queue=7', { body: { queue } }));
+    const btn = $('[data-history="u5"]');
+    expect(text(btn)).toBe('История · видео 2 · писем 2');
+    expect(($('#history-u5') as unknown as { hidden: boolean }).hidden).toBe(true);
+
+    await click(btn);
+    const box = $('#history-u5');
+    expect((box as unknown as { hidden: boolean }).hidden).toBe(false);
+    expect(btn?.getAttribute('aria-expanded')).toBe('true');
+    const lines = $$('#history-u5 li').map((l) => text(l));
+    expect(lines.find((l) => l.includes('Тренировка 1'))).toContain('досмотрела');
+    expect(lines.find((l) => l.includes('Тренировка 2'))).toContain('начала, 2 мин');
+    // У письма с подстановками в теме показано название без них и к чему оно относится: образец темы был бы про другую программу
+    expect(lines.find((l) => l.includes('С чего начать программу'))).toContain('Круглые ягодицы · дошло');
+    expect(lines.find((l) => l.includes('С чего начать программу'))).not.toContain('«');
+    expect(lines.find((l) => l.includes('Твой бесплатный урок ждёт в кабинете') && l.includes('не дошло'))).toBeDefined();
+    expect(text(box)).toContain('Начинала оплату');
+    expect(text(box)).toContain('Лист ожидания');
+    expect(text(box)).toContain('Следующее письмо');
+
+    await click(btn);
+    expect((box as unknown as { hidden: boolean }).hidden).toBe(true);
+    expect(btn?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('история пустая: строка об этом', async () => {
+    await boot(withPerson(person({ history: { progress: [], letters: [], checkout: [], waitlist: [] } })));
+    expect(text($('[data-history="u5"]'))).toBe('История');
+    await click($('[data-history="u5"]'));
+    expect(text($('#history-u5'))).toContain('Видео не открывала, писем от сайта не получала');
+  });
+
+  it('«Пометить тестовой» отправляет пометку и перечитывает людей и сводку', async () => {
+    const s = withPerson(person()).on('POST /api/admin/user', { body: { ok: true } });
+    await boot(s);
+    expect(text($('[data-test-user="u5"]'))).toBe('Пометить тестовой');
+    await click($('[data-test-user="u5"]'));
+    expect(posted(s, '/api/admin/user')).toEqual([{ id: 'u5', test: true }]);
+    expect(s.count('GET /api/admin/users?limit=200')).toBe(2);
+    expect(s.count('GET /api/admin/summary')).toBe(2);
+  });
+
+  it('«Продлить» спрашивает число дней и шлёт его; отмена и не число ничего не шлют', async () => {
+    const s = withPerson(person()).on('POST /api/admin/entitlement', { body: { ok: true, expiresAt: nowSec() + 50 * DAY } });
+    await boot(s);
+    const prompt = vi.fn<() => string | null>(() => null);
+    vi.stubGlobal('prompt', prompt);
+    await click($('[data-extend="e5"]'));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(posted(s, '/api/admin/entitlement')).toEqual([]);
+
+    prompt.mockReturnValue('месяц');
+    await click($('[data-extend="e5"]'));
+    expect(posted(s, '/api/admin/entitlement')).toEqual([]);
+    expect(text($('#person-msg-u5'))).toContain('целое число дней');
+
+    prompt.mockReturnValue(' 30 ');
+    await click($('[data-extend="e5"]'));
+    expect(posted(s, '/api/admin/entitlement')).toEqual([{ id: 'e5', action: 'extend', days: 30 }]);
+    expect(s.count('GET /api/admin/users?limit=200')).toBe(2);
+  });
+
+  it('«Оплата» открывает форму с записанной суммой; сохранение шлёт сумму в копейках', async () => {
+    const s = withPerson(person()).on('POST /api/admin/entitlement', { body: { ok: true } });
+    await boot(s);
+    expect(($('#pay-e5') as unknown as { hidden: boolean }).hidden).toBe(true);
+    await click($('[data-pay="e5"]'));
+    expect(($('#pay-e5') as unknown as { hidden: boolean }).hidden).toBe(false);
+    expect(($('#pay-e5 [name="amount"]') as unknown as { value: string }).value).toBe('6500');
+    expect(($('#pay-e5 [name="currency"]') as unknown as { value: string }).value).toBe('rub');
+    expect(($('#pay-e5 [name="note"]') as unknown as { value: string }).value).toBe('перевод на карту');
+
+    fill('#pay-e5 [name="amount"]', '7 000,50');
+    await submit('#pay-e5');
+    expect(posted(s, '/api/admin/entitlement')).toEqual([{ id: 'e5', action: 'payment', amount: 700050, currency: 'rub', note: 'перевод на карту' }]);
+  });
+
+  it('сумма с копейками стоит в поле двумя знаками после запятой', async () => {
+    const paid = { ...person().entitlements[0], paid: { amount: 700050, currency: 'eur' } };
+    await boot(withPerson(person({ entitlements: [paid] })));
+    expect(($('#pay-e5 [name="amount"]') as unknown as { value: string }).value).toBe('7000,50');
+    expect(($('#pay-e5 [name="currency"]') as unknown as { value: string }).value).toBe('eur');
+  });
+
+  it('оплату можно записать только у ручного доступа; пустая сумма стирает запись', async () => {
+    const bought = { id: 'e9', scope: 'glutes', source: 'stripe', status: 'active', expiresAt: nowSec() + 20 * DAY, createdAt: 1796400000 };
+    const s = server(QUESTIONS, [person({ entitlements: [bought, ...person().entitlements] })]).on('POST /api/admin/entitlement', { body: { ok: true } });
+    await boot(s);
+    expect($('[data-pay="e9"]')).toBeNull();
+    expect($('[data-extend="e9"]')).not.toBeNull();
+    await click($('[data-pay="e5"]'));
+    fill('#pay-e5 [name="amount"]', '');
+    await submit('#pay-e5');
+    expect(posted(s, '/api/admin/entitlement')).toEqual([{ id: 'e5', action: 'payment', amount: null, currency: 'rub', note: 'перевод на карту' }]);
+  });
+
+  it('«Письмо о доступе» после подтверждения шлёт письмо и пишет, куда оно ушло', async () => {
+    const s = withPerson(person()).on('POST /api/admin/entitlement', { body: { ok: true, to: 'vera@example.com' } });
+    await boot(s);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await click($('[data-access-mail="e5"]'));
+    expect(confirm).toHaveBeenCalledWith('Отправить письмо «Доступ открыт» на vera@example.com?');
+    expect(posted(s, '/api/admin/entitlement')).toEqual([]);
+
+    confirm.mockReturnValue(true);
+    await click($('[data-access-mail="e5"]'));
+    expect(posted(s, '/api/admin/entitlement')).toEqual([{ id: 'e5', action: 'email' }]);
+    expect(text($('#person-msg-u5'))).toBe('Письмо «Доступ открыт» ушло на vera@example.com.');
+  });
+});
+
+describe('админка: выдача доступа с оплатой', () => {
+  const grantServer = () => server().on('POST /api/admin/grant', { body: { ok: true, expiresAt: null } }).on('GET /api/admin/users?limit=200&q=vera%40example.com', { body: { users: [] } });
+
+  it('сумма, валюта и заметка уходят вместе с выдачей; сумма в копейках', async () => {
+    const s = grantServer();
+    await boot(s);
+    fill('#grant-form [name="email"]', 'vera@example.com');
+    fill('#grant-form [name="amount"]', '6500');
+    fill('#grant-form [name="note"]', ' перевод на карту ');
+    await submit('#grant-form');
+    expect(posted(s, '/api/admin/grant')).toEqual([{ email: 'vera@example.com', scope: 'glutes', amount: 650000, currency: 'rub', note: 'перевод на карту' }]);
+    expect(text($('#grant-msg'))).toContain('доступ к «Круглые ягодицы» открыт');
+    expect(($('#grant-form [name="amount"]') as unknown as { value: string }).value).toBe('');
+  });
+
+  it('без суммы выдача уходит как раньше', async () => {
+    const s = grantServer();
+    await boot(s);
+    fill('#grant-form [name="email"]', 'vera@example.com');
+    await submit('#grant-form');
+    expect(posted(s, '/api/admin/grant')).toEqual([{ email: 'vera@example.com', scope: 'glutes' }]);
+  });
+
+  it('сумма не число: строка об этом, доступ не выдаётся', async () => {
+    const s = grantServer();
+    await boot(s);
+    fill('#grant-form [name="email"]', 'vera@example.com');
+    fill('#grant-form [name="amount"]', 'шесть тысяч');
+    await submit('#grant-form');
+    expect(posted(s, '/api/admin/grant')).toEqual([]);
+    expect(text($('#grant-msg'))).toContain('Проверь сумму');
+  });
+});
+
+describe('админка: сводка, оплаты переводом', () => {
+  it('отдельной строкой по валютам, в евро не пересчитываются', async () => {
+    const summary = { ...SUMMARY, manual: [{ currency: 'eur', count: 2, sum: 5000 }, { currency: 'rub', count: 1, sum: 650000 }] };
+    await boot(server().on('GET /api/admin/summary', { body: summary }));
+    expect(text($('#summary .adm-manual'))).toBe('Оплаты переводом (доступы, выданные вручную): €50 · 2, 6 500 ₽ · 1');
+    expect(tile($$('#summary .adm-stat')[3])).toMatch(/^Всего 20 €1\s380 · возвратов 1$/);
+  });
+
+  it('ручных оплат нет: строки нет', async () => {
+    await boot(server());
+    expect($('#summary .adm-manual')).toBeNull();
+  });
+});
+
+describe('админка: лист ожидания, кто ждёт', () => {
+  const WAIT = [
+    {
+      scope: 'posture',
+      title: 'Осанка',
+      waiting: 2,
+      notified: 0,
+      onSale: false,
+      entries: [
+        { email: 'probe@example.com', locale: 'ru', createdAt: 1796400000, notifiedAt: null, utm: null },
+        { email: 'nina@example.com', locale: 'en', createdAt: 1796300000, notifiedAt: 1796350000, utm: { utm_source: 'instagram', utm_medium: 'bio', utm_campaign: null } },
+      ],
+    },
+  ];
+
+  it('под программой список почт: когда оставила, откуда пришла, ушло ли письмо', async () => {
+    await boot(server().on('GET /api/admin/waitlist', { body: { programs: WAIT } }));
+    expect($$('#waitlist .adm-row')).toHaveLength(1);
+    expect(text($('#waitlist .adm-wait summary'))).toBe('Кто в листе · 2');
+    const lines = $$('#waitlist .adm-wait li').map((l) => text(l));
+    expect(lines[0]).toContain('probe@example.com');
+    expect(lines[1]).toContain('nina@example.com');
+    expect(lines[1]).toContain('instagram / bio');
+    expect(lines[1]).toContain('письмо ушло');
+    expect(lines[1]).toContain('английская версия');
+  });
+
+  it('«Удалить» после подтверждения убирает запись и перечитывает список', async () => {
+    const s = server().on('GET /api/admin/waitlist', { body: { programs: WAIT } }).on('POST /api/admin/waitlist', { body: { ok: true } });
+    await boot(s);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await click($('#waitlist [data-waitlist-del="probe@example.com"]'));
+    expect(confirm).toHaveBeenCalledWith('Удалить probe@example.com из листа ожидания «Осанка»?');
+    expect(posted(s, '/api/admin/waitlist')).toEqual([]);
+
+    confirm.mockReturnValue(true);
+    await click($('#waitlist [data-waitlist-del="probe@example.com"]'));
+    expect(posted(s, '/api/admin/waitlist')).toEqual([{ action: 'delete', scope: 'posture', email: 'probe@example.com' }]);
+    expect(text($('#waitlist-msg'))).toBe('Запись удалена.');
+    expect(s.count('GET /api/admin/waitlist')).toBe(2);
+  });
+});
+
+describe('админка: письма, кому ушло и очередь', () => {
+  const withDelivery = (delivery: boolean) => ({
+    ...EMAILS,
+    state: 'on',
+    delivery,
+    letters: [{ ...EMAILS.letters[0], delivered: 3, opened: 1, bounced: 1 }, { ...EMAILS.letters[1], delivered: 0, opened: 0, bounced: 0 }],
+  });
+
+  it('доставка подключена: у письма сколько дошло, открыли и не дошло', async () => {
+    await boot(server().on('GET /api/admin/emails', { body: withDelivery(true) }));
+    expect(text($('#emails .adm-mail .adm-row-sub'))).toContain('дошло 3 · открыли 1 · не дошло 1');
+    expect(text($('#emails-body'))).not.toContain('не знает');
+  });
+
+  it('доставка не подключена: строка об этом, чисел доставки нет', async () => {
+    await boot(server().on('GET /api/admin/emails', { body: withDelivery(false) }));
+    expect(text($('#emails-body'))).toContain('Дошли ли письма, сайт не знает');
+    expect(text($('#emails .adm-mail .adm-row-sub'))).not.toContain('дошло');
+  });
+
+  it('«Кому ушло» показывает получателей под письмом; у письма без отправок кнопки нет', async () => {
+    const recipients = [
+      { email: 'olga@example.com', key: 'lead-1', sentAt: 1796400000, deliveredAt: 1796400005, openedAt: 1796400900, bouncedAt: null },
+      { email: 'bad@example.com', key: 'lead-1', sentAt: 1796300000, deliveredAt: null, openedAt: null, bouncedAt: 1796300004 },
+      { email: 'new@example.com', key: 'lead-1', sentAt: 1796200000, deliveredAt: null, openedAt: null, bouncedAt: null },
+    ];
+    const s = server().on('GET /api/admin/emails', { body: withDelivery(true) }).on('GET /api/admin/emails?sent=lead-1', { body: { recipients } });
+    await boot(s);
+    expect($('[data-mail-sent="start-nudge"]')).toBeNull();
+    const btn = $('[data-mail-sent="lead-1"]');
+    await click(btn);
+    const lines = $$('#mail-sent-lead-1 li').map((l) => text(l));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('olga@example.com');
+    expect(lines[0]).toContain('открыла');
+    expect(lines[1]).toContain('не дошло');
+    expect(lines[2]).toContain('отправлено');
+    expect(btn?.getAttribute('aria-expanded')).toBe('true');
+    await click(btn);
+    expect(($('#mail-sent-lead-1') as unknown as { hidden: boolean }).hidden).toBe(true);
+    expect(s.count('GET /api/admin/emails?sent=lead-1')).toBe(1);
+  });
+
+  it('очередь на 7 дней: по дням, кому и какое письмо', async () => {
+    const queue = [
+      { at: nowSec(), userId: 'u1', email: 'olga@example.com', letter: 'lead-1', key: 'lead-1' },
+      { at: nowSec() + 2 * DAY, userId: 'u1', email: 'olga@example.com', letter: 'lead-recipe', key: 'lead-recipe:2', subject: 'Рецепт от Лили: Сырники' },
+    ];
+    await boot(server().on('GET /api/admin/emails', { body: withDelivery(true) }).on('GET /api/admin/emails?queue=7', { body: { queue } }));
+    const lines = $$('#mail-queue li').map((l) => text(l));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('сегодня');
+    expect(lines[0]).toContain('olga@example.com');
+    expect(lines[0]).toContain('Твой бесплатный урок ждёт в кабинете');
+    // Тема из ответа сервера: такой письмо уйдёт именно ей
+    expect(lines[1]).toContain('Рецепт от Лили: Сырники');
+    expect(text($('#mail-queue'))).not.toContain('выключена');
+  });
+
+  it('очередь пустая или цепочка выключена: строка об этом', async () => {
+    await boot(server());
+    expect(text($('#mail-queue'))).toContain('В ближайшие 7 дней писем в очереди нет');
+    const queue = [{ at: nowSec(), userId: 'u1', email: 'olga@example.com', letter: 'lead-1', key: 'lead-1' }];
+    await boot(server().on('GET /api/admin/emails?queue=7', { body: { queue } }));
+    expect(text($('#mail-queue'))).toContain('Цепочка выключена: эти письма не уйдут, пока её не включат');
+  });
+});
+
+describe('админка: реклама', () => {
+  const ADS = {
+    configured: true,
+    days: 7,
+    since: '2026-12-20',
+    until: '2026-12-26',
+    account: { name: 'Lily', currency: 'EUR' },
+    totals: { spend: 760, impressions: 3969, clicks: 48, leads: 3, checkouts: 2, purchases: 1, revenue: 6900 },
+    campaigns: [
+      { id: '111', name: 'Заявки: бесплатная тренировка', status: 'ACTIVE', spend: 471, impressions: 1520, clicks: 37, metaLeads: 2, metaPurchases: 0, site: { leads: 2, checkouts: 1, purchases: 0, revenue: 0 } },
+      { id: '222', name: 'Свои: продажа', status: 'PAUSED', spend: 289, impressions: 2449, clicks: 11, metaLeads: 0, metaPurchases: 0, site: { leads: 0, checkouts: 1, purchases: 1, revenue: 6900 } },
+    ],
+    other: [{ utm: 'glutes_old_test', leads: 1, checkouts: 0, purchases: 0, revenue: 0 }],
+  };
+
+  it('расход, клики, заявки и покупки с ценой каждой; кампании строками', async () => {
+    await boot(server().on('GET /api/admin/ads?days=7', { body: ADS }));
+    const tiles = $$('#ads .adm-stat').map(tile);
+    expect(tiles[0]).toBe('Расход €7,60 3 969 показов');
+    expect(tiles[1]).toBe('Клики 48 €0,16 за клик');
+    expect(tiles[2]).toBe('Заявки 3 €2,53 за заявку');
+    expect(tiles[3]).toBe('Покупки 1 €7,60 за покупку · выручка €69');
+
+    const rows = $$('#ads [data-ads="campaigns"] .adm-row');
+    expect(rows).toHaveLength(2);
+    expect(text(rows[0])).toContain('Заявки: бесплатная тренировка');
+    expect(text(rows[0])).toContain('идёт');
+    expect(text(rows[0])).toContain('клики 37 · заявки 2 по €2,36 · начали оплату 1');
+    expect(text(rows[0].querySelector('.adm-row-side'))).toContain('€4,71');
+    expect(text(rows[1])).toContain('на паузе');
+    expect(text(rows[1])).toContain('покупки 1 по €2,89');
+    expect(text($('#ads [data-ads="other"] .adm-row'))).toContain('glutes_old_test');
+  });
+
+  it('ключ Meta не записан: объяснение и цифры сайта', async () => {
+    const off = { ...ADS_OFF, totals: { ...ADS_OFF.totals, leads: 2 }, other: [{ utm: 'glutes_lead_1_feed', leads: 2, checkouts: 0, purchases: 0, revenue: 0 }] };
+    await boot(server().on('GET /api/admin/ads?days=7', { body: off }));
+    expect(text($('#ads-body'))).toContain('ключ Meta');
+    expect(tile($$('#ads .adm-stat')[0])).toBe('Заявки 2 с рекламы');
+    expect(text($('#ads [data-ads="other"] .adm-row'))).toContain('glutes_lead_1_feed');
+  });
+
+  it('Meta не ответила: строка с причиной, цифры сайта на месте', async () => {
+    const failed = { ...ADS_OFF, configured: true, error: 'meta', detail: 'ответ 400, код 190' };
+    await boot(server().on('GET /api/admin/ads?days=7', { body: failed }));
+    expect(text($('#ads-body'))).toContain('Meta не ответила (ответ 400, код 190)');
+  });
+
+  it('ключ видит несколько кабинетов: просьба записать номер кабинета, чужие цифры не показаны', async () => {
+    const several = { ...ADS_OFF, configured: true, error: 'account' };
+    await boot(server().on('GET /api/admin/ads?days=7', { body: several }));
+    expect(text($('#ads-body'))).toContain('видит несколько рекламных кабинетов');
+    expect(text($('#ads-body'))).toContain('META_AD_ACCOUNT');
+    expect(tile($$('#ads .adm-stat')[0])).toBe('Заявки 0 заявок нет');
+  });
+
+  it('период: «30 дней» перечитывает раздел', async () => {
+    const s = server().on('GET /api/admin/ads?days=7', { body: ADS }).on('GET /api/admin/ads?days=30', { body: { ...ADS, days: 30 } });
+    await boot(s);
+    await click($('#ads [data-ads-days="30"]'));
+    expect(s.count('GET /api/admin/ads?days=30')).toBe(1);
+    expect($('#ads [data-ads-days="30"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect($('#ads [data-ads-days="7"]')?.getAttribute('aria-pressed')).toBe('false');
   });
 });

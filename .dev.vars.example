@@ -23,3 +23,11 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # pbpaste | npx wrangler pages secret put META_CAPI_TOKEN --project-name lily-smart-fitness --env production
 # META_PIXEL_ID=
 # META_CAPI_TOKEN=
+
+# Раздел «Реклама» в админке: ключ Meta Marketing API (только чтение) и номер рекламного кабинета.
+# Без ключа раздел показывает только цифры сайта. Если ключ видит несколько кабинетов, номер обязателен.
+# META_ADS_TOKEN=
+# META_AD_ACCOUNT=act_
+
+# Уведомления Resend о доставке писем цепочки (вебхук на /api/resend/webhook). Без секрета адрес отвечает 503.
+# RESEND_WEBHOOK_SECRET=whsec_

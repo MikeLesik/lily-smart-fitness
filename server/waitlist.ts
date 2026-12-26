@@ -43,6 +43,26 @@ export interface WaitlistStat {
   notified: number;
   /** Программу можно купить: письмо можно рассылать. */
   onSale: boolean;
+  /** Кто стоит в листе, новые сверху (с 26.12.2026): почта, язык, когда оставила, ушло ли письмо, метки источника. */
+  entries: WaitlistEntry[];
+}
+
+export interface WaitlistEntry {
+  email: string;
+  locale: string;
+  createdAt: number;
+  notifiedAt: number | null;
+  utm: Record<string, string | null> | null;
+}
+
+function parseUtm(raw: string | null): Record<string, string | null> | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? (v as Record<string, string | null>) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function waitlistStats(env: Env): Promise<WaitlistStat[]> {
@@ -50,6 +70,14 @@ export async function waitlistStats(env: Env): Promise<WaitlistStat[]> {
     `SELECT scope, SUM(CASE WHEN notified_at IS NULL THEN 1 ELSE 0 END) AS waiting, SUM(CASE WHEN notified_at IS NULL THEN 0 ELSE 1 END) AS notified
      FROM waitlist GROUP BY scope ORDER BY scope`,
   ).all<{ scope: string; waiting: number; notified: number }>();
+  const { results: rows } = await env.DB.prepare('SELECT scope, email, locale, utm, created_at, notified_at FROM waitlist ORDER BY created_at DESC LIMIT 1000').all<{
+    scope: string;
+    email: string;
+    locale: string;
+    utm: string | null;
+    created_at: number;
+    notified_at: number | null;
+  }>();
   return results.map((r) => {
     const cat = catalog.categories.find((c) => c.slug === r.scope);
     return {
@@ -58,8 +86,17 @@ export async function waitlistStats(env: Env): Promise<WaitlistStat[]> {
       waiting: Number(r.waiting ?? 0),
       notified: Number(r.notified ?? 0),
       onSale: Boolean(cat && !isComingSoon(cat)),
+      entries: rows
+        .filter((e) => e.scope === r.scope)
+        .map((e) => ({ email: e.email, locale: e.locale, createdAt: e.created_at, notifiedAt: e.notified_at, utm: parseUtm(e.utm) })),
     };
   });
+}
+
+/** Удаление одной записи листа ожидания (пробная запись, опечатка в почте, просьба убрать адрес). false: такой записи нет. */
+export async function removeFromWaitlist(env: Env, scope: string, email: string): Promise<boolean> {
+  const res = await env.DB.prepare('DELETE FROM waitlist WHERE scope = ?1 AND email = ?2').bind(scope, email).run();
+  return (res.meta.changes ?? 0) > 0;
 }
 
 /** Рассылка «программа открылась» тем, кто ждёт. Каждой одно письмо; не ушедшие остаются ждать (можно повторить). */

@@ -122,7 +122,7 @@ describe('/api/admin/waitlist', () => {
     const { cookie } = await loginAs('boss@example.com');
 
     const get = async () => (await (await call(adminGet, { cookie, path: '/api/admin/waitlist' })).json<any>()).programs;
-    expect(await get()).toEqual([{ scope: 'postpartum', title: 'Послеродовое восстановление', waiting: 2, notified: 0, onSale: false }]);
+    expect(await get()).toMatchObject([{ scope: 'postpartum', title: 'Послеродовое восстановление', waiting: 2, notified: 0, onSale: false }]);
 
     const early = await call(adminPost, { cookie, path: '/api/admin/waitlist', body: { scope: 'postpartum' } });
     expect(early.status).toBe(409);
@@ -138,7 +138,7 @@ describe('/api/admin/waitlist', () => {
     log.mockRestore();
 
     expect((await rows()).every((r) => r.notified_at !== null)).toBe(true);
-    expect(await get()).toEqual([{ scope: 'postpartum', title: 'Послеродовое восстановление', waiting: 0, notified: 2, onSale: true }]);
+    expect(await get()).toMatchObject([{ scope: 'postpartum', title: 'Послеродовое восстановление', waiting: 0, notified: 2, onSale: true }]);
     // Второй раз никому не пишем
     expect(await (await call(adminPost, { cookie, path: '/api/admin/waitlist', body: { scope: 'postpartum' } })).json()).toEqual({ ok: true, sent: 0, failed: 0 });
   });

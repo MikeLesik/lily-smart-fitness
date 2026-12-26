@@ -6,7 +6,8 @@ const iso = (sec: number) => new Date(sec * 1000).toISOString();
 
 /**
  * GET ?type=leads|buyers → CSV (UTF-8 с BOM, для Excel и Google Sheets).
- * leads: все, кто пришёл за бесплатным уроком. buyers: все заказы Stripe с UTM из метаданных оплаты.
+ * leads: все, кто пришёл за бесплатным уроком. buyers: все заказы Stripe с UTM из метаданных оплаты и (с 26.12.2026)
+ * доступы, выданные вручную с записанной оплатой: строка с source = manual и заметкой, сумма в своей валюте.
  */
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const admin = await requireAdmin(env, request);
@@ -45,9 +46,40 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       gift_status: string | null;
       gift_redeemed_by: string | null;
     }>();
-    return csv(
-      ['email', 'created_at', 'scope', 'amount', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'receipt_url', 'gift_code', 'gift_status', 'gift_redeemed_by'],
-      results.map((r) => {
+    const manual = await env.DB.prepare(
+      `SELECT u.email, e.created_at, e.scope, e.paid_amount, e.paid_currency, e.status, e.note, u.utm_source, u.utm_medium, u.utm_campaign
+       FROM entitlements e JOIN users u ON u.id = e.user_id
+       WHERE e.source = 'manual' AND e.paid_amount IS NOT NULL AND e.paid_currency IS NOT NULL ORDER BY e.created_at DESC`,
+    ).all<{
+      email: string;
+      created_at: number;
+      scope: string;
+      paid_amount: number;
+      paid_currency: string;
+      status: string;
+      note: string | null;
+      utm_source: string | null;
+      utm_medium: string | null;
+      utm_campaign: string | null;
+    }>();
+    const manualRows = manual.results.map((m) => [
+      m.email,
+      iso(m.created_at),
+      m.scope,
+      (m.paid_amount / 100).toFixed(2),
+      m.paid_currency.toUpperCase(),
+      m.status === 'active' ? 'paid' : m.status,
+      m.utm_source,
+      m.utm_medium,
+      m.utm_campaign,
+      null,
+      null,
+      null,
+      null,
+      'manual',
+      m.note,
+    ]);
+    const orderRows = results.map((r) => {
         const utm = r.utm ? (JSON.parse(r.utm) as Record<string, string>) : {};
         return [
           r.email,
@@ -63,8 +95,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
           r.gift_code,
           r.gift_status,
           r.gift_redeemed_by,
+          'stripe',
+          null,
         ];
-      }),
+    });
+    return csv(
+      ['email', 'created_at', 'scope', 'amount', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'receipt_url', 'gift_code', 'gift_status', 'gift_redeemed_by', 'source', 'note'],
+      [...orderRows, ...manualRows].sort((a, b) => String(b[1]).localeCompare(String(a[1]))),
       `lily-buyers-${date}.csv`,
     );
   }
