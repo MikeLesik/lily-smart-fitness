@@ -206,6 +206,9 @@
     if (m) return { page: 'program', slug: m[1] };
     if (/^\/programs\/?$/.test(p)) return { page: 'programs', slug: null };
     if (/^\/account(\/|$)/.test(p)) return { page: 'account', slug: null };
+    // /free/<программа>/: бесплатная тренировка-проба программы; /free/: урок, программы у него нет
+    var f = /^\/free\/([\w-]+)\/?$/.exec(p);
+    if (f) return { page: 'free', slug: f[1] };
     if (/^\/free(\/|$)/.test(p)) return { page: 'free', slug: null };
     if (p === '/' || p === '/index.html') return { page: 'home', slug: null };
     return { page: 'other', slug: null };

@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 33;
+  var VERSION = 34;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -61,6 +61,7 @@
       offerUntil: '{price} до {date}, потом {next}',
       offerFrom: 'с {date} {price}',
       offerAbout: 'О программе',
+      offerNeeds: 'Что понадобится: {equipment}.',
       toAll: 'Ко всем программам',
       next: 'Следующее: {title}',
       lockedVideo: 'Эта тренировка входит в программу «{title}».',
@@ -92,6 +93,7 @@
       email: 'Email',
       consentLabel: 'Письма от Лили: советы и новости программ',
       consentNote: 'Галочка отключает только советы и рецепты. Код входа, письмо о покупке и письма о твоей программе от неё не зависят.',
+      consentNoteOff: 'Ты отписалась от всех писем. Галочка вернёт советы и письма о твоей программе. Код входа и письмо о покупке приходят всегда.',
       consentFailed: 'Не получилось сохранить. Проверь интернет и попробуй ещё раз.',
       purchases: 'Доступы',
       noPurchases: 'Покупок пока нет.',
@@ -181,6 +183,7 @@
       offerUntil: '{price} until {date}, then {next}',
       offerFrom: 'from {date} {price}',
       offerAbout: 'About the program',
+      offerNeeds: 'What you need: {equipment}.',
       toAll: 'Back to my programs',
       next: 'Next: {title}',
       lockedVideo: 'This workout is part of the “{title}” program.',
@@ -212,6 +215,7 @@
       email: 'Email',
       consentLabel: 'Emails from Lily: tips and program news',
       consentNote: 'This switches off tips and recipes only. Your sign-in code, purchase email and emails about your program do not depend on it.',
+      consentNoteOff: 'You have unsubscribed from all emails. Ticking this brings back tips and emails about your program. Your sign-in code and purchase email always arrive.',
       consentFailed: 'Could not save. Check your internet connection and try again.',
       purchases: 'Access',
       noPurchases: 'No purchases yet.',
@@ -1294,6 +1298,8 @@
     if (!p) return '';
     return '<section class="cab-panel cab-offer">' +
       '<p class="cab-text">' + esc(fmt(t.offerText, { title: L(p.title), meta: countMeta(p) + offerAccess(p) })) + '</p>' +
+      // что понадобится: до оплаты (под бесплатной тренировкой «можно без веса» об инвентаре программы не было ни слова)
+      (L(p.equipment) ? '<p class="cab-text cab-offer-needs">' + esc(fmt(t.offerNeeds, { equipment: L(p.equipment) })) + '</p>' : '') +
       offerPrice(p) +
       '<div class="cab-actions">' + buyButton(p.slug, L(p.title), p.price, !!endedAt(p)) +
         '<a class="cab-secondary" href="#/c/' + esc(p.slug) + '">' + esc(t.offerAbout) + '</a></div>' +
@@ -1455,13 +1461,15 @@
    * Галочка «Письма от Лили» (с 06.12.2026): согласие на письма после бесплатного урока и новости программ.
    * Служебные письма купившим (с чего начать, новая тренировка, доступ заканчивается) от неё не зависят, их выключает
    * только отписка из письма. Ответ сервера без marketingConsent (до 06.12.2026): строки нет.
+   * Отписалась по ссылке из письма (user.unsubscribed): подпись говорит, что отписана от всех писем и что галочка
+   * их вернёт; поставила галочку, сервер отписку снял, подпись снова обычная.
    */
   function consentRow() {
     if (!state.user || typeof state.user.marketingConsent !== 'boolean') return '';
     return '<li class="cab-consent-row">' +
       '<label class="cab-consent"><input type="checkbox" id="consent" data-consent aria-describedby="consent-note"' +
         (state.user.marketingConsent ? ' checked' : '') + '><span>' + esc(t.consentLabel) + '</span></label>' +
-      '<span class="cab-list-note cab-consent-note" id="consent-note">' + esc(t.consentNote) + '</span>' +
+      '<span class="cab-list-note cab-consent-note" id="consent-note">' + esc(state.user.unsubscribed ? t.consentNoteOff : t.consentNote) + '</span>' +
       '<span class="cab-list-note cab-consent-note" id="consent-error" role="alert" hidden></span>' +
     '</li>';
   }
@@ -1480,6 +1488,10 @@
       if (res.ok && typeof res.data.marketingConsent === 'boolean') {
         state.user.marketingConsent = res.data.marketingConsent;
         box.checked = res.data.marketingConsent;
+        // Сохранённая галочка значит, что отписки больше нет: включение её снимает, а снять галочку можно только с включённой
+        state.user.unsubscribed = false;
+        var about = document.getElementById('consent-note');
+        if (about) about.textContent = t.consentNote;
         return;
       }
       box.checked = !wanted;

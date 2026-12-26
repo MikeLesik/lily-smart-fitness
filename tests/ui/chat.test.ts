@@ -135,6 +135,22 @@ async function ask(question: string): Promise<void> {
   await flush();
 }
 
+describe('страница, с которой открыто окно', () => {
+  it('со страницы бесплатной тренировки /free/glutes/ в запросе идёт её программа, со страницы урока программы нет', async () => {
+    const api = fakeApi({ chat: [new Stream()] });
+    await boot({ path: '/free/glutes/' });
+    await open();
+    await ask('Это бесплатно?');
+    expect(chatCalls(api).map((c) => [(c.body as { page: string }).page, (c.body as { slug: string | null }).slug])).toEqual([['free', 'glutes']]);
+
+    const lesson = fakeApi({ chat: [new Stream()] });
+    await boot({ path: '/en/free/', lang: 'en' });
+    await open();
+    await ask('Is it free?');
+    expect(chatCalls(lesson).map((c) => [(c.body as { page: string }).page, (c.body as { slug: string | null }).slug])).toEqual([['free', null]]);
+  });
+});
+
 describe('кнопка бесплатной тренировки под ответом', () => {
   it('ведёт на страницу тренировки и названа тренировкой; без адреса и с чужим адресом это урок на /free/', async () => {
     const stream = new Stream();

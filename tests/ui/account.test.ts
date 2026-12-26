@@ -423,6 +423,21 @@ describe('профиль: галочка «Письма от Лили»', () => 
     expect(box().checked).toBe(false);
   });
 
+  it('отписалась по ссылке из письма: под галочкой сказано, что отписана от всех писем и что галочка их вернёт (роль F4)', async () => {
+    const off = me({ user: { ...USER, marketingConsent: false, unsubscribed: true } });
+    const server = FakeServer.with(off, catalog()).on('POST /api/consent', () => ({ body: { ok: true, marketingConsent: true } }));
+    await boot(server, { hash: '#/profile' });
+    expect(box().checked).toBe(false);
+    expect(text($('#consent-note'))).toBe('Ты отписалась от всех писем. Галочка вернёт советы и письма о твоей программе. Код входа и письмо о покупке приходят всегда.');
+    // поставила галочку: отписка снята, подпись снова обычная
+    await click($('#consent'));
+    expect(box().checked).toBe(true);
+    expect(text($('#consent-note'))).toBe('Галочка отключает только советы и рецепты. Код входа, письмо о покупке и письма о твоей программе от неё не зависят.');
+
+    await boot(FakeServer.with(off, catalog()), { lang: 'en', hash: '#/profile' });
+    expect(text($('#consent-note'))).toBe('You have unsubscribed from all emails. Ticking this brings back tips and emails about your program. Your sign-in code and purchase email always arrive.');
+  });
+
   it('английский кабинет', async () => {
     await boot(FakeServer.with(withConsent(false), catalog()), { lang: 'en', hash: '#/profile' });
     expect(text($('.cab-consent'))).toBe('Emails from Lily: tips and program news');
@@ -486,6 +501,18 @@ describe('под бесплатным видео: предложение про�
     expect(text(offer()?.querySelector('[data-buy]'))).toBe('Купить · €69');
     expect(offer()?.querySelector('a.cab-secondary')?.getAttribute('href')).toBe('#/c/postpartum');
     expect(text(offer()?.querySelector('a.cab-secondary'))).toBe('О программе');
+  });
+
+  it('в блоке сказано, что понадобится для программы; у программы без инвентаря строки нет (роль B2)', async () => {
+    fakeStream();
+    const c = catalog() as unknown as { categories: Array<Record<string, unknown>> };
+    c.categories.find((x) => x.slug === 'postpartum')!.equipment = { ru: 'коврик и полотенце', en: 'a mat and a towel' };
+    await boot(FakeServer.with(me(), c).playable('free-01'), { hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-offer-needs'))).toBe('Что понадобится: коврик и полотенце.');
+    await boot(FakeServer.with(me(), c).playable('free-01'), { lang: 'en', hash: '#/v/free-01' });
+    expect(text(offer()?.querySelector('.cab-offer-needs'))).toBe('What you need: a mat and a towel.');
+    await boot(FakeServer.with(me(), catalog()).playable('free-01'), { hash: '#/v/free-01' });
+    expect(offer()?.querySelector('.cab-offer-needs')).toBeNull();
   });
 
   it('срок доступа в блоке: в месяцах со склонением, без срока у программы строки о доступе нет', async () => {

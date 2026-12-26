@@ -5,6 +5,8 @@
       "unsubscribe": "Отписаться",
       "help": "Вопросы можно задать Лиле в Telegram:",
       "equipmentFallback": "смотри в описании тренировки",
+      "recipeSteps": "Шаги приготовления на сайте.",
+      "recipeVideo": "Как готовить, Лиля показывает в видео: ссылка на странице рецепта.",
       "and": "и",
       "workoutLanguageSubtitles": "",
       "workoutLanguage": "",
@@ -14,9 +16,9 @@
         "href": "/programs/{programSlug}/"
       },
       "unopened": {
-        "text": "Твоё бесплатное видео ещё не открыто. Войди по своей почте, на неё придёт код:",
-        "link": "войти",
-        "href": "/account/"
+        "text": "Твоё бесплатное видео «{freeTitle}» ({freeLength}) ещё не открыто. Войди по своей почте, на неё придёт код:",
+        "link": "открыть видео",
+        "href": "/account/#/v/{freeVideoId}"
       },
       "soonProgram": {
         "text": "Программа «{soon}» скоро откроется:",
@@ -28,6 +30,8 @@
       "unsubscribe": "Unsubscribe",
       "help": "Questions? Message Lily on Telegram:",
       "equipmentFallback": "see the workout description",
+      "recipeSteps": "The steps are on the site.",
+      "recipeVideo": "Lily shows how to make it in a video: the link is on the recipe page.",
       "and": "and",
       "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
       "workoutLanguage": "The workout is in Russian.",
@@ -37,9 +41,9 @@
         "href": "/en/programs/{programSlug}/"
       },
       "unopened": {
-        "text": "You have not opened your free video yet. Sign in with your email and we will send you a code:",
-        "link": "sign in",
-        "href": "/en/account/"
+        "text": "Your free video “{freeTitle}” ({freeLength}) is still waiting. Sign in with your email and we will send you a code:",
+        "link": "open the video",
+        "href": "/en/account/#/v/{freeVideoId}"
       },
       "soonProgram": {
         "text": "“{soon}” opens soon:",
@@ -109,12 +113,12 @@
   "lead-recipe": {
     "ru": {
       "subject": "Рецепт от Лили: {title}",
-      "preheader": "Простой рецепт: состав в письме, шаги на сайте",
+      "preheader": "Простой рецепт: состав прямо в письме",
       "paragraphs": [
         "Сегодня рецепт от Лили.",
         "{intro}",
         "Понадобится: {ingredients}.",
-        "Шаги приготовления на сайте."
+        "{howto}"
       ],
       "imageAfter": 2,
       "button": {
@@ -124,12 +128,12 @@
     },
     "en": {
       "subject": "A recipe from Lily: {title}",
-      "preheader": "A simple recipe: ingredients here, steps on the site",
+      "preheader": "A simple recipe: the ingredients are right here",
       "paragraphs": [
         "Today, a recipe from Lily.",
         "{intro}",
         "You will need: {ingredients}.",
-        "The steps are on the site."
+        "{howto}"
       ],
       "imageAfter": 2,
       "button": {
@@ -381,7 +385,7 @@
         "Это Лиля. Увидела, что ты дошла до оплаты программы «{program}», но остановилась на последнем шаге, и решила написать сама.",
         "Раз дошла так далеко, значит, программа тебе откликнулась. Если что-то помешало, не прошла карта или остался вопрос, напиши мне в Telegram, я помогу:",
         "{telegram}",
-        "А если просто отвлеклась, она ждёт тебя:"
+        "А если просто отвлеклась, программа ждёт тебя:"
       ],
       "button": {
         "text": "Хорошо, возвращаюсь >",
@@ -398,7 +402,7 @@
         "It’s Lily. I noticed you made it all the way to checkout for “{program}” and stopped at the last step, so I wanted to write to you myself.",
         "If you got that far, something in it spoke to you. If anything got in the way, your card didn’t go through or you still have a question, message me on Telegram and I’ll help:",
         "{telegram}",
-        "And if you just got distracted, it’s still waiting for you:"
+        "And if you just got distracted, the program is still waiting for you:"
       ],
       "button": {
         "text": "Okay, take me back >",
@@ -445,7 +449,8 @@
       "paragraphs": [
         "Программа «{program}» ждёт тебя в личном кабинете. Если ещё не успела начать, вот подсказка.",
         "Начни с этого: {steps}. В кабинете всё стоит в том же порядке.",
-        "Перед тренировкой загляни в строку «Что понадобится» под видео, чтобы всё было под рукой."
+        "Вместе это около {total}. Понадобится: {equipment}.",
+        "У следующих тренировок инвентарь может быть другим: он стоит в строке «Что понадобится» под видео."
       ],
       "button": {
         "text": "Начать",
@@ -458,7 +463,8 @@
       "paragraphs": [
         "“{program}” is waiting for you in your account. If you have not started yet, here is a tip.",
         "Start with this: {steps}. They are in the same order in your account.",
-        "Before a workout, check the “What you need” line under the video so everything is at hand."
+        "Together that is about {total}. You will need: {equipment}.",
+        "Later workouts may need other things: check the “What you need” line under the video."
       ],
       "button": {
         "text": "Start",
@@ -494,7 +500,7 @@
   },
   "access-ending": {
     "ru": {
-      "subject": "Доступ к программе «{program}» до {date}",
+      "subject": "Доступ к программе «{program}» заканчивается {date}",
       "preheader": "Ты прошла {done} из {count}",
       "paragraphs": [
         "Доступ к программе «{program}» открыт до {date}.",
@@ -507,7 +513,7 @@
       }
     },
     "en": {
-      "subject": "Your access to “{program}” is open until {date}",
+      "subject": "Your access to “{program}” ends on {date}",
       "preheader": "You have done {done} of {count}",
       "paragraphs": [
         "Your access to “{program}” is open until {date}.",

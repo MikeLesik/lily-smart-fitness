@@ -10,6 +10,8 @@ import { retryPurchaseEmails } from '../../server/purchase';
  * expired: программы, срок которых закончился (и нового права нет). Гость получает пустые списки с кодом 200.
  * user.marketingConsent: галочка «Письма от Лили» в профиле (с 06.12.2026). true, только если согласие действует:
  * галочка стоит и отписки по ссылке из письма нет (/api/leads ставит галочку, но отписку не снимает).
+ * user.unsubscribed (с 26.12.2026): отписалась по ссылке из письма, не приходят и письма о программе; кабинет говорит
+ * об этом под галочкой, галочка возвращает все письма.
  */
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const user = await getSessionUser(env, request);
@@ -19,10 +21,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
   const [entitlements, expired, prefs] = await Promise.all([
     getActiveEntitlements(env, user.id),
     getExpiredEntitlements(env, user.id),
-    env.DB.prepare('SELECT marketing_consent = 1 AND unsubscribed_at IS NULL AS consent FROM users WHERE id = ?').bind(user.id).first<{ consent: number }>(),
+    env.DB.prepare('SELECT marketing_consent = 1 AND unsubscribed_at IS NULL AS consent, unsubscribed_at IS NOT NULL AS unsubscribed FROM users WHERE id = ?')
+      .bind(user.id)
+      .first<{ consent: number; unsubscribed: number }>(),
   ]);
   return json({
-    user: { id: user.id, email: user.email, locale: user.locale, marketingConsent: prefs?.consent === 1 },
+    user: { id: user.id, email: user.email, locale: user.locale, marketingConsent: prefs?.consent === 1, unsubscribed: prefs?.unsubscribed === 1 },
     entitlements: entitlements.map((e) => ({ scope: e.scope, source: e.source, expiresAt: e.expires_at })),
     expired: expired.map((e) => ({ scope: e.scope, expiresAt: e.expires_at })),
     orders: await getUserOrders(env, user.id),

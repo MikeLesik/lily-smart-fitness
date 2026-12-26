@@ -306,7 +306,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 33;
+export const CABINET_CLIENT_VERSION = 34;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -437,6 +437,8 @@ export function publicCatalog() {
       title: c.title,
       subtitle: c.subtitle ?? null,
       cover: c.cover ?? null,
+      // что понадобится для программы: карточка «Хочешь заниматься дальше?» под бесплатной тренировкой в кабинете
+      equipment: c.equipment ?? null,
       free: c.free,
       price: c.price,
       priceRise: priceRise(c),

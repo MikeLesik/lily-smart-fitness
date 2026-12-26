@@ -62,7 +62,7 @@ describe('страница бесплатной тренировки для ре
     expect(text($('#lead-form button[type="submit"]'))).toBe('Получить тренировку');
     expect($('#lead-consent')).toBeNull();
     expect(text($('[data-lead-step="email"] .lead-fine'))).toBe(
-      'Email нужен, чтобы открыть тренировку. Будем присылать письма от Лили: первую неделю каждый день, потом раз в неделю. Отписаться можно в любом письме или в кабинете. Политика обработки данных',
+      'Email нужен, чтобы открыть тренировку. Будем присылать письма от Лили: первые две недели через день, потом раз в неделю. Отписаться можно в любом письме или в кабинете. Политика обработки данных',
     );
     expect(titles()).toEqual(['Тренировка для ягодиц: 5 минут']);
     expect(text($('[data-free="videos"] .cab-video-meta'))).toBe('5 мин');
@@ -112,8 +112,8 @@ describe('страница бесплатной тренировки для ре
       const s = FakeServer.with(GUEST, withWorkout()).on('POST /api/leads', { body: { ok: true } });
       await page(file, s);
       const fine = text($('[data-lead-step="email"] .lead-fine'));
-      if (/<html lang="en"/.test(html)) expect(fine, file).toContain("We'll also send you emails from Lily: daily for the first week, then once a week. You can unsubscribe in any email or in your account.");
-      else expect(fine, file).toContain('Будем присылать письма от Лили: первую неделю каждый день, потом раз в неделю. Отписаться можно в любом письме или в кабинете.');
+      if (/<html lang="en"/.test(html)) expect(fine, file).toContain("We'll also send you emails from Lily: every other day for the first two weeks, then once a week. You can unsubscribe in any email or in your account.");
+      else expect(fine, file).toContain('Будем присылать письма от Лили: первые две недели через день, потом раз в неделю. Отписаться можно в любом письме или в кабинете.');
       ($('#lead-email') as unknown as { value: string }).value = 'anna@example.com';
       $('#lead-form')!.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
       await flush();
