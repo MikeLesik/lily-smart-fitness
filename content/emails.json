@@ -142,6 +142,50 @@
       }
     }
   },
+  "lead-workout-tips": {
+    "ru": {
+      "subject": "{workout}: на что смотреть, когда повторяешь",
+      "preheader": "Коротко о технике из видео",
+      "paragraphs": [
+        "Видео «{workout}» лежит в твоём кабинете: оно занимает {length}, и его можно повторять сколько хочешь.",
+        "Вот на что Лиля просит обращать внимание в этом видео.",
+        "{tip1}",
+        "{tip2}",
+        "{tip3}",
+        "{tip4}"
+      ],
+      "button": {
+        "text": "Повторить тренировку",
+        "href": "/account/#/v/{videoId}"
+      },
+      "offer": {
+        "text": "{inProgram} В программе «{program}» {count}, одна занимает {programLength}.",
+        "link": "смотреть превью",
+        "href": "/programs/{slug}/"
+      }
+    },
+    "en": {
+      "subject": "{workout}: what to watch when you repeat it",
+      "preheader": "A few technique notes from the video",
+      "paragraphs": [
+        "The “{workout}” video is in your account: it takes {length}, and you can repeat it as often as you like.",
+        "Here is what Lily asks you to pay attention to in this video.",
+        "{tip1}",
+        "{tip2}",
+        "{tip3}",
+        "{tip4}"
+      ],
+      "button": {
+        "text": "Repeat the workout",
+        "href": "/en/account/#/v/{videoId}"
+      },
+      "offer": {
+        "text": "{inProgram} “{program}” has {count}, each takes {programLength}.",
+        "link": "watch the preview",
+        "href": "/en/programs/{slug}/"
+      }
+    }
+  },
   "lead-2": {
     "ru": {
       "subject": "Как Лиля прошла путь от боли до сильного тела",
@@ -260,6 +304,7 @@
         "Если захочется заниматься дальше, вот что внутри программы «{program}».",
         "В программе {count}{openTail}. Одна тренировка занимает {length}.",
         "Что понадобится: {equipment}.",
+        "Программа стоит {price}, {access}.",
         "{caution}",
         "На странице программы можно бесплатно посмотреть превью, без регистрации."
       ],
@@ -275,6 +320,7 @@
         "If you would like to keep training, here is what is inside “{program}”.",
         "It has {count}{openTail}. One workout takes {length}.",
         "What you need: {equipment}.",
+        "The program costs {price}, {access}.",
         "{caution}",
         "You can watch the preview on the program page for free, no sign-up needed. The videos are in Russian with English subtitles."
       ],
@@ -383,13 +429,13 @@
       "paragraphs": [
         "Привет!",
         "Это Лиля. Увидела, что ты дошла до оплаты программы «{program}», но остановилась на последнем шаге, и решила написать сама.",
-        "Раз дошла так далеко, значит, программа тебе откликнулась. Если что-то помешало, не прошла карта или остался вопрос, напиши мне в Telegram, я помогу:",
+        "Раз дошла так далеко, значит, программа тебе откликнулась. Деньги не списаны. Если что-то помешало, не прошла карта или остался вопрос, просто ответь на это письмо или напиши мне в Telegram, я помогу:",
         "{telegram}",
         "А если просто отвлеклась, программа ждёт тебя:"
       ],
       "button": {
         "text": "Хорошо, возвращаюсь >",
-        "href": "/programs/{slug}/#buy"
+        "href": "/programs/{slug}/?pay={slug}#buy"
       },
       "signature": "Лиля",
       "sentFrom": "Отправлено с iPhone"
@@ -400,13 +446,13 @@
       "paragraphs": [
         "Hey!",
         "It’s Lily. I noticed you made it all the way to checkout for “{program}” and stopped at the last step, so I wanted to write to you myself.",
-        "If you got that far, something in it spoke to you. If anything got in the way, your card didn’t go through or you still have a question, message me on Telegram and I’ll help:",
+        "If you got that far, something in it spoke to you. Nothing was charged. If anything got in the way, your card didn’t go through or you still have a question, just reply to this email or message me on Telegram and I’ll help:",
         "{telegram}",
         "And if you just got distracted, the program is still waiting for you:"
       ],
       "button": {
         "text": "Okay, take me back >",
-        "href": "/en/programs/{slug}/#buy"
+        "href": "/en/programs/{slug}/?pay={slug}#buy"
       },
       "signature": "Lily",
       "sentFrom": "Sent from my iPhone"
@@ -420,11 +466,11 @@
         "Недавно ты начала оплату программы «{program}», но не закончила: деньги не списаны. Если ещё думаешь, вот коротко о главном.",
         "Программа подойдёт и новичку: каждое движение сопровождается чёткими инструкциями. В ней {count}, одна занимает {length}, достаточно трёх раз в неделю.",
         "Программа откроется в личном кабинете сразу после оплаты. Стоит {price}, {access}.",
-        "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, попробуй другую карту, Apple Pay или Google Pay. Не получается или платишь из России: напиши Лиле в Telegram, она подскажет, как оплатить переводом, и откроет доступ."
+        "Превью тренировок можно посмотреть на странице программы бесплатно. Если карта не проходит, попробуй другую карту, Apple Pay или Google Pay. Если не получается, ответь на это письмо или напиши Лиле в Telegram: она подскажет, как оплатить переводом, и откроет доступ. Так же можно оплатить из России, в рублях."
       ],
       "button": {
-        "text": "Смотреть программу",
-        "href": "/programs/{slug}/#buy"
+        "text": "Вернуться к оплате",
+        "href": "/programs/{slug}/?pay={slug}#buy"
       }
     },
     "en": {
@@ -434,11 +480,11 @@
         "You started checking out “{program}” but did not finish, so nothing was charged. If you are still deciding, here are the essentials.",
         "It works for beginners too: every movement comes with clear instructions. There are {count}, each takes {length}, and three times a week is enough.",
         "The program opens in your account right after payment. It costs {price}, {access}.",
-        "You can watch workout previews on the program page for free. If your card doesn’t go through, try another card, Apple Pay or Google Pay. If that doesn’t work, message Lily on Telegram and she will help."
+        "You can watch workout previews on the program page for free. If your card doesn’t go through, try another card, Apple Pay or Google Pay. If that doesn’t work, reply to this email or message Lily on Telegram: she will suggest another way to pay and open your access."
       ],
       "button": {
-        "text": "See the program",
-        "href": "/en/programs/{slug}/#buy"
+        "text": "Back to payment",
+        "href": "/en/programs/{slug}/?pay={slug}#buy"
       }
     }
   },

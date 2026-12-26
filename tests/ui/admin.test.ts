@@ -480,12 +480,15 @@ describe('админка: письма', () => {
     const workout = (key: string, ru: string) => ({ key, kind: 'marketing', subject: { ru, en: ru }, sent: 0, lastSentAt: null });
     const letters = [
       workout('lead-1-workout', 'Твоя бесплатная тренировка ждёт в кабинете'),
+      workout('lead-workout-tips', 'Тренировка для ягодиц: на что смотреть, когда повторяешь'),
       workout('lead-2-workout', 'Как Лиля прошла путь от боли до сильного тела'),
     ];
     await boot(server().on('GET /api/admin/emails', { body: { ...EMAILS, letters } }));
     expect($$('#emails .adm-mail').map((row) => text(row.querySelector('.adm-row-sub')))).toEqual([
       'советы · через день после бесплатной тренировки',
-      'советы · на 3-й день после тренировки',
+      'советы · на 3-й день после бесплатной тренировки, вместо рецепта',
+      // с 26.12.2026 письма идут через день: история Лили стоит четвёртой, на седьмой день
+      'советы · на 7-й день после тренировки',
     ]);
   });
 

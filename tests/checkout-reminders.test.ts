@@ -201,8 +201,8 @@ describe('письма о брошенной оплате: checkout-1 через
     expect(sent[1].text).toContain('€39');
     expect(sent[1].html).toContain('#C4A265');
     // Кнопка ведёт к блоку покупки на странице программы; метки письма стоят до решётки
-    expect(sent[0].text).toContain(`${ORIGIN}/programs/yagodicy/?utm_source=email&utm_medium=chain&utm_campaign=checkout-1#buy`);
-    expect(sent[1].text).toContain(`${ORIGIN}/programs/yagodicy/?utm_source=email&utm_medium=chain&utm_campaign=checkout-2#buy`);
+    expect(sent[0].text).toContain(`${ORIGIN}/programs/yagodicy/?pay=yagodicy&utm_source=email&utm_medium=chain&utm_campaign=checkout-1#buy`);
+    expect(sent[1].text).toContain(`${ORIGIN}/programs/yagodicy/?pay=yagodicy&utm_source=email&utm_medium=chain&utm_campaign=checkout-2#buy`);
     expect(sent[1].subject).not.toBe(sent[0].subject);
   });
 
@@ -288,7 +288,7 @@ describe('письма о брошенной оплате: checkout-1 через
     expect(sent[0].subject).toBe("hey, it's Lily");
     expect(sent[0].text).toContain('“Strong glutes”');
     expect(sent[0].text).toMatch(/\n\nLily\n/);
-    expect(sent[0].text).toContain(`${ORIGIN}/en/programs/yagodicy/?utm_source=email&utm_medium=chain&utm_campaign=checkout-1#buy`);
+    expect(sent[0].text).toContain(`${ORIGIN}/en/programs/yagodicy/?pay=yagodicy&utm_source=email&utm_medium=chain&utm_campaign=checkout-1#buy`);
     expect(sent[0].text).not.toMatch(/[а-яё]/i);
   });
 });

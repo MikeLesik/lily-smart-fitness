@@ -25,6 +25,8 @@
       payCard: 'Оплатить картой',
       sending: 'Открываем оплату…',
       total: 'К оплате',
+      // «Доступ 2 месяца» и сумма без этих слов читались как подписка
+      once: 'Одна оплата, без подписки',
       note: 'Доступ откроется сразу после оплаты.',
       // Гостья платит кошельком без ввода email: говорим, на какую почту придёт доступ
       noteWallet: {
@@ -65,6 +67,7 @@
       payCard: 'Pay by card',
       sending: 'Opening payment…',
       total: 'Total',
+      once: 'One payment, no subscription',
       note: 'Access opens right after payment.',
       noteWallet: {
         apple: 'Access opens right after payment, on the email from Apple Pay.',
@@ -639,7 +642,10 @@
             '<p class="buy-meta" data-buy-meta></p>' +
           '</div>' +
         '</div>' +
-        '<p class="buy-total" data-buy-total><span>' + T.total + '</span><span class="buy-price" data-buy-sum></span></p>' +
+        '<p class="buy-total" data-buy-total>' +
+          '<span><span data-buy-label>' + T.total + '</span><span class="buy-once" data-buy-once>' + T.once + '</span></span>' +
+          '<span class="buy-price" data-buy-sum></span>' +
+        '</p>' +
         '<div class="buy-actions" data-buy-actions>' +
           '<div class="buy-wallet" data-buy-wallet hidden>' +
             '<div class="buy-wallet-buttons" data-buy-wallet-slot></div>' +
@@ -1042,6 +1048,32 @@
       price: el.getAttribute('data-buy-price') || ''
     }, el);
   });
+
+  /* Ссылка из письма о начатой оплате: /programs/<slug>/?pay=<slug>#buy. Окно покупки этой программы открывается само,
+     без второго нажатия «Купить» (кошелёк к этому времени готовится, как при обычной загрузке страницы).
+     Открываем только программу, чья «Купить» есть на странице; уже купленную start() ведёт в кабинет.
+     Метку из адреса убираем: обновление страницы и «Назад» окно заново не открывают. */
+  (function openFromLink() {
+    var query;
+    try { query = new URLSearchParams(location.search); } catch (e) { return; }
+    var scope = query.get('pay');
+    if (!scope || !/^[a-z0-9-]{1,40}$/.test(scope)) return;
+    var el = document.querySelector('[data-buy="' + scope + '"]');
+    if (!el) return;
+    var info = { title: el.getAttribute('data-buy-title') || '', price: el.getAttribute('data-buy-price') || '' };
+    query.delete('pay');
+    var rest = query.toString();
+    try {
+      window.history.replaceState(window.history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { /* адрес останется с меткой: окно всё равно откроется */ }
+    function open() {
+      if (isOpen()) return;
+      if (window.track) window.track('buy_open', { slug: scope, from: 'link' });
+      start(scope, info);
+    }
+    // /api/me сначала: уже купленную программу start() откроет в кабинете, а не предложит оплатить
+    getMe().then(open, open);
+  })();
 
   /* Возврат со страницы Stripe кнопкой «Назад»: браузер достаёт страницу из своего кеша (bfcache)
      такой, какой она ушла: кнопка занята, окно пишет «Открываем оплату…». Возвращаем рабочее состояние. */
