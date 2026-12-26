@@ -37,6 +37,7 @@ export function renderUnsubscribePage(lang: Lang, view: UnsubscribeView): string
       `<input type="hidden" name="lang" value="${lang}">` +
       `<button type="submit" class="btn-primary">${esc(t.unsubButton)}</button>` +
       `</form>` +
+      `<p class="prg-pay-note">${esc(t.unsubNotYou)}</p>` +
       `<p class="prg-pay-note">${esc(t.unsubNote)}</p>` +
       `</section>`;
   } else if (view.kind === 'done') {

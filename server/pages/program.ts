@@ -2,9 +2,13 @@ import {
   accessTerm,
   availableBundles,
   bundleCategories,
+  type CatalogBundle,
+  type CatalogCategory,
+  type CatalogVideo,
   coverSmall,
   freeWorkoutOf,
   hasEnglishSubtitles,
+  hasFreeLesson,
   isBundleComingSoon,
   isComingSoon,
   isMainVideo,
@@ -12,9 +16,6 @@ import {
   nextRelease,
   previewOfVideo,
   priceRise,
-  type CatalogBundle,
-  type CatalogCategory,
-  type CatalogVideo,
 } from '../catalog';
 import { ICON_LOCK, ICON_PLAY, esc, picture, webpOf } from './html';
 import {
@@ -266,7 +267,7 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
     // Объявленное повышение цены: зачёркнутая цена после срока, цена сейчас и срок: «€89 €69 до 10 января · доступ 2 месяца»
     `<p class="prg-hero-terms">${
       rise
-        ? `${priceWasHtml(cat, lang)} ${esc(fmt(t.heroTermsRise, { price, date: dayMonth(rise.until, lang), access: accessText(cat, lang) }))}`
+        ? `${priceWasHtml(cat, lang)} ${esc(fmt(t.heroTermsRise, { price, date: dayMonth(rise.until, lang), next: formatPrice(rise.price, lang), access: accessText(cat, lang) }))}`
         : esc(fmt(t.heroTerms, { access: accessText(cat, lang) }))
     }</p>` +
     languageLine(cat, lang) +
@@ -635,6 +636,10 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
     `<button type="submit" class="btn-primary prg-wait-btn">${esc(t.waitButton)}</button>` +
     `<p class="prg-wait-msg" role="status" aria-live="polite" hidden></p>` +
     `</form>` +
+    // Пока программа закрыта, есть чем заняться сейчас: бесплатный урок (роль теста ушла с этой страницы ни с чем)
+    (hasFreeLesson()
+      ? `<p class="prg-note prg-soon-free">${esc(t.soonFree).replace('{link}', `<a href="${t.prefix}/free/">${esc(t.soonFreeLink)}</a>`)}</p>`
+      : '') +
     `<div class="prg-actions">` +
     `<a class="cab-secondary" href="${esc(telegramLink(fmt(t.telegramQuestion, { title })))}" target="_blank" rel="noopener" data-soon-write>${esc(t.soonWrite)}</a>` +
     askLink(lang, title, 'cab-secondary') +
@@ -715,8 +720,9 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
           ? fmt(f.aTerm, accessVars(accessTerm(cat)!, lang))
           : f.a,
     );
-    if (f.link === 'telegram-russia') {
-      a += ` <a href="${esc(telegramLink(fmt(t.telegramRussia, { title })))}" target="_blank" rel="noopener">${esc(t.faqTelegramLink)}</a>`;
+    if (f.link === 'telegram-russia' || f.link === 'telegram-question') {
+      const hello = f.link === 'telegram-russia' ? t.telegramRussia : t.telegramQuestion;
+      a += ` <a href="${esc(telegramLink(fmt(hello, { title })))}" target="_blank" rel="noopener">${esc(t.faqTelegramLink)}</a>`;
     }
     return { q: f.q, a };
   });

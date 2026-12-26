@@ -8,8 +8,9 @@ import {
   recipesInGroup,
   type Recipe,
 } from '../recipes';
+import { featuredFreeWorkout } from '../catalog';
 import { esc, picture } from './html';
-import { SITE, STRINGS, dayMonthYear, fmt, loc, type Lang } from './i18n';
+import { SITE, STRINGS, dayMonthYear, duration, fmt, loc, type Lang } from './i18n';
 import { pageUrl, renderDocument } from './layout';
 
 /**
@@ -116,6 +117,7 @@ function moreRecipes(r: Recipe): Recipe[] {
 /** /recipes/<slug>/ и /en/recipes/<slug>/: фото, состав, шаги, совет Лили, ссылка на запись в канале. */
 export function renderRecipePage(r: Recipe, lang: Lang): string {
   const t = STRINGS[lang];
+  const trial = featuredFreeWorkout();
   const title = loc(r.title, lang);
   const intro = loc(r.intro, lang);
   const yieldText = loc(r.yield, lang);
@@ -205,6 +207,10 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
     `<p class="prg-lead">${esc(t.recipeCtaText)}</p>` +
     `<div class="prg-actions rcp-actions">` +
     `<a class="btn-primary" href="${t.prefix}/programs/">${esc(t.recipeCtaButton)}</a>` +
+    // дорога к бесплатной тренировке: пришедшей за рецептом платить рано, а почту она оставит
+    (trial
+      ? `<a class="cab-secondary" href="${t.prefix}${esc(trial.page)}">${esc(fmt(t.heroFree, { length: duration(trial.video.durationSec ?? 0, lang) }))}</a>`
+      : '') +
     channelLink(t.recipeChannel) +
     `</div>` +
     `</section>` +

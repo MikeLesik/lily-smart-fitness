@@ -1,4 +1,4 @@
-import { accessTerm, catalog, isComingSoon, isMainVideo, paidCategories, type CatalogCategory } from '../catalog';
+import { accessTerm, catalog, isComingSoon, isMainVideo, paidCategories, type CatalogCategory, hasEnglishSubtitles } from '../catalog';
 import type { Gift } from '../gifts';
 import { formatDate } from '../email';
 import { esc, picture } from './html';
@@ -26,6 +26,7 @@ const T = {
     chooseOne: 'Программа в подарок',
     chooseMany: 'Выбери программу',
     fromActivation: ' с активации',
+    about: 'О программе',
     emailLabel: 'Твоя почта',
     emailHint: 'Сюда придёт сертификат с кодом. Получательнице ничего не уйдёт, пока ты сама не подаришь.',
     pay: 'Оплатить подарок · {price}',
@@ -74,6 +75,7 @@ const T = {
     chooseOne: 'The gift',
     chooseMany: 'Choose a program',
     fromActivation: ' from activation',
+    about: 'About the program',
     emailLabel: 'Your email',
     emailHint: 'The certificate with the code comes here. Nothing is sent to the recipient until you give it.',
     pay: 'Pay for the gift · {price}',
@@ -132,6 +134,7 @@ function giftMeta(cat: CatalogCategory, lang: Lang): string {
 function programOption(cat: CatalogCategory, lang: Lang, checked: boolean, index: number): string {
   const title = loc(cat.title, lang);
   const price = formatPrice(cat.price, lang);
+  const language = hasEnglishSubtitles(cat) ? STRINGS[lang].heroLanguageSubtitles : STRINGS[lang].heroLanguage;
   return (
     `<li><label class="gift-program">` +
     `<input class="gift-program-input" type="radio" name="scope" value="${esc(cat.slug)}" data-price="${esc(price)}"${checked ? ' checked' : ''}>` +
@@ -142,8 +145,12 @@ function programOption(cat: CatalogCategory, lang: Lang, checked: boolean, index
     `<span class="gift-program-price">${esc(price)}</span>` +
     // объявленное повышение цены: подарок после срока стоит столько же, сколько программа
     (priceRiseNote(cat, lang) ? `<span class="gift-program-term">${esc(priceRiseNote(cat, lang))}</span>` : '') +
+    // английская версия: язык видео (подарок выбирают, не открывая страницу программы)
+    (language ? `<span class="gift-program-term">${esc(language)}</span>` : '') +
     `</span>` +
-    `</label></li>`
+    `</label>` +
+    `<a class="gift-program-link" href="${STRINGS[lang].prefix}/programs/${esc(cat.slug)}/">${esc(T[lang].about)}</a>` +
+    `</li>`
   );
 }
 

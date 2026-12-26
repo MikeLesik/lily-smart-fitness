@@ -2110,6 +2110,14 @@ a.prg-item:hover .prg-item-title {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* Ссылка на страницу программы у подарка: что внутри и превью */
+.gift-program-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: var(--text-xs);
+  color: var(--olive);
+}
+
 .gift-label {
   margin-top: 1.25rem;
 }

@@ -134,7 +134,7 @@ describe('повышение цены по дате (priceRise)', () => {
     setCatalogForTests(next);
     at(LAST_SECOND);
     const ru = await page(programRu, '/programs/postpartum/');
-    expect(ru).toContain('<p class="prg-hero-terms"><s class="prg-price-was"><span class="visually-hidden">с 11 января </span>€89</s> €69 до 10 января · доступ 30 дней</p>');
+    expect(ru).toContain('<p class="prg-hero-terms"><s class="prg-price-was"><span class="visually-hidden">с 11 января </span>€89</s> €69 до 10 января, потом €89 · доступ 30 дней</p>');
     at(MIDNIGHT);
     const later = await page(programRu, '/programs/postpartum/');
     expect(later).toContain('<p class="prg-hero-terms">Одна оплата, доступ 30 дней</p>');

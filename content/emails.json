@@ -8,7 +8,7 @@
       "and": "и",
       "workoutLanguageSubtitles": "",
       "workoutLanguage": "",
-      "recipeOffer": "А если хочешь заниматься с Лилей дома, программа «{program}» стоит {price}, {access}."
+      "recipeOffer": "А если хочешь заниматься с Лилей дома, загляни в программу «{program}»."
     },
     "en": {
       "unsubscribe": "Unsubscribe",
@@ -17,7 +17,7 @@
       "and": "and",
       "workoutLanguageSubtitles": "The workout is in Russian with English subtitles.",
       "workoutLanguage": "The workout is in Russian.",
-      "recipeOffer": "And if you would like to train with Lily at home, “{program}” costs {price}, {access}."
+      "recipeOffer": "And if you would like to train with Lily at home, have a look at “{program}”."
     }
   },
   "lead-1": {
@@ -81,11 +81,12 @@
   "lead-recipe": {
     "ru": {
       "subject": "Рецепт от Лили: {title}",
-      "preheader": "Простой рецепт: состав и шаги на сайте",
+      "preheader": "Простой рецепт: состав в письме, шаги на сайте",
       "paragraphs": [
         "Сегодня рецепт от Лили.",
         "{intro}",
-        "Состав и шаги приготовления на сайте.",
+        "Понадобится: {ingredients}.",
+        "Шаги приготовления на сайте.",
         "{offer}"
       ],
       "imageAfter": 2,
@@ -96,11 +97,12 @@
     },
     "en": {
       "subject": "A recipe from Lily: {title}",
-      "preheader": "A simple recipe: ingredients and steps on the site",
+      "preheader": "A simple recipe: ingredients here, steps on the site",
       "paragraphs": [
         "Today, a recipe from Lily.",
         "{intro}",
-        "The ingredients and steps are on the site.",
+        "You will need: {ingredients}.",
+        "The steps are on the site.",
         "{offer}"
       ],
       "imageAfter": 2,
@@ -118,11 +120,16 @@
         "Лиля Лесик прошла все стадии изменений своего тела: тяжёлую анорексию в 13 лет, резкий набор веса в университете, подтянутую форму с болями в спине и протрузиями. Потом беременность, снова боли после родов и две операции подряд.",
         "Полностью восстановиться и уйти от боли ей помогла долгая учёба у мировых лидеров в области движения. Поэтому Лиля смотрит на тело как на единую систему, от стоп до грудной клетки, и начинает со слабых зон.",
         "Сейчас она сертифицированный нутрициолог и персональный тренер (Gray Institute USA, FPA), за плечами больше 5 лет практики.",
-        "Почему живот не уходит после родов и что с этим делать, Лиля подробно разбирает в статье на сайте."
+        "Если ещё не читала: почему живот не уходит после родов и что с этим делать, Лиля подробно разбирает в статье на сайте."
       ],
       "button": {
         "text": "Читать",
         "href": "/articles/zhivot-posle-rodov/"
+      },
+      "also": {
+        "text": "Бесплатное видео по-прежнему ждёт тебя в кабинете:",
+        "link": "открыть",
+        "href": "/account/"
       }
     },
     "en": {
@@ -137,6 +144,11 @@
       "button": {
         "text": "Read",
         "href": "/en/#about"
+      },
+      "also": {
+        "text": "Your free video is still waiting in your account:",
+        "link": "open it",
+        "href": "/en/account/"
       }
     }
   },
@@ -153,6 +165,11 @@
       "button": {
         "text": "Читать",
         "href": "/#about"
+      },
+      "also": {
+        "text": "Бесплатное видео по-прежнему ждёт тебя в кабинете:",
+        "link": "открыть",
+        "href": "/account/"
       }
     },
     "en": {
@@ -167,6 +184,11 @@
       "button": {
         "text": "Read",
         "href": "/en/#about"
+      },
+      "also": {
+        "text": "Your free video is still waiting in your account:",
+        "link": "open it",
+        "href": "/en/account/"
       }
     }
   },
@@ -237,6 +259,7 @@
       "paragraphs": [
         "Перед началом чаще всего спрашивают три вещи.",
         "Подойдёт ли новичку? Да. Программы Лили подойдут даже тем, кто никогда не брал в руки гантели: каждое движение сопровождается чёткими инструкциями.",
+        "После родов, кесарева или при диастазе начинай, когда врач разрешил нагрузку, и сначала напиши Лиле.",
         "Сколько времени нужно? Одна тренировка занимает {length}, перед ней короткая разминка. Достаточно трёх раз в неделю.",
         "Как открыть программу после оплаты? Она появится в личном кабинете сразу. Входишь по email: приходит код из 6 цифр, пароль не нужен. Если карта не проходит, например из России, напиши Лиле в Telegram: она подскажет, как оплатить переводом, и откроет доступ.",
         "Программа «{program}» стоит {price}, {access}."
@@ -252,6 +275,7 @@
       "paragraphs": [
         "Before starting, people usually ask three things.",
         "Is it OK for a beginner? Yes. Lily’s programs work even if you have never held a dumbbell: every movement comes with clear instructions.",
+        "After giving birth, a C-section or with diastasis, start once your doctor has cleared you for exercise, and message Lily first.",
         "How much time does it take? One workout takes {length}, with a short warm-up before it. Three times a week is enough.",
         "How do I open the program after paying? It appears in your account right away. You sign in by email with a 6-digit code, no password needed. If your card doesn’t go through, message Lily on Telegram and she will help.",
         "“{program}” costs {price}, {access}."

@@ -12,8 +12,8 @@
         "en": "A challenge with a band and a dumbbell"
       },
       "heroText": {
-        "ru": "8 тренировок дома по 25 минут.\nБез зала и тренажёров.",
-        "en": "8 home workouts, 25 minutes each.\nNo gym, no machines."
+        "ru": "8 тренировок дома примерно по 25 минут.\nБез зала и тренажёров.",
+        "en": "8 home workouts, about 25 minutes each.\nNo gym, no machines."
       },
       "heroPoster": "/assets/images/programs/glutes/hero.jpg?v=1",
       "cover": "/assets/images/programs/glutes.jpg",
@@ -37,7 +37,8 @@
       },
       "freeWorkout": {
         "video": "free-02",
-        "page": "/free/glutes/"
+        "page": "/free/glutes/",
+        "of": "glutes-01"
       },
       "accessMonths": 2,
       "landscape": true,
@@ -69,6 +70,26 @@
           "a": {
             "ru": "Около 25 минут на тренировку плюс короткая разминка. Достаточно трёх раз в неделю.",
             "en": "About 25 minutes per workout plus a short warm-up. Three times a week is enough."
+          }
+        },
+        {
+          "q": {
+            "ru": "Как заниматься и хватит ли двух месяцев?",
+            "en": "How do I train, and are two months enough?"
+          },
+          "a": {
+            "ru": "Тренировки идут по порядку, с первой по восьмую, три раза в неделю; перед каждой короткая разминка. Так программа проходится меньше чем за три недели, а за два месяца доступа её можно пройти несколько раз.",
+            "en": "Do the workouts in order, from the first to the eighth, three times a week, with a short warm-up before each. That takes less than three weeks, so in two months of access you can go through the program several times."
+          }
+        },
+        {
+          "q": {
+            "ru": "Можно ли после родов, кесарева или при диастазе?",
+            "en": "Can I do it after giving birth, a C-section or with diastasis?"
+          },
+          "a": {
+            "ru": "Это программа для ягодиц с гантелью и резинкой, не восстановительная. После родов и кесарева начинай, когда врач разрешил нагрузку. При диастазе, болях или сомнениях сначала напиши Лиле в Telegram: она подскажет, с чего начать.",
+            "en": "This is a glutes program with a dumbbell and a band, not a recovery program. After giving birth or a C-section, start once your doctor has cleared you for exercise. With diastasis, pain or doubts, message Lily on Telegram first: she will tell you where to start."
           }
         }
       ],

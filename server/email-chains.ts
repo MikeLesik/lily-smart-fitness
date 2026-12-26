@@ -118,9 +118,11 @@ interface LeadSlot {
 const LEAD_WEEK: LeadSlot[] = [
   { letter: 'lead-1', day: 1, twin: 'lead-1-workout' },
   { letter: 'lead-recipe', day: 2 },
-  { letter: 'lead-2', day: 3, twin: 'lead-2-workout' },
-  { letter: 'lead-review', day: 4, program: true },
-  { letter: 'lead-3', day: 5, program: true },
+  // Письмо о программе стоит третьим, история Лили четвёртым (26.12.2026): с прежним порядком о программе шли
+  // четыре письма подряд (дни 4–7), и роли синтетического теста отписывались на первом из них.
+  { letter: 'lead-3', day: 3, program: true },
+  { letter: 'lead-2', day: 4, twin: 'lead-2-workout' },
+  { letter: 'lead-review', day: 5, program: true },
   { letter: 'lead-faq', day: 6, program: true },
   { letter: 'lead-4', day: 7, program: true },
 ];
@@ -169,6 +171,11 @@ interface LetterText {
   sentFrom?: string;
   /** После какого по счёту абзаца стоит фото письма (подстановки image и imageAlt); без поля фото нет. */
   imageAfter?: number;
+  /**
+   * Вторая ссылка письма строкой перед кнопкой: текст и короткая ссылка («…ждёт тебя в кабинете: открыть»).
+   * Нужна той, кто оставила почту и видео так и не открыла: без неё к видео ведёт только первое письмо.
+   */
+  also?: { text: string; link: string; href: string };
 }
 
 interface CommonText {
@@ -324,6 +331,16 @@ export function recipeOrder(): Recipe[] {
 }
 
 /** Письмо с рецептом: название, слова Лили о нём, фото (маленькое, 400×500) и строка о программе, если её можно купить. */
+const INGREDIENTS_MAX = 10;
+
+/** Состав рецепта одной строкой через точку с запятой: в самих пунктах есть запятые («сёмга, 60–80 г»). */
+function ingredientsLine(recipe: Recipe, l: Lang): string {
+  const items = recipe.ingredients.flatMap((b) => b.items[l]);
+  const more = items.length - INGREDIENTS_MAX;
+  const shown = more > 0 ? items.slice(0, INGREDIENTS_MAX) : items;
+  return shown.join('; ') + (more > 0 ? (l === 'ru' ? `; ещё ${more} на сайте` : `; ${more} more on the site`) : '');
+}
+
 function recipeVars(recipe: Recipe, program: CatalogCategory | null, l: Lang): Record<string, string> {
   const title = loc(recipe.title, l);
   return {
@@ -332,9 +349,11 @@ function recipeVars(recipe: Recipe, program: CatalogCategory | null, l: Lang): R
     slug: recipe.slug,
     image: recipePhoto(recipe, true),
     imageAlt: title,
-    offer: program
-      ? fmt(TEXTS._common[l].recipeOffer, { program: loc(program.title, l), price: priceWithRise(program, l), access: accessText(program, l) })
-      : '',
+    // Состав прямо в письме (26.12.2026): «состав и шаги на сайте» без состава читалось как приманка. Длинный список
+    // (два блока, сэндвич) обрезается на десяти строках.
+    ingredients: ingredientsLine(recipe, l),
+    // Цены в письме с рецептом нет: фраза «стоит €69 до 10 января…» слово в слово шла в трёх письмах недели
+    offer: program ? fmt(TEXTS._common[l].recipeOffer, { program: loc(program.title, l) }) : '',
   };
 }
 
@@ -862,8 +881,9 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   const image = t.imageAfter ? vars.image : '';
   if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, [t.signature ?? '', t.sentFrom ?? ''], c.unsubscribe, unsubscribeUrl);
 
+  const alsoHref = t.also ? withUtm(`${origin}${fill(t.also.href)}`, letter) : '';
   const text =
-    `${paragraphs.join('\n\n')}\n\n${t.button.text}: ${href}\n\n` +
+    `${paragraphs.join('\n\n')}\n\n${t.also ? `${t.also.text} ${alsoHref}\n\n` : ''}${t.button.text}: ${href}\n\n` +
     `${c.help} ${TELEGRAM}\n\n${c.unsubscribe}: ${unsubscribeUrl}\n`;
   const html = letterShell(
     locale,
@@ -876,6 +896,9 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
           ? [row('padding-top:18px;', `<img src="${esc(origin + image)}" width="432" alt="${esc(vars.imageAlt ?? '')}" style="display:block;width:100%;max-width:432px;height:auto;border:0;border-radius:8px;">`)]
           : []),
       ]),
+      ...(t.also
+        ? [row(`padding-top:12px;${TEXT_STYLE}`, `${esc(t.also.text)} <a class="lm-link" href="${esc(alsoHref)}" style="color:#6B7B5E;">${esc(t.also.link)}</a>`)]
+        : []),
       // под кнопкой сразу разделитель и строка помощи: нижний отступ кнопки меньше обычного
       buttonRow(esc(href), esc(t.button.text), '26px 0 6px'),
       helpRow(esc(c.help)),

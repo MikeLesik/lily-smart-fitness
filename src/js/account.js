@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 30;
+  var VERSION = 31;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -55,6 +55,9 @@
       toProgram: 'К программе',
       toFreeVideos: 'К бесплатным видео',
       offerText: 'Хочешь заниматься дальше? Программа «{title}»: {meta}.',
+      offerAccess: 'доступ {n}\u00a0{unit}',
+      monthForms: ['месяц', 'месяца', 'месяцев'],
+      dayForms: ['день', 'дня', 'дней'],
       offerUntil: '{price} до {date}, потом {next}',
       offerFrom: 'с {date} {price}',
       offerAbout: 'О программе',
@@ -172,6 +175,9 @@
       toProgram: 'Back to the program',
       toFreeVideos: 'All free videos',
       offerText: 'Want to keep going? The “{title}” program: {meta}.',
+      offerAccess: '{n}\u00a0{unit} of access',
+      monthForms: ['month', 'months'],
+      dayForms: ['day', 'days'],
       offerUntil: '{price} until {date}, then {next}',
       offerFrom: 'from {date} {price}',
       offerAbout: 'About the program',
@@ -1270,6 +1276,14 @@
       esc(price(rise.price)) + '</s> ' + esc(fmt(t.offerUntil, { price: price(p.price), date: dayMonth(rise.until), next: price(rise.price) })) + '</p>';
   }
 
+  /** Срок доступа программы в блоке под бесплатным видео: « · доступ 2 месяца» (до окна оплаты его не было видно). */
+  function offerAccess(p) {
+    if (p.accessUntil) return SEP + fmt(t.accessUntilShort, { date: dayMonth(p.accessUntil) });
+    if (p.accessMonths) return SEP + fmt(t.offerAccess, { n: p.accessMonths, unit: plural(p.accessMonths, t.monthForms) });
+    if (p.accessDays) return SEP + fmt(t.offerAccess, { n: p.accessDays, unit: plural(p.accessDays, t.dayForms) });
+    return '';
+  }
+
   function programOffer(v, cat) {
     if (!cat.free || v.preview) return '';
     var p = state.catalog.categories.find(function (c) {
@@ -1277,7 +1291,7 @@
     });
     if (!p) return '';
     return '<section class="cab-panel cab-offer">' +
-      '<p class="cab-text">' + esc(fmt(t.offerText, { title: L(p.title), meta: countMeta(p) })) + '</p>' +
+      '<p class="cab-text">' + esc(fmt(t.offerText, { title: L(p.title), meta: countMeta(p) + offerAccess(p) })) + '</p>' +
       offerPrice(p) +
       '<div class="cab-actions">' + buyButton(p.slug, L(p.title), p.price, !!endedAt(p)) +
         '<a class="cab-secondary" href="#/c/' + esc(p.slug) + '">' + esc(t.offerAbout) + '</a></div>' +
