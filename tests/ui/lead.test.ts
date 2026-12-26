@@ -121,11 +121,25 @@ describe('страница бесплатной тренировки для ре
     }
   });
 
-  it('страница закрыта от поиска и подключает тот же скрипт, что и /free/', () => {
+  it('подключает тот же скрипт, что и /free/', () => {
     const version = (file: string) => read(file).match(/<script src="\/js\/lead\.js\?v=(\d+)"><\/script>/)?.[1];
     expect(version(PAGES.lesson)).toBeTruthy();
     for (const file of [PAGES.lessonEn, PAGES.workout, PAGES.workoutEn]) expect(version(file)).toBe(version(PAGES.lesson));
-    for (const file of [PAGES.workout, PAGES.workoutEn]) expect(read(file)).toContain('<meta name="robots" content="noindex">');
+  });
+
+  // С 26.12.2026 страница открыта для поиска (Михаил: «Да собери»): это единственная страница сайта под запрос
+  // «бесплатная тренировка для ягодиц дома». До этого она была закрыта как рекламная.
+  it('страница открыта для поиска: запрета индексации нет, canonical на себя, в заголовке есть «дома»', () => {
+    const pages = [
+      { file: PAGES.workout, url: 'https://lily.coach/free/glutes/', title: 'Бесплатная тренировка для ягодиц дома, 5 минут · Lily' },
+      { file: PAGES.workoutEn, url: 'https://lily.coach/en/free/glutes/', title: 'Free glutes workout at home, 5 minutes · Lily' },
+    ];
+    for (const p of pages) {
+      const html = read(p.file);
+      expect(html, p.file).not.toMatch(/<meta name="robots"[^>]*noindex/i);
+      expect(html, p.file).toContain(`<link rel="canonical" href="${p.url}">`);
+      expect(html, p.file).toContain(`<title>${p.title}</title>`);
+    }
   });
 });
 

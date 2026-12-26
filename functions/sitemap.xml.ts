@@ -4,7 +4,7 @@ import { articles } from '../server/articles';
 
 const SITE = 'https://lily.coach';
 
-/** sitemap.xml из каталога: главная, программы, бесплатный урок и рецепты, RU и EN с hreflang; статьи только RU. */
+/** sitemap.xml из каталога: главная, программы, бесплатный урок, бесплатная тренировка и рецепты, RU и EN с hreflang; статьи только RU. */
 export const onRequestGet: PagesFunction = async () => {
   const pairs: Array<[string, string]> = [
     ['/', '/en/'],
@@ -13,6 +13,7 @@ export const onRequestGet: PagesFunction = async () => {
       .filter((c) => !c.free)
       .map((c): [string, string] => [`/programs/${c.slug}/`, `/en/programs/${c.slug}/`]),
     ['/free/', '/en/free/'],
+    ['/free/glutes/', '/en/free/glutes/'],
     ['/gift/', '/en/gift/'],
     ['/recipes/', '/en/recipes/'],
     ...recipes.map((r): [string, string] => [`/recipes/${r.slug}/`, `/en/recipes/${r.slug}/`]),

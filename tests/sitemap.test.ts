@@ -4,11 +4,11 @@ import { publishedCategories } from '../server/catalog';
 import { call } from './helpers';
 
 describe('GET /sitemap.xml', () => {
-  it('содержит главную, программы из каталога и бесплатный урок на двух языках', async () => {
+  it('содержит главную, программы из каталога, бесплатный урок и бесплатную тренировку на двух языках', async () => {
     const res = await call(sitemap);
     expect(res.headers.get('content-type')).toContain('application/xml');
     const xml = await res.text();
-    for (const path of ['/', '/en/', '/programs/', '/en/programs/', '/free/', '/en/free/']) {
+    for (const path of ['/', '/en/', '/programs/', '/en/programs/', '/free/', '/en/free/', '/free/glutes/', '/en/free/glutes/']) {
       expect(xml).toContain(`<loc>https://lily.coach${path}</loc>`);
     }
     for (const c of publishedCategories().filter((c) => !c.free)) {

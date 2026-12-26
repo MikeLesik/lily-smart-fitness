@@ -90,3 +90,42 @@ describe('главная: заголовок «Обо мне» и «Рецепт
     expect(en).toContain('<a href="/en/gift/" class="text-link programs-gift">Gift a program</a>');
   });
 });
+
+// 26.12.2026: цена живёт только в каталоге. В описании для поиска и в превью ссылки она была вписана текстом
+// («от €69»), а 11 января 2027 цена меняется: в выдаче и в мессенджерах осталась бы старая.
+describe('главная: описание для поиска и соцсетей', () => {
+  const meta = (html: string, attr: string) => html.match(new RegExp(`<meta ${attr} content="([^"]*)"`))?.[1] ?? '';
+
+  it('в description и og:description нет цены, длина description от 25 до 160 знаков', () => {
+    for (const file of ['src/index.html', 'src/en/index.html']) {
+      const html = read(file);
+      const description = meta(html, 'name="description"');
+      const og = meta(html, 'property="og:description"');
+      expect(description.length, file).toBeGreaterThanOrEqual(25);
+      expect(description.length, file).toBeLessThanOrEqual(160);
+      expect(og.length, file).toBeGreaterThan(0);
+      for (const text of [description, og]) expect(text, file).not.toMatch(/[€$₽]|\d\s?(евро|eur)/i);
+    }
+  });
+
+  it('RU называет программу для ягодиц, бесплатную тренировку и урок; EN называет язык видео', () => {
+    const ru = meta(read('src/index.html'), 'name="description"');
+    expect(ru).toContain('Программа для ягодиц, бесплатная тренировка и урок о диастазе.');
+    const en = meta(read('src/en/index.html'), 'name="description"');
+    expect(en).toContain('In Russian with English subtitles.');
+  });
+});
+
+// В канале 982 подписчика (26.12.2026), на главной стояло «1,1K+». Число на двух языках одно.
+describe('главная: подписчики Telegram в «Обо мне»', () => {
+  const stat = (html: string) =>
+    plain(html).match(/<li><span class="about-stat-num">(.*?)<\/span><span class="about-stat-label">(?:подписчиков в Telegram|Telegram subscribers)<\/span><\/li>/)?.[1];
+
+  it('RU и EN показывают «950+», без «1,1K+»', () => {
+    for (const file of ['src/index.html', 'src/en/index.html']) {
+      const value = (stat(read(file)) ?? '').replace(/<[^>]+>/g, '');
+      expect(value, file).toBe('950+');
+      expect(read(file), file).not.toMatch(/1[,.]1K\+/);
+    }
+  });
+});
