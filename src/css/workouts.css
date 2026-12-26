@@ -2,7 +2,8 @@
    ПРОГРАММЫ на главной (#programs)
    Карточки рендерит main.js из /api/catalog, покупка в js/buy.js.
    Телефон: горизонтальная лента со scroll-snap (блок = один экран),
-   от 1024 px: сетка из трёх колонок.
+   от 1024 px: сетка из трёх колонок, обложка целиком (4:5, как файл);
+   от 1200 px, когда программ пять и больше: пять карточек в ряд.
    ============================================ */
 
 .programs-list {
@@ -242,8 +243,9 @@
     display: none;
   }
 
+  /* Обложка целиком, в пропорции самого файла (480×600). Окно 4:3 срезало 40% кадра по высоте. */
   .program-card-cover {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 4 / 5;
   }
 
   .program-card-body {
@@ -256,5 +258,44 @@
 
   .program-card-subtitle {
     font-size: var(--text-sm);
+  }
+}
+
+/* Широкий экран и программ пять или больше: пять карточек в ряд, весь список и «Купить» в одном экране
+   (решение Михаила 26.12.2026). С 1200 px контейнер уже не растёт, поэтому карточка на любом таком экране
+   одной ширины, около 206 px: заголовок и подпись размером как на телефоне, цена и кнопка стоят друг под другом.
+   Уже 1200 px карточка была бы 175 px и меньше. Меньше пяти программ или браузер без :has(): три в ряд, как выше. */
+@media (min-width: 1200px) {
+  .programs-list:has(> .program-card:nth-child(5)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-body {
+    padding: 0.875rem 1rem 1rem;
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-title {
+    font-size: var(--text-xl);
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-subtitle {
+    font-size: var(--text-xs);
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-footer {
+    flex-wrap: wrap;
+    gap: 0.625rem 0.75rem;
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-buy {
+    flex: 1 1 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .programs-list:has(> .program-card:nth-child(5)) .program-card-soon {
+    flex: 1 1 100%;
+    align-items: flex-start;
   }
 }
