@@ -476,14 +476,15 @@
           (subtitle ? '<p class="program-card-subtitle">' + escapeHtml(subtitle) + '</p>' : '') +
           '<div class="program-card-footer">' +
             // Объявленное повышение цены: «€69 до 10 января» (у программы «Скоро» не пишем, купить её нельзя)
-            '<span class="program-card-price">' + escapeHtml(price) +
+            // у объявленной программы цены ещё нет: строки с ценой нет, в подвале карточки только «Скоро»
+            (!price ? '' : '<span class="program-card-price">' + escapeHtml(price) +
               (item.priceRise && !item.comingSoon && !opts.bundle
                 // зачёркнута цена после срока (это цена, которая будет: подсказка «с 11 января €89»), рядом срок
                 ? ' <s class="program-card-was" title="' + escapeHtml(T.priceFrom(nextDay(item.priceRise.until)) + ' ' + formatPrice(item.priceRise.price)) + '">' +
                     escapeHtml(formatPrice(item.priceRise.price)) + '</s>' +
                   ' <span class="program-card-term">' + escapeHtml(T.priceUntil(item.priceRise.until)) + '</span>'
                 : '') +
-            '</span>' +
+            '</span>') +
             action +
           '</div>' +
         '</div>' +
@@ -508,27 +509,30 @@
 
   function renderCatalog(cat) {
     renderFreeSoon(cat);
-    var paid = (cat.categories || []).filter(function (c) { return !c.free && c.price; });
+    // Объявленная программа (comingSoon без цены): карточка «Скоро» с листом ожидания, в цену «от» и в сумму не идёт
+    var paid = (cat.categories || []).filter(function (c) { return !c.free && (c.price || c.comingSoon); });
     if (!paid.length) return;
+    var priced = paid.filter(function (c) { return c.price; });
 
     // Цена «от»: самая низкая цена программы, которую сейчас можно купить; купить нечего, значит самая низкая из всех
-    var onSale = paid.filter(function (c) { return !c.comingSoon; });
-    var min = (onSale.length ? onSale : paid).reduce(function (m, c) { return !m || c.price.amount < m.amount ? c.price : m; }, null);
-    document.querySelectorAll('[data-min-price]').forEach(function (el) { el.textContent = formatPrice(min); });
+    var onSale = priced.filter(function (c) { return !c.comingSoon; });
+    var min = (onSale.length ? onSale : priced).reduce(function (m, c) { return !m || c.price.amount < m.amount ? c.price : m; }, null);
+    // цены нет ни у одной программы: в разметке остаётся запасное значение
+    if (min) document.querySelectorAll('[data-min-price]').forEach(function (el) { el.textContent = formatPrice(min); });
 
-    var sumAmount = paid.reduce(function (s, c) { return s + c.price.amount; }, 0);
-    var sum = formatPrice({ amount: sumAmount, currency: paid[0].price.currency });
+    var sumAmount = priced.reduce(function (s, c) { return s + c.price.amount; }, 0);
+    var sum = priced.length ? formatPrice({ amount: sumAmount, currency: priced[0].price.currency }) : '';
 
     var cards = paid.map(function (c) {
       return programCard(c, { href: prefix + '/programs/' + encodeURIComponent(c.slug) + '/' });
     });
 
-    if (paid.length > 1) {
+    if (priced.length > 1) {
       (cat.bundles || []).forEach(function (b) {
         if (!b.price) return;
         cards.push(programCard(b, {
           bundle: true,
-          count: paid.length,
+          count: priced.length,
           sum: sumAmount > b.price.amount ? sum : '',
           href: prefix + '/programs/'
         }));

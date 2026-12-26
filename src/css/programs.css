@@ -141,6 +141,11 @@ html {
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
   hyphens: auto;
+  /* Короткие слова не рвём: «Живот по-сле родов» рядом с обложкой читалось плохо. Перенос только у слов от 9 букв,
+     по 4 буквы с каждой стороны (в Safari предел длины слова не задать, там хватает 4 + 4) */
+  hyphenate-limit-chars: 9 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
   text-wrap: balance;
 }
 

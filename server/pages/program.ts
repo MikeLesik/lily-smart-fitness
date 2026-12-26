@@ -332,8 +332,11 @@ function heroSection(cat: CatalogCategory, lang: Lang, preview: CatalogVideo | n
       eager: true,
     }) +
     `<div class="prg-hero-offer">` +
-    `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
-    `<p class="prg-price"><span class="prg-price-value">${esc(price)}${priceWasHtml(cat, lang) ? ' ' + priceWasHtml(cat, lang) : ''}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || t.oneTime)}</span></p>` +
+    // Объявленная программа (цены ещё нет): только «Скоро». Срок доступа у неё тоже не решён, «бессрочный» не обещаем
+    (cat.price
+      ? `<p class="prg-meta">${esc(countMeta(cat, lang) + SEP + accessText(cat, lang))}</p>` +
+        `<p class="prg-price"><span class="prg-price-value">${esc(price)}${priceWasHtml(cat, lang) ? ' ' + priceWasHtml(cat, lang) : ''}</span><span class="prg-price-note">${esc(priceRiseNote(cat, lang) || t.oneTime)}</span></p>`
+      : `<p class="prg-meta">${esc(t.soon)}</p>`) +
     actions +
     languageLine(cat, lang) +
     freeLine(cat, lang) +
@@ -629,7 +632,9 @@ function soonSection(cat: CatalogCategory, lang: Lang): string {
     `<section class="prg-section prg-buy prg-buy--soon" id="buy" aria-labelledby="prg-buy-title">` +
     `<div class="prg-buy-box">` +
     `<h2 class="prg-h2" id="prg-buy-title">${esc(t.soonTitle)}</h2>` +
-    `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>` +
+    (cat.price
+      ? `<p class="prg-price prg-price--big"><span class="prg-price-value">${esc(price)}</span><span class="prg-price-note">${esc(fmt(t.buyFor, { title }))}</span></p>`
+      : '') +
     // Лист ожидания: почта для одного письма «программа открылась» (js/waitlist.js → /api/waitlist)
     `<form class="prg-wait" id="wait" data-waitlist="${esc(cat.slug)}" novalidate>` +
     `<p class="prg-wait-text" id="wait-text">${esc(t.waitText)}</p>` +
@@ -716,7 +721,9 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
   const t = STRINGS[lang];
   const title = loc(cat.title, lang);
   const own = (cat.faq ?? []).map((f) => ({ q: loc(f.q, lang), a: esc(loc(f.a, lang)) }));
-  const general = t.faq.map((f) => {
+  // Общие вопросы про оплату и доступ: только у программы с ценой. Объявленную программу купить нельзя,
+  // а срок её доступа ещё не решён: «видео остаётся навсегда» было бы обещанием, которого никто не давал.
+  const general = (cat.price ? t.faq : []).map((f) => {
     let a = esc(
       cat.accessUntil && f.aUntil
         ? fmt(f.aUntil, { date: dayMonth(cat.accessUntil, lang) })
@@ -735,8 +742,9 @@ function faqSection(cat: CatalogCategory, lang: Lang): string {
     .join('');
   return (
     `<section class="prg-section prg-faq" aria-labelledby="prg-faq-title">` +
-    `<h2 class="prg-h2" id="prg-faq-title">${esc(t.faqTitle)}</h2>` +
-    `<div class="prg-faq-list">${items}</div>` +
+    (items
+      ? `<h2 class="prg-h2" id="prg-faq-title">${esc(t.faqTitle)}</h2>` + `<div class="prg-faq-list">${items}</div>`
+      : `<h2 class="visually-hidden" id="prg-faq-title">${esc(t.faqTitle)}</h2>`) +
     `<p class="ask-more">${esc(t.askMore)} ${askLink(lang, title, '')}</p>` +
     `</section>`
   );
@@ -755,7 +763,8 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
   const description =
     loc(cat.description, lang) ||
     `${title}: ${loc(cat.subtitle, lang)}. ${countMeta(cat, lang).replace(/ /g, ' ')}, ${accessText(cat, lang)}.`;
-  const price = cat.price!;
+  // Цены нет только у объявленной программы: она всегда «Скоро», в разметке обычная страница без цены
+  const price = cat.price;
   const image = `${SITE}${cover}`;
 
   // Горизонтальная программа с превью: плеер на первом экране, отдельного блока превью нет
@@ -777,11 +786,13 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
     title: fmt(t.programDocTitle, { title }),
     description,
     path,
-    ogType: 'product',
+    ogType: price ? 'product' : 'website',
     image: { url: image, width: 480, height: 600, alt: fmt(t.imageAlt, { title }) },
     head:
-      `<meta property="product:price:amount" content="${schemaPrice(price)}">\n` +
-      `<meta property="product:price:currency" content="${esc(price.currency.toUpperCase())}">\n` +
+      (price
+        ? `<meta property="product:price:amount" content="${schemaPrice(price)}">\n` +
+          `<meta property="product:price:currency" content="${esc(price.currency.toUpperCase())}">\n`
+        : '') +
       // Заранее грузится картинка первого экрана: обложка программы или, у страницы с плеером, его кадр
       // (обложка тренировки лежит только в jpg и заранее не грузится)
       (playerFirst
@@ -792,7 +803,7 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
     // Google принимает Product только с offers, review или aggregateRating (Search Console 12.12.2026, «Описания товара»).
     // «Скоро»: купить нельзя (PreOrder обещал бы заказ, которого нет), отзывов о самой программе нет,
     // поэтому такая страница в разметке обычная страница. Продажа открылась: разметка товара с ценой возвращается сама.
-    structuredData: soon
+    structuredData: soon || !price
       ? {
           '@context': 'https://schema.org',
           '@type': 'WebPage',

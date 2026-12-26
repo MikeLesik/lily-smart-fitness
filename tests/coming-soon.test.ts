@@ -305,7 +305,8 @@ describe('content/catalog.json (настоящий каталог)', () => {
     for (const c of real.categories) {
       expect(c.title.ru, c.slug).toBeTruthy();
       expect(Array.isArray(c.videos), c.slug).toBe(true);
-      if (!c.free) expect(c.price?.amount, c.slug).toBeGreaterThan(0);
+      // Цены нет только у объявленной программы (26.12.2026): у неё нет и видео, продавать нечего
+      if (!c.free && (c.price || c.videos.length)) expect(c.price?.amount, c.slug).toBeGreaterThan(0);
     }
     for (const b of real.bundles) expect(b.price.amount, b.slug).toBeGreaterThan(0);
     const videos = real.categories.flatMap((c) => c.videos);

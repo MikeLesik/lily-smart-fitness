@@ -269,7 +269,16 @@ export function priceRise(cat: CatalogCategory, now: number = Math.floor(Date.no
 
 /** Платные опубликованные категории с ценой: то, что продают страницы /programs/. */
 export function paidCategories(): CatalogCategory[] {
-  return publishedCategories().filter((c) => !c.free && c.price !== null);
+  return publishedCategories().filter((c) => !c.free);
+}
+
+/**
+ * Программы, у которых цена уже есть. Объявленная программа (26.12.2026) стоит на сайте без цены: её решают Михаил
+ * и Лиля, сайт её не выдумывает. Такая программа всегда «Скоро» (isComingSoon), у неё лист ожидания, а в набор
+ * и в оплату она не попадает.
+ */
+export function pricedCategories(): CatalogCategory[] {
+  return paidCategories().filter((c) => c.price !== null);
 }
 
 /** Тренировка программы: не превью, не разминка и не вступительное видео. */
@@ -299,6 +308,8 @@ export function isVideoReady(video: CatalogVideo): boolean {
  */
 export function isComingSoon(category: CatalogCategory): boolean {
   if (category.salesPaused) return true;
+  // Объявленная программа: цены ещё нет, продавать нечего, даже если видео уже загружены
+  if (!category.free && !category.price) return true;
   const mains = category.videos.filter(isMainVideo);
   if (mains.length === 0) return true;
   if (category.rolling ? !mains.some(isVideoReady) : !mains.every(isVideoReady)) return true;
@@ -314,7 +325,7 @@ export const SALE_CLOSE_SEC = 60 * 60;
  * Версия account.js, которую ждёт сервер (число из account.js?v=N и VERSION в самом файле; сверяет тест tests/ui).
  * Кабинет, открытый до выкладки, видит число больше своего и обновляет страницу, а не рисует новый каталог старым кодом.
  */
-export const CABINET_CLIENT_VERSION = 34;
+export const CABINET_CLIENT_VERSION = 35;
 
 export type VideoKind = 'workout' | 'preview' | 'warmup' | 'intro';
 
@@ -379,7 +390,7 @@ export function accessExpiresAt(scope: string, now: number): number | null {
 
 /** Платные опубликованные категории, которые входят в набор. */
 export function bundleCategories(bundle: CatalogBundle): CatalogCategory[] {
-  return paidCategories().filter((c) => bundle.categories === '*' || bundle.categories.includes(c.slug));
+  return pricedCategories().filter((c) => bundle.categories === '*' || bundle.categories.includes(c.slug));
 }
 
 /** Набор показывается и продаётся, только если он опубликован и в нём минимум две опубликованные платные программы. */

@@ -361,6 +361,9 @@ describe('программа снята с продажи (comingSoon при г�
     expect(text(app())).toContain('Видео появятся скоро');
     expect($('[data-buy]')).toBeNull();
     expect(rows()).toEqual([]);
+    // в кабинете у программы «Скоро» есть дорога в лист ожидания: форма на странице программы (26.12.2026)
+    const wait = $('a[href="/programs/postpartum/#wait"]');
+    expect(text(wait)).toBe('Сообщить о старте');
 
     await go('#/');
     expect(text(app())).toContain('Скоро');

@@ -727,6 +727,162 @@
       ]
     },
     {
+      "slug": "postpartum-core",
+      "title": {
+        "ru": "Живот после родов",
+        "en": "Postpartum core"
+      },
+      "subtitle": {
+        "ru": "Дыхание, положение таза и глубокие мышцы живота",
+        "en": "Breathing, pelvic position and deep core muscles"
+      },
+      "cover": "/assets/images/programs/postpartum-core.jpg",
+      "free": false,
+      "published": true,
+      "price": null,
+      "description": {
+        "ru": "Домашние тренировки с Лилей Лесик для живота после родов: дыхание в рёбра, положение таза и грудной клетки, глубокие мышцы живота и тазовое дно. Программа готовится.",
+        "en": "Home workouts with Lily Lesik for the belly after birth: rib breathing, pelvis and ribcage position, deep core muscles and the pelvic floor. The program is in the works."
+      },
+      "forWhom": {
+        "ru": [
+          "После родов живот не уходит, а диеты не помогают",
+          "Врач разрешил нагрузку, и хочется начать с дыхания и основы",
+          "Боишься навредить животу обычными упражнениями на пресс",
+          "Удобнее заниматься дома, короткими тренировками"
+        ],
+        "en": [
+          "Your belly has not gone away after birth, and diets do not help",
+          "Your doctor has cleared you to exercise, and you want to start with breathing and the basics",
+          "You are afraid that regular ab exercises could do harm",
+          "It is easier to train at home, in short sessions"
+        ]
+      },
+      "faq": [
+        {
+          "q": {
+            "ru": "Когда программа откроется?",
+            "en": "When will the program open?"
+          },
+          "a": {
+            "ru": "Дату пока не называем. Оставь почту в форме на этой странице: пришлём одно письмо, когда программа откроется.",
+            "en": "There is no date yet. Leave your email in the form on this page: we will send one email when the program opens."
+          }
+        },
+        {
+          "q": {
+            "ru": "Это лечение диастаза?",
+            "en": "Is this a treatment for diastasis?"
+          },
+          "a": {
+            "ru": "Нет. Это тренировки, а не лечение: диагноз ставит и ведёт врач. Начинать стоит, когда врач разрешил нагрузку.",
+            "en": "No. These are workouts, not treatment: diagnosis and care are up to your doctor. Start once your doctor has cleared you to exercise."
+          }
+        }
+      ],
+      "videos": []
+    },
+    {
+      "slug": "posture",
+      "title": {
+        "ru": "Осанка: спина и шея",
+        "en": "Posture: back and neck"
+      },
+      "subtitle": {
+        "ru": "Для тех, кто много сидит",
+        "en": "For those who sit a lot"
+      },
+      "cover": "/assets/images/programs/posture.jpg",
+      "free": false,
+      "published": true,
+      "price": null,
+      "description": {
+        "ru": "Домашние тренировки с Лилей Лесик для спины, шеи и осанки: подвижность грудного отдела, сила спины и дыхание. Для тех, кто много сидит. Программа готовится.",
+        "en": "Home workouts with Lily Lesik for your back, neck and posture: upper-back mobility, back strength and breathing. For those who sit a lot. The program is in the works."
+      },
+      "forWhom": {
+        "ru": [
+          "От сидячей работы устают спина и шея",
+          "Плечи уходят вперёд, и хочется выпрямиться без корсетов",
+          "Нужны короткие тренировки, которые можно сделать дома",
+          "Хочешь понимать, что делаешь: каждое движение Лиля объясняет"
+        ],
+        "en": [
+          "Your back and neck get tired from desk work",
+          "Your shoulders roll forward, and you want to stand tall without braces",
+          "You need short workouts you can do at home",
+          "You want to know what you are doing: Lily explains every movement"
+        ]
+      },
+      "faq": [
+        {
+          "q": {
+            "ru": "Когда программа откроется?",
+            "en": "When will the program open?"
+          },
+          "a": {
+            "ru": "Дату пока не называем. Оставь почту в форме на этой странице: пришлём одно письмо, когда программа откроется.",
+            "en": "There is no date yet. Leave your email in the form on this page: we will send one email when the program opens."
+          }
+        },
+        {
+          "q": {
+            "ru": "У меня болит спина. Мне подойдёт?",
+            "en": "My back hurts. Is this for me?"
+          },
+          "a": {
+            "ru": "Это тренировки, а не лечение. Если есть боль, грыжа или протрузия, сначала покажись врачу и занимайся с его разрешения.",
+            "en": "These are workouts, not treatment. If you have pain, a herniated or bulging disc, see your doctor first and train with their approval."
+          }
+        }
+      ],
+      "videos": []
+    },
+    {
+      "slug": "glutes-2",
+      "title": {
+        "ru": "Круглые ягодицы: продолжение",
+        "en": "Round glutes: part two"
+      },
+      "subtitle": {
+        "ru": "Новые тренировки после основной программы",
+        "en": "New workouts after the main program"
+      },
+      "cover": "/assets/images/programs/glutes-2.jpg",
+      "free": false,
+      "published": true,
+      "price": null,
+      "description": {
+        "ru": "Продолжение программы «Круглые ягодицы» с Лилей Лесик: новые домашние тренировки для тех, кто прошла первые восемь и хочет заниматься дальше. Программа готовится.",
+        "en": "The follow-up to “Round glutes” with Lily Lesik: new home workouts for those who have finished the first eight and want to keep going. The program is in the works."
+      },
+      "forWhom": {
+        "ru": [
+          "Прошла «Круглые ягодицы» и хочешь продолжать",
+          "Первые тренировки стали лёгкими, нужна нагрузка больше",
+          "Нравится заниматься дома, с Лилей на экране"
+        ],
+        "en": [
+          "You have finished “Round glutes” and want to keep going",
+          "The first workouts feel easy now, and you want more load",
+          "You like training at home, with Lily on the screen"
+        ]
+      },
+      "faq": [
+        {
+          "q": {
+            "ru": "Когда программа откроется?",
+            "en": "When will the program open?"
+          },
+          "a": {
+            "ru": "Дату пока не называем. Оставь почту в форме на этой странице: пришлём одно письмо, когда программа откроется.",
+            "en": "There is no date yet. Leave your email in the form on this page: we will send one email when the program opens."
+          }
+        }
+      ],
+      "videos": []
+    },
+    {
       "slug": "yagodicy",
       "title": {
         "ru": "Сильные ягодицы",

@@ -150,6 +150,9 @@
   color: var(--text-muted);
 }
 
+/* Объявленная программа: цены ещё нет, в подвале одна надпись «Скоро». Она стоит справа, как у остальных карточек */
+.program-card-footer > .program-card-soon:only-child { margin-left: auto; }
+
 /* Срок доступа под «Скоро»: строка не добавляет высоты карточке */
 .program-card-term {
   font-size: var(--text-xs);
