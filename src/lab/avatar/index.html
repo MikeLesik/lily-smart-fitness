@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Проба: цифровая копия на первом экране · LILY</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32.png?v=2">
+  <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="../astra/scene.webp?v=1" type="image/webp">
+  <link rel="preload" as="image" href="f/01.webp?v=1" type="image/webp">
+  <link rel="stylesheet" href="/css/fonts.css?v=1">
+  <link rel="stylesheet" href="/css/variables.css?v=4">
+  <link rel="stylesheet" href="/css/reset.css?v=3">
+  <link rel="stylesheet" href="../astra/astra.css?v=1">
+  <link rel="stylesheet" href="avatar.css?v=1">
+</head>
+<body>
+
+  <main>
+    <section class="lv av" data-av>
+      <header class="lv-head">
+        <a class="lv-logo" href="/">
+          <img src="/assets/images/favicon.png" alt="" width="26" height="26">
+          <span>LILY</span>
+        </a>
+        <a class="lv-login" href="/login/">Войти</a>
+      </header>
+
+      <picture class="lv-scene" data-scene aria-hidden="true">
+        <source srcset="../astra/scene.webp?v=1" type="image/webp">
+        <img src="../astra/scene.jpg?v=1" alt="" width="672" height="1220">
+      </picture>
+
+      <div class="lv-stage">
+        <h1 class="lv-title" data-title><span>Круглые</span> <span>ягодицы</span></h1>
+
+        <div class="lv-figure" data-figure>
+          <span class="lv-shadow" aria-hidden="true"></span>
+          <img class="lv-poster" src="f/01.webp?v=1" width="640" height="1280"
+               alt="Нарисованная цифровая копия тренера в полный рост" draggable="false">
+          <canvas width="640" height="1280" aria-hidden="true"></canvas>
+          <svg class="lv-fibres" viewBox="0 0 640 1280" aria-hidden="true">
+            <defs>
+              <clipPath id="av-glute">
+                <ellipse cx="279" cy="665" rx="64" ry="86"/>
+              </clipPath>
+            </defs>
+            <g clip-path="url(#av-glute)">
+              <ellipse class="lv-glow" cx="279" cy="665" rx="64" ry="86"/>
+              <path d="M294 580 Q190 665 278 750"/>
+              <path d="M294 580 Q216 665 278 750"/>
+              <path d="M294 580 Q242 665 278 750"/>
+              <path d="M294 580 Q268 665 278 750"/>
+              <path d="M294 580 Q294 665 278 750"/>
+              <path d="M294 580 Q320 665 278 750"/>
+              <path d="M294 580 Q346 665 278 750"/>
+              <path d="M294 580 Q372 665 278 750"/>
+            </g>
+          </svg>
+          <svg class="lv-anat" viewBox="0 0 640 1280" aria-hidden="true">
+            <circle class="lv-dot" cx="252" cy="668" r="6"/>
+            <path class="lv-lead" d="M252 668 L150 668"/>
+          </svg>
+          <p class="lv-note">большая<br>ягодичная</p>
+          <p class="av-hint" aria-hidden="true">потяни,<br>чтобы повернуть</p>
+        </div>
+      </div>
+
+      <div class="lv-offer">
+        <p class="lv-line">8 тренировок дома по 25 минут</p>
+        <a class="lv-btn lv-btn--gold" href="/free/glutes/">Попробовать с Лилей · 5 мин</a>
+        <a class="lv-btn lv-btn--line" href="/programs/glutes/">Купить · €69</a>
+        <p class="lv-terms">€69 до 10 января · доступ 2 месяца</p>
+      </div>
+    </section>
+
+    <section class="lv-next">
+      <h2>Что это за проба</h2>
+      <p class="lv-about">Это проба, не страница сайта. Фигура нарисована моделью по кадрам Лили: восемь видов по кругу, из них собрано вращение. Это не съёмка и не настоящая 3D-модель. Потяни фигуру в сторону или прокрути страницу, и она повернётся.</p>
+    </section>
+  </main>
+
+  <script src="avatar.js?v=1" defer></script>
+</body>
+</html>

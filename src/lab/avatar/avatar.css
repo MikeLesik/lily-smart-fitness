@@ -1,0 +1,76 @@
+/* Проба /lab/avatar/: нарисованная копия вместо кадров съёмки.
+   Основа та же, что у /lab/astra/ (astra.css), здесь только отличия. */
+
+.av .lv-figure {
+  touch-action: pan-y;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.av .lv-figure.is-drag {
+  cursor: grabbing;
+}
+
+.av .lv-poster,
+.av .lv-figure canvas {
+  filter: sepia(0.08) saturate(0.94) brightness(1.02);
+  pointer-events: none;
+}
+
+.av .lv-shadow {
+  left: 18%;
+  right: 18%;
+}
+
+/* Подсветка мышцы привязана к виду в три четверти со спины (кадр 4) */
+.av .lv-fibres {
+  -webkit-mask: url(f/04.webp?v=1) 0 0 / 100% 100% no-repeat;
+  mask: url(f/04.webp?v=1) 0 0 / 100% 100% no-repeat;
+}
+
+.av .lv-fibres path {
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+}
+
+.av.is-note .lv-fibres path {
+  stroke-dashoffset: 0;
+}
+
+.av .lv-note {
+  left: auto;
+  right: 78%;
+  top: 52.2%;
+  text-align: right;
+}
+
+.av-hint {
+  position: absolute;
+  left: 74%;
+  bottom: 13%;
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.05;
+  white-space: nowrap;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.5s ease 1.2s;
+  pointer-events: none;
+}
+
+.av.is-note .av-hint {
+  opacity: 1;
+}
+
+.av.is-touched .av-hint {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-hint {
+    transition: none;
+  }
+}
