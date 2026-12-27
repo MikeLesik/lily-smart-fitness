@@ -2575,13 +2575,13 @@ a.prg-item:hover .prg-item-title {
   color: rgba(253, 252, 250, 0.7);
 }
 
-/* Сверху по центру: в верхних углах видео у iPhone свои кнопки (на весь экран слева, звук справа) */
+/* Справа, под верхним углом: в самих углах видео у iPhone свои кнопки (на весь экран слева, звук справа),
+   а сверху по центру лицо Лили. На этой высоте справа стена */
 .prg-live-close {
   position: absolute;
-  top: 0.5rem;
-  left: 50%;
+  top: 3.5rem;
+  right: 0.5rem;
   z-index: 4;
-  transform: translateX(-50%);
   display: grid;
   place-items: center;
   width: 2.75rem;

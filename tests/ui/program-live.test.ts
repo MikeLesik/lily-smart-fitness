@@ -316,10 +316,11 @@ describe('стили живого первого экрана', () => {
     expect(rule).not.toContain('display');
   });
 
-  it('кнопка закрытия стоит сверху по центру: в углах видео у iPhone свои кнопки (на весь экран и звук)', () => {
+  it('кнопка закрытия стоит справа под верхним углом: в самих углах видео у iPhone свои кнопки (на весь экран и звук), а по центру лицо Лили', () => {
     const rule = css.match(/\.prg-live-close \{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toContain('left: 50%');
-    expect(rule).not.toMatch(/\bright:/);
+    expect(rule).toContain('top: 3.5rem;');
+    expect(rule).toContain('right: 0.5rem;');
+    expect(rule).not.toMatch(/\bleft:/);
   });
 
   it('пока идёт минута, круглая кнопка чата убрана: на iPhone она ложилась на полосу перемотки видео', () => {
