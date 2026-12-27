@@ -2,6 +2,7 @@
    Основа та же, что у /lab/astra/ (astra.css), здесь только отличия. */
 
 .av .lv-figure {
+  transform: translate(-50%, 2.6%);  /* стопы ниже стыка стены и пола */
   touch-action: pan-y;
   cursor: grab;
   -webkit-user-select: none;
@@ -18,15 +19,31 @@
   pointer-events: none;
 }
 
+/* Тень лежит прямо под подошвой (подошва на 96,8% высоты кадра), плотная у стоп */
 .av .lv-shadow {
-  left: 18%;
-  right: 18%;
+  left: 27%;
+  right: 27%;
+  bottom: 1.4%;
+  height: 3.4%;
+  background: radial-gradient(ellipse 50% 44% at 50% 46%, rgba(48, 34, 20, 0.66) 0%, rgba(48, 34, 20, 0.34) 52%, rgba(48, 34, 20, 0) 100%);
+  filter: blur(2.5px);
+}
+
+/* Мягкая тень от фигуры на полу: свет в сцене идёт слева сверху */
+.av .lv-shadow::after {
+  content: "";
+  position: absolute;
+  left: -25%;
+  right: -70%;
+  top: 5%;
+  bottom: -90%;
+  background: radial-gradient(ellipse at 42% 35%, rgba(74, 52, 30, 0.2) 0%, rgba(74, 52, 30, 0) 68%);
 }
 
 /* Подсветка мышцы привязана к виду в три четверти со спины (кадр 4) */
 .av .lv-fibres {
-  -webkit-mask: url(f/04.webp?v=4) 0 0 / 100% 100% no-repeat;
-  mask: url(f/04.webp?v=4) 0 0 / 100% 100% no-repeat;
+  -webkit-mask: url(f/04.webp?v=5) 0 0 / 100% 100% no-repeat;
+  mask: url(f/04.webp?v=5) 0 0 / 100% 100% no-repeat;
 }
 
 .av .lv-fibres path {
