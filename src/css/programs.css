@@ -2422,3 +2422,335 @@ a.prg-item:hover .prg-item-title {
     break-inside: avoid;
   }
 }
+
+/* ============================================
+   Живой первый экран (heroLive у программы, server/pages/program.ts: heroLiveSection; скрипт js/program.js)
+   Фоном идёт беззвучная петля настоящего упражнения (video 2:3), по нажатию в том же video минута с голосом Лили.
+   Телефон: видео от края до края под шапкой, название справа сверху на стене (Лиля в кадре слева), снизу поверх
+   видео подсказка, золотая «Попробовать с Лилей», «Купить» контуром и условия. Секция в один экран: 585 px на 390
+   и 540 на 360. Строка о Лиле и ссылка на бесплатную тренировку идут отдельной полосой ниже.
+   С 768 px: текст слева, видео справа.
+   ============================================ */
+
+.prg-live {
+  position: relative;
+  display: block;
+  margin: 0 calc(-1 * var(--container-padding));
+  padding-top: 0;
+}
+
+.prg-live-scene {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  max-height: 40rem;
+  overflow: hidden;
+  background: var(--blush);
+}
+
+.prg-live-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 30% 0;
+}
+
+/* Всё видео одна кнопка: нажатие по Лиле включает минуту со звуком */
+.prg-live-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  cursor: pointer;
+}
+
+.prg-live-tap[hidden],
+.prg-live-close[hidden],
+.prg-live-end[hidden] {
+  display: none;
+}
+
+/* Затемнение под кнопками: низ кадра (пол) уходит в тёплый чёрный */
+.prg-live-scene::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 48%;
+  background: linear-gradient(to top, rgba(26, 23, 20, 0.86), rgba(26, 23, 20, 0.6) 42%, rgba(26, 23, 20, 0));
+  pointer-events: none;
+}
+
+.prg-live-head {
+  position: absolute;
+  top: 0.875rem;
+  right: var(--container-padding);
+  z-index: 2;
+  width: 47%;
+  text-align: right;
+  pointer-events: none;
+}
+
+.prg-live .prg-title {
+  margin-bottom: 0.375rem;
+  font-size: clamp(2.125rem, 10vw, 2.75rem);
+  font-weight: 400;
+  line-height: 0.98;
+  hyphens: manual;
+}
+
+.prg-live .prg-title--long {
+  font-size: clamp(1.375rem, 6.4vw, 1.875rem);
+}
+
+.prg-live .prg-sub {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Вторая строка рекламного текста: только там, где текст стоит рядом с видео, а не поверх него */
+.prg-live-more {
+  display: none;
+}
+
+.prg-live-offer {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 var(--container-padding) 0.75rem;
+  /* Нажатие мимо кнопок проходит к видео */
+  pointer-events: none;
+}
+
+.prg-live-offer .prg-actions {
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+.prg-live-hint {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--white);
+  text-shadow: 0 1px 10px rgba(26, 23, 20, 0.7);
+  text-wrap: balance;
+}
+
+.prg-live-try {
+  gap: 0.5rem;
+  min-height: 3rem;
+  letter-spacing: 0.12em;
+}
+
+.prg-live-try .prg-icon {
+  flex: 0 0 auto;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.prg-live-offer .prg-live-buy {
+  color: var(--white);
+  border-color: rgba(253, 252, 250, 0.7);
+  background: rgba(26, 23, 20, 0.28);
+}
+
+.prg-live-offer .prg-live-buy:hover {
+  border-color: var(--white);
+}
+
+.prg-live-offer .prg-hero-terms,
+.prg-live-offer .prg-hero-lang {
+  margin-top: 0;
+  color: rgba(253, 252, 250, 0.86);
+}
+
+.prg-live-offer .prg-price-was {
+  color: rgba(253, 252, 250, 0.7);
+}
+
+.prg-live-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--white);
+  background: rgba(26, 23, 20, 0.55);
+  border-radius: 2px;
+}
+
+/* Идёт минута: поверх видео остаются только его управление и кнопка закрытия. Кнопки спрятаны, но место занимают:
+   за ними следит липкая полоса «Купить» (js/program.js), и с display: none она выезжала бы на управление видео */
+.prg-live.is-playing .prg-live-offer {
+  visibility: hidden;
+}
+
+.prg-live.is-playing .prg-live-scene::after {
+  display: none;
+}
+
+.prg-live.is-playing .prg-live-head {
+  visibility: hidden;
+}
+
+/* Минута кончилась: поверх последнего кадра «Купить» и «Посмотреть ещё раз» */
+.prg-live-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  padding: 1rem var(--container-padding);
+  color: var(--white);
+  background: linear-gradient(to top, rgba(26, 23, 20, 0.9) 38%, rgba(26, 23, 20, 0.45));
+}
+
+.prg-live-end-title {
+  font-family: var(--font-display);
+  font-size: 1.875rem;
+  font-weight: 400;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.prg-live-end .btn-primary {
+  width: 100%;
+  min-height: 3rem;
+}
+
+.prg-live-again {
+  align-self: flex-start;
+  color: var(--white);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3rem;
+}
+
+.prg-live-below {
+  padding-top: 0.25rem;
+}
+
+.prg-live-below .prg-hero-by {
+  margin-top: 0.25rem;
+  padding-top: 0.875rem;
+}
+
+/* Живой первый экран: узкий телефон */
+@media (max-width: 374px) {
+  .prg-live-try {
+    padding-right: 0.75rem;
+    padding-left: 0.75rem;
+    letter-spacing: 0.06em;
+  }
+
+  .prg-live-hint {
+    font-size: var(--text-xs);
+  }
+}
+
+@media (min-width: 768px) {
+  .prg-live {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-areas: none;
+    column-gap: 3rem;
+    align-items: center;
+    margin: 0;
+    padding-top: 1.5rem;
+  }
+
+  .prg-live-scene {
+    grid-area: 1 / 2;
+    max-height: none;
+    border-radius: var(--radius-md);
+  }
+
+  .prg-live-video {
+    object-position: 50% 0;
+  }
+
+  .prg-live-head {
+    position: static;
+    grid-area: 1 / 1;
+    align-self: center;
+    width: auto;
+    max-width: 30rem;
+    text-align: left;
+    pointer-events: auto;
+  }
+
+  /* Кнопки поверх видео остаются столбиком на всю ширину, как на телефоне */
+  .prg-live-offer .prg-actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .prg-live-offer .prg-actions > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .prg-live .prg-title {
+    margin-bottom: 0.875rem;
+    font-size: clamp(3rem, 1.5rem + 3.6vw, 4.5rem);
+    font-weight: 300;
+  }
+
+  .prg-live .prg-sub {
+    font-size: var(--text-base);
+    line-height: 1.35;
+  }
+
+  .prg-live-more {
+    display: inline;
+  }
+
+  .prg-live-offer {
+    padding: 0 1rem 1rem;
+  }
+
+  .prg-live.is-playing .prg-live-head {
+    visibility: visible;
+  }
+
+  .prg-live-end {
+    padding: 1.25rem 1rem;
+  }
+
+  .prg-live-below {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+    padding-top: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .prg-live-below .prg-hero-by {
+    margin-top: 0;
+    padding-top: 1rem;
+    border-top: 0;
+  }
+
+  .prg-live-below .prg-hero-free {
+    flex: 0 0 auto;
+  }
+}

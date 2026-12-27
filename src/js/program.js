@@ -1,5 +1,5 @@
 /* ============================================
-   PROGRAM — страница /programs/<slug>/: превью-плеер и липкая полоса покупки.
+   PROGRAM — страница /programs/<slug>/: превью-плеер, живой первый экран и липкая полоса покупки.
    Превью-плеер (у программы с превью каждой тренировки карточки переключают, какое превью в нём).
    Плеер Cloudflare Stream ставится по подписанной ссылке GET /api/videos/<id>/playback.
    Браузеры Apple включают звук, только если нажали внутри самого плеера. Поэтому там плеер ставится сразу
@@ -288,7 +288,26 @@
       if (document.visibilityState === 'visible') refresh();
     });
     window.addEventListener('pageshow', function () { refresh(); });
-    load(false);
+    prepare();
+  }
+
+  /**
+   * Плеер заранее (браузеры Apple). На странице с живым первым экраном плеер превью стоит ниже, у ленты тренировок:
+   * ставим его, когда блок подходит к экрану, чтобы он не отнимал сеть у петли первого экрана в первые секунды.
+   */
+  function prepare() {
+    if (!document.querySelector('[data-live]') || !('IntersectionObserver' in window)) {
+      load(false);
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      var near = false;
+      entries.forEach(function (e) { if (e.isIntersecting) near = true; });
+      if (!near) return;
+      io.disconnect();
+      load(false);
+    }, { rootMargin: '800px 0px' });
+    io.observe(box);
   }
 
   // «Смотреть превью» на первом экране и строка превью в «Что внутри»:
@@ -303,6 +322,176 @@
       scrollToPlayer();
     }
     play();
+  });
+})();
+
+/* Живой первый экран (heroLive у программы, server/pages/program.ts: heroLiveSection), с 27.12.2026.
+   Фоном идёт беззвучная петля настоящего упражнения: обычный video с autoplay muted loop playsinline, как на главной.
+   Нажатие на золотую кнопку или по самому видео ставит в тот же video минуту с голосом Лили: звук, управление,
+   без повтора. Плеер во фрейме тут не годится: браузеры Apple включают звук только по нажатию в том же документе,
+   а video стоит прямо на странице, поэтому минута идёт с первого нажатия. Минута кончилась: поверх последнего кадра
+   экран с «Купить». Кнопка закрытия возвращает петлю.
+   Браузер петлю не запустил (режим энергосбережения iPhone, запрет автозапуска): остаётся кадр, кнопки работают.
+   «Меньше движения» в системе и экономия трафика: петлю не запускаем сами.
+   Статистика: hero_loop { state: playing | blocked | off } один раз на страницу; запуск минуты считается как
+   preview_play с video_id «<slug>-minute», один раз. */
+(function () {
+  'use strict';
+
+  var root = document.querySelector('[data-live]');
+  if (!root) return;
+  var video = root.querySelector('[data-live-video]');
+  if (!video) return;
+  var tap = root.querySelector('.prg-live-tap');
+  var close = root.querySelector('[data-live-close]');
+  var end = root.querySelector('[data-live-end]');
+  var loopSrc = video.getAttribute('data-loop');
+  var minuteSrc = video.getAttribute('data-minute');
+  var id = root.getAttribute('data-live');
+  // Сколько ждём, что браузер сам запустит петлю, прежде чем записать «не пошла»
+  var LOOP_WAIT_MS = 4000;
+  var mode = 'loop'; // loop | minute
+  var reported = false;
+  var counted = false;
+  // Первый экран ушёл за край: петлю на паузу поставили мы сами, это не отказ браузера
+  var away = false;
+
+  var calm = Boolean(
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+    (navigator.connection && navigator.connection.saveData)
+  );
+
+  function report(state) {
+    if (reported) return;
+    reported = true;
+    if (window.track) window.track('hero_loop', { state: state });
+  }
+
+  function start() {
+    var p;
+    try { p = video.play(); } catch (err) { return null; }
+    return p && p.catch ? p : null;
+  }
+
+  function show(el, on) {
+    if (el) el.hidden = !on;
+  }
+
+  video.addEventListener('playing', function () {
+    if (mode === 'loop') report('playing');
+  });
+
+  video.addEventListener('ended', function () {
+    if (mode !== 'minute') return;
+    root.classList.add('is-ended');
+    video.controls = false;
+    show(end, true);
+  });
+
+  if (calm) {
+    video.removeAttribute('autoplay');
+    try { video.pause(); } catch (err) { /* ignore */ }
+    report('off');
+  } else {
+    // Атрибут autoplay браузер мог и не исполнить: просим ещё раз. Отказ значит, что остаётся кадр
+    var first = start();
+    if (first) first.catch(function () { report('blocked'); });
+    setTimeout(function () {
+      if (mode === 'loop' && video.paused && !away) report('blocked');
+    }, LOOP_WAIT_MS);
+    // Петля за краем экрана никому не видна: ставим на паузу, вернулась на экран: идёт дальше.
+    // Минуту со звуком не трогаем: её слушают и листая страницу
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        away = !entries[entries.length - 1].isIntersecting;
+        if (mode !== 'loop') return;
+        if (away) {
+          try { video.pause(); } catch (err) { /* ignore */ }
+        } else if (video.paused) {
+          var p = start();
+          if (p) p.catch(function () { /* ignore */ });
+        }
+      }).observe(video);
+    }
+  }
+
+  /** Английская страница: английские субтитры минуты (видео на русском). */
+  function addCaptions() {
+    var url = video.getAttribute('data-captions');
+    if (!url || video.querySelector('track')) return;
+    var t = document.createElement('track');
+    t.setAttribute('kind', 'subtitles');
+    t.setAttribute('srclang', 'en');
+    t.setAttribute('label', 'English');
+    t.setAttribute('src', url);
+    t.setAttribute('default', '');
+    video.appendChild(t);
+    // Дорожку, добавленную скриптом, браузер сам включает не всегда
+    try { if (t.track) t.track.mode = 'showing'; } catch (err) { /* ignore */ }
+  }
+
+  function removeCaptions() {
+    var t = video.querySelector('track');
+    if (t) video.removeChild(t);
+  }
+
+  function playMinute() {
+    if (!minuteSrc) return;
+    mode = 'minute';
+    root.classList.add('is-playing');
+    root.classList.remove('is-ended');
+    show(end, false);
+    show(tap, false);
+    show(close, true);
+    video.loop = false;
+    video.removeAttribute('loop');
+    video.muted = false;
+    video.removeAttribute('muted');
+    video.controls = true;
+    // Адрес у самого video главнее вложенного source с петлёй
+    video.setAttribute('src', minuteSrc);
+    addCaptions();
+    try { video.load(); } catch (err) { /* ignore */ }
+    var p = start();
+    // Отказ: у видео остаётся своя кнопка запуска
+    if (p) p.catch(function () { /* ignore */ });
+    if (!counted) {
+      counted = true;
+      if (window.track) window.track('preview_play', { video_id: id });
+    }
+  }
+
+  function backToLoop() {
+    mode = 'loop';
+    root.classList.remove('is-playing');
+    root.classList.remove('is-ended');
+    show(end, false);
+    show(close, false);
+    show(tap, true);
+    removeCaptions();
+    video.controls = false;
+    video.muted = true;
+    video.setAttribute('muted', '');
+    video.loop = true;
+    video.setAttribute('loop', '');
+    video.setAttribute('src', loopSrc);
+    try { video.load(); } catch (err) { /* ignore */ }
+    if (calm || away) return;
+    var p = start();
+    if (p) p.catch(function () { /* ignore */ });
+  }
+
+  root.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-live-close]')) backToLoop();
+    else if (e.target.closest('[data-live-try], [data-live-again]')) playMinute();
+  });
+
+  // Вернулись кнопкой «Назад» со страницы оплаты: страница из кеша, петля в нём стоит на паузе
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted || mode !== 'loop' || calm) return;
+    var p = start();
+    if (p) p.catch(function () { /* ignore */ });
   });
 })();
 

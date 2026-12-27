@@ -438,10 +438,18 @@ describe('метка рекламного клика (fbc) для событий
     expect(server.match(/const FBC = (\/.+\/);/)?.[1]).toBe(shape);
   });
 
+  it('событие петли первого экрана (hero_loop) скрипт пропускает вместе с её состоянием', async () => {
+    load();
+    track('hero_loop', { state: 'blocked' });
+    const events = await sent();
+    expect(events.map((e) => e.event)).toEqual(['page_view', 'hero_loop']);
+    expect(events[1].props.state).toBe('blocked');
+  });
+
   it('версия analytics.js одна на всех страницах и в шаблоне страниц с сервера', () => {
     const layout = read('server/pages/layout.ts');
     const v = Number(layout.match(/analyticsJs: (\d+)/)?.[1]);
-    expect(v).toBeGreaterThanOrEqual(6);
+    expect(v).toBeGreaterThanOrEqual(7);
     const pages = [
       'src/index.html', 'src/en/index.html',
       'src/login/index.html', 'src/en/login/index.html', 'src/account/index.html', 'src/en/account/index.html',

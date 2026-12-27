@@ -16,6 +16,17 @@
         "en": "8 home workouts, about 25 minutes each.\nNo gym, no machines."
       },
       "heroPoster": "/assets/images/programs/glutes/hero.jpg?v=1",
+      "heroLive": {
+        "loop": "/assets/videos/glutes/hero-loop.mp4?v=1",
+        "poster": "/assets/videos/glutes/hero-loop.jpg?v=1",
+        "minute": "/assets/videos/glutes/minute.mp4?v=1",
+        "minuteSec": 52,
+        "captions": "/assets/videos/glutes/minute.en.vtt?v=1",
+        "hint": {
+          "ru": "Вдох: таз назад. Выдох: толкаемся стопой.",
+          "en": "Inhale: hips back. Exhale: push through the foot."
+        }
+      },
       "cover": "/assets/images/programs/glutes.jpg",
       "photo": {
         "src": "/assets/images/programs/glutes/lily-stairs.jpg?v=1",

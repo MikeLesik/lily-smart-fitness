@@ -273,12 +273,92 @@ function heroPlayerSection(cat: CatalogCategory, lang: Lang, preview: ReadyVideo
     languageLine(cat, lang) +
     freeLine(cat, lang) +
     `</div>` +
+    heroBy(lang) +
+    `</section>`
+  );
+}
+
+/** Живой первый экран: у программы задана петля с минутой и её можно купить. */
+function heroLiveOf(cat: CatalogCategory): NonNullable<CatalogCategory['heroLive']> | null {
+  return cat.heroLive && !isComingSoon(cat) ? cat.heroLive : null;
+}
+
+/** Строка о Лиле под первым экраном: портрет из «Обо мне» маленькой копией (на экране он 48 px), имя и цифры. */
+function heroBy(lang: Lang): string {
+  const t = STRINGS[lang];
+  return (
     `<div class="prg-hero-by">` +
-    // Портрет из «Обо мне» маленькой копией: на экране он 48 px
     picture({ src: '/assets/images/lily-about-144.jpg?v=1', alt: '', width: 144, height: 180, className: 'prg-hero-by-img' }) +
     `<p><strong>${esc(t.heroByName)}</strong>${esc(t.heroByText)}</p>` +
+    `</div>`
+  );
+}
+
+/**
+ * Живой первый экран (27.12.2026, общее предложение с ChatGPT; Михаил: «Сделай на предпросмотре»). С рекламы
+ * Instagram 85 из 100 уходили со страницы раньше 5 секунд, постер с кнопкой нажимал один из 74. Теперь фоном идёт
+ * беззвучная петля настоящего упражнения (обычный video, как на главной), название стоит поверх, первая золотая
+ * кнопка включает минуту с голосом Лили в том же video, «Купить» вторая, контуром. Нажатие по самому видео делает
+ * то же, что золотая кнопка. После минуты поверх последнего кадра экран с «Купить». Браузер не запустил петлю
+ * (режим энергосбережения iPhone): остаётся кадр, всё остальное работает. Плеер превью тренировок (Stream)
+ * переезжает ниже, к ленте «Что внутри». Скрипт: js/program.js, раздел «Живой первый экран».
+ */
+function heroLiveSection(cat: CatalogCategory, lang: Lang, live: NonNullable<CatalogCategory['heroLive']>): string {
+  const t = STRINGS[lang];
+  const title = loc(cat.title, lang);
+  const price = formatPrice(cat.price, lang);
+  const text = loc(cat.heroText, lang) || loc(cat.subtitle, lang);
+  const rise = priceRise(cat);
+  const d = fmt(t.liveMin, { n: Math.max(1, Math.round(live.minuteSec / 60)) });
+  const hint = loc(live.hint, lang);
+  // Английские субтитры минуты: только английской странице (видео на русском)
+  const captions = lang === 'en' && live.captions ? ` data-captions="${esc(live.captions)}"` : '';
+  const trial = freeLine(cat, lang);
+  return (
+    `<section class="prg-hero prg-live" data-live="${esc(cat.slug)}-minute" aria-labelledby="prg-title">` +
+    `<div class="prg-live-scene">` +
+    `<video class="prg-live-video" data-live-video autoplay muted loop playsinline preload="auto" poster="${esc(live.poster)}"` +
+    ` data-loop="${esc(live.loop)}" data-minute="${esc(live.minute)}"${captions} aria-label="${esc(t.liveVideoLabel)}">` +
+    `<source src="${esc(live.loop)}" type="video/mp4">` +
+    `</video>` +
+    `<button type="button" class="prg-live-tap" data-live-try aria-label="${esc(fmt(t.liveTryAria, { d }))}"></button>` +
+    // Подсказка, кнопки и условия лежат поверх нижней части видео, на любом экране
+    `<div class="prg-hero-offer prg-live-offer">` +
+    (hint ? `<p class="prg-live-hint">${esc(hint)}</p>` : '') +
+    `<div class="prg-actions" data-buy-main>` +
+    `<button type="button" class="btn-primary prg-live-try" data-live-try>${ICON_PLAY}${esc(fmt(t.liveTry, { d }))}</button>` +
+    buyButton(cat.slug, title, price, fmt(t.buy, { price }), 'cab-secondary prg-live-buy') +
     `</div>` +
-    `</section>`
+    `<p class="prg-hero-terms">${
+      rise
+        ? `${priceWasHtml(cat, lang)} ${esc(fmt(t.heroTermsRise, { price, date: dayMonth(rise.until, lang), next: formatPrice(rise.price, lang), access: accessText(cat, lang) }))}`
+        : esc(fmt(t.heroTerms, { access: accessText(cat, lang) }))
+    }</p>` +
+    languageLine(cat, lang) +
+    `</div>` +
+    `<button type="button" class="prg-live-close" data-live-close aria-label="${esc(t.liveClose)}" hidden><span aria-hidden="true">×</span></button>` +
+    `<div class="prg-live-end" data-live-end hidden>` +
+    `<p class="prg-live-end-title">${esc(t.liveEndTitle)}</p>` +
+    buyButton(cat.slug, title, price, fmt(t.buy, { price })) +
+    `<button type="button" class="prg-live-again" data-live-again>${esc(t.liveAgain)}</button>` +
+    `</div>` +
+    `</div>` +
+    `<div class="prg-hero-head prg-live-head">` +
+    `<h1 class="prg-title${longestWord(title) >= 12 ? ' prg-title--long' : ''}" id="prg-title">${esc(title)}</h1>` +
+    // Первая строка видна и на телефоне, остальные только там, где текст стоит рядом с видео, а не поверх него
+    (text
+      ? `<p class="prg-sub">${text
+          .split('\n')
+          .map((line, i) => (i ? `<span class="prg-live-more">${esc(line.trim())}</span>` : `<span>${esc(line.trim())}</span>`))
+          .join(' ')}</p>`
+      : '') +
+    `</div>` +
+    `</section>` +
+    // Строка о Лиле и ссылка на бесплатную тренировку: сразу под первым экраном, отдельной полосой
+    `<div class="prg-live-below">` +
+    trial +
+    heroBy(lang) +
+    `</div>`
   );
 }
 
@@ -767,14 +847,21 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
   const price = cat.price;
   const image = `${SITE}${cover}`;
 
-  // Горизонтальная программа с превью: плеер на первом экране, отдельного блока превью нет
-  const playerFirst = heroHasPlayer(cat, preview);
+  // Живой первый экран (heroLive): петля и минута наверху, плеер превью тренировок ниже, после «Что внутри».
+  // Иначе у горизонтальной программы с превью плеер стоит на первом экране, отдельного блока превью нет
+  const live = heroLiveOf(cat);
+  const playerFirst = !live && heroHasPlayer(cat, preview);
   const body =
-    (playerFirst ? heroPlayerSection(cat, lang, preview) : heroSection(cat, lang, preview) + (preview ? previewSection(cat, lang, preview) : '')) +
+    (live
+      ? heroLiveSection(cat, lang, live)
+      : playerFirst
+        ? heroPlayerSection(cat, lang, preview)
+        : heroSection(cat, lang, preview) + (preview ? previewSection(cat, lang, preview) : '')) +
     // Лента карточек идёт на всю ширину, «Для кого» тогда без пары
     (hasWorkoutCovers(cat)
       ? forWhomSection(cat, lang) + insideSection(cat, lang, preview)
       : `<div class="prg-pair">` + forWhomSection(cat, lang) + insideSection(cat, lang, preview) + `</div>`) +
+    (live && preview ? previewSection(cat, lang, preview) : '') +
     aboutSection(lang) +
     reviewsSection(lang) +
     (soon ? soonSection(cat, lang) : buySection(cat, lang)) +
@@ -795,7 +882,9 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
         : '') +
       // Заранее грузится картинка первого экрана: обложка программы или, у страницы с плеером, его кадр
       // (обложка тренировки лежит только в jpg и заранее не грузится)
-      (playerFirst
+      (live
+        ? `<link rel="preload" as="image" href="${esc(live.poster)}" fetchpriority="high">`
+        : playerFirst
         ? cat.heroPoster
           ? `<link rel="preload" as="image" type="image/webp" imagesrcset="${esc(heroFrame(cat.heroPoster).webp)}" imagesizes="${esc(PLAYER_SIZES_WIDE)}" fetchpriority="high">`
           : ''

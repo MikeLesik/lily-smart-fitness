@@ -231,6 +231,32 @@ describe('POST /api/events', () => {
     });
   });
 
+  describe('петля первого экрана страницы программы (hero_loop, js/program.js)', () => {
+    it('уходит с состоянием петли: пошла сама, браузер отказал или выключена', async () => {
+      const sent = posthogMock();
+      for (const state of ['playing', 'blocked', 'off']) {
+        expect((await call(events, { env: PH, body: { event: 'hero_loop', props: { path: '/programs/glutes/', state } } })).status).toBe(204);
+      }
+      expect(sent.map((e) => e.event)).toEqual(['hero_loop', 'hero_loop', 'hero_loop']);
+      expect(sent.map((e) => e.properties.state)).toEqual(['playing', 'blocked', 'off']);
+      expect(sent[0].properties).toMatchObject({ slug: 'glutes', $pathname: '/programs/glutes/' });
+    });
+
+    it('незнакомое состояние или без него: 400, в PostHog ничего не уходит', async () => {
+      const sent = posthogMock();
+      for (const props of [{ state: 'paused' }, { state: 1 }, { state: '' }, {}]) {
+        expect((await call(events, { env: PH, body: { event: 'hero_loop', props: { path: '/programs/glutes/', ...props } } })).status).toBe(400);
+      }
+      expect(sent).toEqual([]);
+    });
+
+    it('у остальных событий состояние петли в PostHog не попадает', async () => {
+      const sent = posthogMock();
+      await call(events, { env: PH, body: { event: 'page_view', props: { path: '/', state: 'playing' } } });
+      expect(sent[0].properties.state).toBeUndefined();
+    });
+  });
+
   it('только события из плана; лишние свойства отбрасываются', async () => {
     const sent = posthogMock();
     expect((await call(events, { env: PH, body: { event: 'purchase', props: {} } })).status).toBe(400);

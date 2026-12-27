@@ -74,6 +74,14 @@ const ru = {
   heroByText: ', тренер и нутрициолог. 5+\u00a0лет практики, 360+\u00a0клиенток',
   playPreview: 'Смотреть превью, {d}',
   playChip: 'Смотреть · {d}',
+  // Живой первый экран (heroLive у программы): петля фоном, минута с голосом Лили по нажатию. Тексты черновые до Лили.
+  liveTry: 'Попробовать с Лилей · {d}',
+  liveTryAria: 'Включить видео со звуком: Лиля объясняет упражнение, {d}',
+  liveMin: '{n} мин',
+  liveVideoLabel: 'Лиля показывает упражнение из программы',
+  liveClose: 'Закрыть видео',
+  liveEndTitle: 'Так же подробно Лиля объясняет каждое упражнение',
+  liveAgain: 'Посмотреть ещё раз',
 
   // Превью
   previewTitle: 'Посмотри начало',
@@ -317,6 +325,13 @@ const en: Strings = {
   heroByText: ', trainer and nutritionist. 5+\u00a0years of practice, 360+\u00a0clients',
   playPreview: 'Watch preview, {d}',
   playChip: 'Watch · {d}',
+  liveTry: 'Try it with Lily · {d}',
+  liveTryAria: 'Play with sound: Lily explains the exercise, {d}',
+  liveMin: '{n} min',
+  liveVideoLabel: 'Lily demonstrates an exercise from the program',
+  liveClose: 'Close the video',
+  liveEndTitle: 'Lily explains every exercise in the same detail',
+  liveAgain: 'Watch again',
 
   previewTitle: 'Watch the start',
   previewText: '{part}, free and without signing up.',

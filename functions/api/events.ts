@@ -28,6 +28,8 @@ const EVENTS: Record<string, string> = {
   // Замер: сколько были на странице и докуда долистали (js/analytics.js), с 24.12.2026; числа в MARKS ниже
   page_time: 'page_time',
   page_scroll: 'page_scroll',
+  // Петля первого экрана страницы программы: состояние в MARKS ниже
+  hero_loop: 'hero_loop',
 };
 
 /**
@@ -35,12 +37,15 @@ const EVENTS: Record<string, string> = {
  * пролистали (page_scroll). Скрипт шлёт отметки, каждую один раз на страницу; число принимается только из списка.
  * Списки те же, что TIME_MARKS и SCROLL_MARKS в src/js/analytics.js (сверяет tests/ui/analytics.test.ts).
  */
-const MARKS: Record<string, { prop: 'seconds' | 'percent'; values: readonly number[] }> = {
+const MARKS: Record<string, { prop: 'seconds' | 'percent' | 'state'; values: readonly (number | string)[] }> = {
   page_time: { prop: 'seconds', values: [5, 15, 30, 60, 120, 300] },
   page_scroll: { prop: 'percent', values: [10, 25, 50, 75, 100] },
+  // Петля первого экрана страницы программы (js/program.js, с 27.12.2026), один раз на страницу: пошла сама,
+  // браузер отказал в запуске (режим энергосбережения iPhone) или выключена («меньше движения», экономия трафика)
+  hero_loop: { prop: 'state', values: ['playing', 'blocked', 'off'] },
 };
 
-/** Событий в час с одного адреса: остальных и, отдельным счётчиком, отметок замера (их до 11 на страницу). */
+/** Событий в час с одного адреса: остальных и, отдельным счётчиком, отметок замера (их до 12 на страницу). */
 const PER_HOUR = 600;
 const MARKS_PER_HOUR = 1200;
 
@@ -90,7 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   if (!name) return json({ error: 'unknown_event' }, 400);
   const raw = body.props && typeof body.props === 'object' ? body.props : {};
   const mark = MARKS[name];
-  if (mark && !mark.values.includes(raw[mark.prop] as number)) return json({ error: 'bad_mark' }, 400);
+  if (mark && !mark.values.includes(raw[mark.prop] as number | string)) return json({ error: 'bad_mark' }, 400);
   // Годная метка рекламного клика и событие, которое нужно Meta; на предпросмотре и без ключа Meta всегда null
   const metaName = typeof body.event === 'string' ? META_EVENTS[body.event] : undefined;
   const fbc = metaName && metaConfig(env) ? validFbc(raw.fbc) : null;
