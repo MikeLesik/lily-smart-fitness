@@ -88,7 +88,7 @@
         if (again) one();
         else window.setTimeout(function () { fetchFrame(n, true); }, 700);
       };
-      im.src = 'f/' + ('0' + n).slice(-2) + '.webp?v=2' + (again ? '&r=1' : '');
+      im.src = 'f/' + ('0' + n).slice(-2) + '.webp?v=3' + (again ? '&r=1' : '');
     }
     for (var n = 1; n <= TOTAL; n++) fetchFrame(n, false);
   }
