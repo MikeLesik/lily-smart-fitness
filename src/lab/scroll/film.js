@@ -45,7 +45,7 @@
   var loaded = new Array(FRAMES);
   var drawn = -1;
 
-  function url(i) { return 'f2/' + ('00' + (i + 1)).slice(-3) + '.webp'; }
+  function url(i) { return 'f3/' + ('00' + (i + 1)).slice(-3) + '.webp'; }
 
   function nearest(i) {
     if (loaded[i]) return i;
