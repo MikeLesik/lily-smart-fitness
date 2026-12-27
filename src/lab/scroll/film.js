@@ -20,7 +20,7 @@
   var scenes = Array.prototype.slice.call(film.querySelectorAll('[data-scene]'));
   var steps = Array.prototype.slice.call(film.querySelectorAll('[data-step]'));
 
-  var FRAMES = 79;
+  var FRAMES = 75;
   var MOVE = [0.05, 0.93];                 // на каком отрезке прокрутки идёт движение
   /* Окна сцен в долях прокрутки: появление от..до, уход от..до */
   var WINDOWS = [
@@ -45,7 +45,7 @@
   var loaded = new Array(FRAMES);
   var drawn = -1;
 
-  function url(i) { return 'f/' + ('00' + (i + 1)).slice(-3) + '.webp'; }
+  function url(i) { return 'f2/' + ('00' + (i + 1)).slice(-3) + '.webp'; }
 
   function nearest(i) {
     if (loaded[i]) return i;

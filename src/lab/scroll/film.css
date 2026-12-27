@@ -209,7 +209,7 @@
   width: auto;
   height: min(56vh, 150vw);
   height: min(56svh, 150vw);
-  aspect-ratio: 644 / 1152;
+  aspect-ratio: 640 / 1280;
   margin: 0;
   transform: translateX(var(--fx)) scale(var(--zoom, 1));
   transform-origin: 50% 100%;
@@ -303,7 +303,7 @@
 
 /* Низкий экран телефона: фигура меньше, чтобы тексту хватало места над её головой */
 @media (max-height: 700px) and (max-width: 899px) {
-  .film-on .film-figure { height: min(52vh, 150vw); height: min(52svh, 150vw); }
+  .film-on .film-figure { height: min(50vh, 150vw); height: min(50svh, 150vw); }
 }
 @media (max-height: 600px) and (max-width: 899px) {
   .film-on .film-figure { height: min(46vh, 150vw); height: min(46svh, 150vw); }
