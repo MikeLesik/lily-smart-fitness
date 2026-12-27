@@ -316,6 +316,20 @@ describe('стили живого первого экрана', () => {
     expect(rule).not.toContain('display');
   });
 
+  it('кнопка закрытия стоит сверху по центру: в углах видео у iPhone свои кнопки (на весь экран и звук)', () => {
+    const rule = css.match(/\.prg-live-close \{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('left: 50%');
+    expect(rule).not.toMatch(/\bright:/);
+  });
+
+  it('пока идёт минута, круглая кнопка чата убрана: на iPhone она ложилась на полосу перемотки видео', () => {
+    expect(css).toMatch(/body:has\(\.prg-live\.is-playing\) \.chat-launcher \{\s*display: none;/);
+  });
+
+  it('телефон: строки под кнопками не заходят под круглую кнопку чата в правом нижнем углу', () => {
+    expect(css).toMatch(/@media \(max-width: 767px\) \{\s*\.prg-live-offer \.prg-hero-terms,\s*\.prg-live-offer \.prg-hero-lang \{\s*padding-right: 4rem;/);
+  });
+
   it('узкий телефон: золотая кнопка и подсказка помещаются в одну строку', () => {
     const narrow = css.slice(css.indexOf('/* Живой первый экран: узкий телефон */'));
     expect(narrow).toMatch(/@media \(max-width: 374px\) \{[^@]*\.prg-live-try \{[^}]*letter-spacing: 0\.06em;/);

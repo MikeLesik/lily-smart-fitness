@@ -2574,11 +2574,13 @@ a.prg-item:hover .prg-item-title {
   color: rgba(253, 252, 250, 0.7);
 }
 
+/* Сверху по центру: в верхних углах видео у iPhone свои кнопки (на весь экран слева, звук справа) */
 .prg-live-close {
   position: absolute;
   top: 0.5rem;
-  right: 0.5rem;
+  left: 50%;
   z-index: 4;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -2597,6 +2599,11 @@ a.prg-item:hover .prg-item-title {
 }
 
 .prg-live.is-playing .prg-live-scene::after {
+  display: none;
+}
+
+/* Круглая кнопка чата на iPhone ложилась на полосу перемотки видео: пока идёт минута, её нет */
+body:has(.prg-live.is-playing) .chat-launcher {
   display: none;
 }
 
@@ -2649,6 +2656,14 @@ a.prg-item:hover .prg-item-title {
 .prg-live-below .prg-hero-by {
   margin-top: 0.25rem;
   padding-top: 0.875rem;
+}
+
+/* Телефон: в правом нижнем углу экрана круглая кнопка чата, строки под кнопками под неё не заходят */
+@media (max-width: 767px) {
+  .prg-live-offer .prg-hero-terms,
+  .prg-live-offer .prg-hero-lang {
+    padding-right: 4rem;
+  }
 }
 
 /* Живой первый экран: узкий телефон */
