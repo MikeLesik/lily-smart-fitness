@@ -1,0 +1,66 @@
+/* Проба /lab/avatar/squat/: нарисованная копия делает приседание.
+   Основа та же, что у /lab/astra/ (astra.css), здесь только отличия. */
+
+.sq .lv-figure {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sq .lv-figure:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.sq .lv-poster,
+.sq .lv-figure canvas {
+  filter: sepia(0.08) saturate(0.94) brightness(1.02);
+  pointer-events: none;
+}
+
+/* Тень под стопами: чем ниже присед, тем она шире (--sq от 0 до 1 ставит скрипт) */
+.sq .lv-shadow {
+  left: 22%;
+  right: 22%;
+  transform-origin: 30% 50%;
+  transform: scaleX(calc(1 + 0.5 * var(--sq, 0)));
+}
+
+/* Подпись мышцы появляется в нижней точке, справа от таза */
+.sq .lv-dot {
+  transition: opacity 0.25s ease 0.05s;
+}
+
+.sq .lv-lead {
+  stroke-dasharray: 150;
+  stroke-dashoffset: 150;
+  transition: stroke-dashoffset 0.35s ease 0.1s;
+}
+
+.sq .lv-note {
+  left: 105.5%;
+  top: 73%;
+  transition: opacity 0.35s ease 0.3s;
+}
+
+.sq-name {
+  position: absolute;
+  right: 86%;
+  bottom: 13%;
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.05;
+  white-space: nowrap;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.sq.is-paused .sq-name::after {
+  content: " · пауза";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq .lv-shadow {
+    transform: none;
+  }
+}
