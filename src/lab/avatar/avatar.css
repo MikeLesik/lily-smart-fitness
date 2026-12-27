@@ -42,8 +42,8 @@
 
 /* Подсветка мышцы привязана к виду в три четверти со спины (кадр 4) */
 .av .lv-fibres {
-  -webkit-mask: url(f/04.webp?v=10) 0 0 / 100% 100% no-repeat;
-  mask: url(f/04.webp?v=10) 0 0 / 100% 100% no-repeat;
+  -webkit-mask: url(f/04.webp?v=11) 0 0 / 100% 100% no-repeat;
+  mask: url(f/04.webp?v=11) 0 0 / 100% 100% no-repeat;
 }
 
 .av .lv-fibres path {
