@@ -1,0 +1,348 @@
+/* Пример «страница оживает от прокрутки» (27.12.2026). Отдельная страница /lab/scroll/, живой сайт её не подключает.
+   Без скрипта это обычная страница: фото Лили и четыре блока текста друг под другом.
+   Со скриптом (класс film-on на <html>): сцена прилипает к экрану, прокрутка листает кадры одного повтора,
+   тексты сменяют друг друга, тёмная панель поднимается снизу и уходит вверх. */
+
+:root {
+  --film-pad: clamp(1.25rem, 1rem + 2vw, 3rem);
+  --film-night-glow: #3d352f;
+}
+
+/* ---------- Шапка ---------- */
+.film-head {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5rem;
+  padding: 0 var(--film-pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--warm-black);
+  transition: color var(--transition-fast);
+}
+.film-head.is-night { color: var(--white); }
+.film-head.is-night .film-logo img { filter: invert(1); }
+.film-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+}
+.film-logo img { width: 1.75rem; height: 1.75rem; }
+.film-login {
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-caps);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ---------- Без скрипта: обычная страница ---------- */
+.film-stage {
+  position: relative;
+  padding: 4.5rem var(--film-pad) 0;
+  background: var(--cream);
+}
+.film-night,
+.film-hint,
+.film-bar,
+.film-figure canvas { display: none; }
+.film-figure { width: min(60vw, 18rem); margin: 0 auto; }
+.film-figure img { width: 100%; height: auto; }
+.film-scene { padding: 1.5rem 0; }
+.film-scene--night { margin: 0 calc(-1 * var(--film-pad)); padding: 2rem var(--film-pad); background: var(--warm-black); }
+
+/* ---------- Тексты ---------- */
+.film-scene h1,
+.film-scene h2,
+.film-after h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.film-scene h1 { font-size: clamp(1.9rem, 7.9vw, 2.3rem); }
+.film-scene h2 { font-size: clamp(1.7rem, 7vw, 2.1rem); }
+.film-lead {
+  margin-top: 0.6rem;
+  font-size: var(--text-sm);
+  line-height: 1.32;
+  color: var(--text-muted);
+  max-width: 30rem;
+}
+.film-actions {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.1rem;
+}
+.film-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--gold);
+  color: var(--warm-black);
+  font-size: var(--text-btn);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-radius: 2px;
+}
+.film-btn:hover { background: var(--gold-light); }
+.film-btn:focus-visible,
+.film-link:focus-visible,
+.film-login:focus-visible,
+.film-logo:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
+.film-from { font-size: var(--text-sm); color: var(--text-muted); }
+.film-link {
+  font-size: var(--text-sm);
+  color: var(--warm-black);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+/* Список «Тебе сюда, если»: строки загораются по очереди, пока Лиля опускается */
+.film-list { list-style: none; margin-top: 0.8rem; display: grid; gap: 0.45rem; max-width: 26rem; }
+.film-list li {
+  position: relative;
+  padding-left: 1.4rem;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+.film-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 0.8rem;
+  height: 1px;
+  background: var(--gold);
+}
+
+/* Тёмная сцена: факты программы строками с тонкой линией */
+.film-scene--night { color: var(--white); }
+.film-facts { margin-top: 0.9rem; max-width: 26rem; }
+.film-facts > div {
+  display: grid;
+  grid-template-columns: 8.6rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-top: 1px solid rgba(253, 252, 250, 0.16);
+}
+.film-facts dt {
+  font-size: var(--text-caps);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+.film-facts dd { font-size: var(--text-sm); line-height: 1.25; }
+
+.film-price { margin-top: 0.7rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; }
+.film-price strong { font-size: 2.5rem; font-weight: 500; line-height: 1; }
+.film-price span { font-size: var(--text-xs); color: var(--text-muted); }
+
+/* ---------- Блок после сцены ---------- */
+.film-after {
+  padding: clamp(3rem, 2.5rem + 2.5vw, 4.5rem) var(--film-pad);
+  max-width: 44rem;
+  margin: 0 auto;
+}
+.film-note {
+  font-size: var(--text-caps);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--olive);
+}
+.film-after h2 { margin-top: 0.5rem; font-size: clamp(1.7rem, 7vw, 2.4rem); }
+.film-after p:not(.film-note) { margin: 0.8rem 0 1.2rem; color: var(--text-muted); }
+
+/* ==========================================================
+   Со скриптом: сцена на весь экран
+   ========================================================== */
+.film-on .film { height: 420vh; height: 420svh; }
+.film-on .film-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Тёмная панель: поднимается снизу, потом уходит вверх. Мягкое тёплое пятно за фигурой, чтобы тёмные волосы не терялись. */
+.film-on .film-night {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 85% 48% at 50% 80%, var(--film-night-glow) 0%, var(--warm-black) 78%);
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+}
+
+/* Лиля: стоит на нижнем краю экрана */
+.film-on .film-figure {
+  --fx: -50%;
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 0;
+  width: auto;
+  height: min(56vh, 150vw);
+  height: min(56svh, 150vw);
+  aspect-ratio: 644 / 1152;
+  margin: 0;
+  transform: translateX(var(--fx)) scale(var(--zoom, 1));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.film-on .film-figure img,
+.film-on .film-figure canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.film-on .film.is-live .film-poster { visibility: hidden; }
+
+/* Тексты: все четыре в одной клетке, скрипт показывает нужный */
+.film-on .film-scenes {
+  position: absolute;
+  z-index: 3;
+  top: 4.1rem;
+  left: var(--film-pad);
+  right: var(--film-pad);
+  display: grid;
+  align-items: start;
+}
+.film-on .film-scene {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0;
+  background: none;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+.film-on .film-scene.is-on { pointer-events: auto; }
+.film-on .film-scene:first-child { opacity: 1; }
+
+.film-on .film-list li { opacity: 0.26; transition: opacity 0.45s var(--ease-out); }
+.film-on .film-list li::before { transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.45s var(--ease-out); }
+.film-on .film-list li.is-lit { opacity: 1; }
+.film-on .film-list li.is-lit::before { transform: scaleX(1); }
+
+/* Подсказка у левого края: слово сверху вниз и тонкая линия под ним */
+.film-on .film-hint {
+  display: flex;
+  position: absolute;
+  z-index: 3;
+  left: var(--film-pad);
+  bottom: 1.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  writing-mode: vertical-rl;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.film-on .film-hint::after {
+  content: '';
+  width: 1px;
+  height: 2.25rem;
+  background: var(--gold);
+  transform-origin: 50% 0;
+  animation: film-hint 1.9s var(--ease-out) infinite;
+}
+@keyframes film-hint {
+  0% { transform: scaleY(0); opacity: 1; }
+  70% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+
+/* Пол сцены: тонкая линия, золотом закрашено пройденное */
+.film-on .film-bar {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(166, 149, 133, 0.28);
+}
+.film-on .film-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* Низкий экран телефона: фигура меньше, чтобы тексту хватало места над её головой */
+@media (max-height: 700px) and (max-width: 899px) {
+  .film-on .film-figure { height: min(52vh, 150vw); height: min(52svh, 150vw); }
+}
+@media (max-height: 600px) and (max-width: 899px) {
+  .film-on .film-figure { height: min(46vh, 150vw); height: min(46svh, 150vw); }
+  .film-on .film-scenes { top: 3.6rem; }
+}
+
+/* ---------- Широкий экран: текст слева, Лиля справа ---------- */
+@media (min-width: 900px) {
+  .film-on .film-figure {
+    --fx: 0%;
+    left: auto;
+    right: max(7vw, calc(50% - 34rem));
+    height: 86vh;
+    height: 86svh;
+  }
+  .film-on .film-scenes {
+    top: 50%;
+    left: max(7vw, calc(50% - 36rem));
+    right: auto;
+    width: min(33rem, 42vw);
+    align-items: center;
+    transform: translateY(-50%);
+  }
+  .film-scene h1 { font-size: clamp(2.75rem, 1.6rem + 2.9vw, 4.25rem); font-weight: 300; }
+  .film-scene h2 { font-size: clamp(2.4rem, 1.5rem + 2.2vw, 3.5rem); font-weight: 300; }
+  .film-lead { margin-top: 1.1rem; font-size: var(--text-base); }
+  .film-actions { margin-top: 1.6rem; }
+  .film-list { margin-top: 1.4rem; gap: 0.75rem; }
+  .film-list li, .film-facts dd { font-size: var(--text-base); }
+  .film-facts { margin-top: 1.4rem; }
+  .film-facts > div { grid-template-columns: 11rem 1fr; padding: 0.75rem 0; }
+  .film-price { margin-top: 1.2rem; }
+  .film-price strong { font-size: 3.5rem; }
+  .film-on .film-hint { left: max(7vw, calc(50% - 36rem)); bottom: 2.5rem; }
+  /* тёплое пятно на тёмной панели стоит за фигурой, она здесь справа */
+  .film-on .film-night { background: radial-gradient(ellipse 46% 62% at 73% 72%, var(--film-night-glow) 0%, var(--warm-black) 80%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-on .film-hint::after { animation: none; }
+  .film-on .film-list li, .film-on .film-list li::before { transition: none; }
+}
