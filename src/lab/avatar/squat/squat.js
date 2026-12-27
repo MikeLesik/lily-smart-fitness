@@ -94,7 +94,7 @@
         if (again) one(false);
         else window.setTimeout(function () { fetchFrame(n, true); }, 700);
       };
-      im.src = 'f/' + ('0' + n).slice(-2) + '.webp?v=1' + (again ? '&r=1' : '');
+      im.src = 'f/' + ('0' + n).slice(-2) + '.webp?v=2' + (again ? '&r=1' : '');
     }
     for (var n = 0; n <= LAST; n++) fetchFrame(n, false);
   }
