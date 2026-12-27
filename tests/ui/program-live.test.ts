@@ -330,10 +330,17 @@ describe('стили живого первого экрана', () => {
     expect(css).toMatch(/@media \(max-width: 767px\) \{\s*\.prg-live-offer \.prg-hero-terms,\s*\.prg-live-offer \.prg-hero-lang \{\s*padding-right: 4rem;/);
   });
 
-  it('узкий телефон: золотая кнопка и подсказка помещаются в одну строку', () => {
+  it('узкий телефон: золотая кнопка и строка над ней помещаются в одну строку', () => {
     const narrow = css.slice(css.indexOf('/* Живой первый экран: узкий телефон */'));
     expect(narrow).toMatch(/@media \(max-width: 374px\) \{[^@]*\.prg-live-try \{[^}]*letter-spacing: 0\.06em;/);
-    expect(narrow).toMatch(/@media \(max-width: 374px\) \{[^@]*\.prg-live-hint \{[^}]*font-size: var\(--text-xs\);/);
+    expect(narrow).toMatch(/@media \(max-width: 374px\) \{[^@]*\.prg-live-line \{[^}]*font-size: var\(--text-xs\);/);
+  });
+
+  it('телефон: рядом с названием строки нет и подсказки по технике нет, над кнопками одна строка о программе', () => {
+    const phone = css.slice(css.indexOf('/* Живой первый экран: телефон, одна строка над кнопками */'));
+    expect(phone).toMatch(/@media \(max-width: 767px\) \{\s*\.prg-live-head \.prg-sub,\s*\.prg-live-hint \{\s*display: none;/);
+    // С 768 px наоборот: строка стоит рядом с названием, над кнопками подсказка
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.prg-live-line \{\s*display: none;/);
   });
 });
 

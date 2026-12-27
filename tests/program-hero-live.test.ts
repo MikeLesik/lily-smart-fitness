@@ -109,6 +109,16 @@ describe('живой первый экран: программа с петлёй
     expect(h).toContain(`<p class="prg-live-hint">${LIVE.hint.ru}</p>`);
   });
 
+  it('первая строка из рекламы стоит ещё и над кнопками: на телефоне она там, а не рядом с названием, где её закрывала бы Лиля', async () => {
+    withProgram({ landscape: true, heroLive: LIVE, heroText: { ru: '7 тренировок дома.\nБез зала.', en: '7 home workouts.\nNo gym.' } });
+    const h = hero(await page());
+    const offer = h.match(/<div class="prg-hero-offer prg-live-offer">.*?<div class="prg-actions"/s)![0];
+    expect(offer).toContain('<p class="prg-live-line">7 тренировок дома.</p>');
+    expect(offer).not.toContain('Без зала.');
+    // Рядом с названием строка остаётся целиком: для экранов, где текст стоит сбоку от видео
+    expect(h).toMatch(/<p class="prg-sub">.*7 тренировок дома\..*Без зала\..*<\/p>/s);
+  });
+
   it('без подсказки в каталоге строки подсказки нет', async () => {
     withProgram({ landscape: true, heroLive: { ...LIVE, hint: undefined } });
     expect(hero(await page())).not.toContain('prg-live-hint');

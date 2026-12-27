@@ -311,6 +311,7 @@ function heroLiveSection(cat: CatalogCategory, lang: Lang, live: NonNullable<Cat
   const rise = priceRise(cat);
   const d = fmt(t.liveMin, { n: Math.max(1, Math.round(live.minuteSec / 60)) });
   const hint = loc(live.hint, lang);
+  const firstLine = text.split('\n')[0].trim();
   // Английские субтитры минуты: только английской странице (видео на русском)
   const captions = lang === 'en' && live.captions ? ` data-captions="${esc(live.captions)}"` : '';
   const trial = freeLine(cat, lang);
@@ -322,8 +323,11 @@ function heroLiveSection(cat: CatalogCategory, lang: Lang, live: NonNullable<Cat
     `<source src="${esc(live.loop)}" type="video/mp4">` +
     `</video>` +
     `<button type="button" class="prg-live-tap" data-live-try aria-label="${esc(fmt(t.liveTryAria, { d }))}"></button>` +
-    // Подсказка, кнопки и условия лежат поверх нижней части видео, на любом экране
+    // Строка о программе или подсказка, кнопки и условия лежат поверх нижней части видео, на любом экране.
+    // На телефоне над кнопками первая строка рекламного текста (рядом с названием её закрывала бы Лиля,
+    // когда стоит прямо), с 768 px там подсказка по технике, а текст стоит сбоку от видео: programs.css
     `<div class="prg-hero-offer prg-live-offer">` +
+    (firstLine ? `<p class="prg-live-line">${esc(firstLine)}</p>` : '') +
     (hint ? `<p class="prg-live-hint">${esc(hint)}</p>` : '') +
     `<div class="prg-actions" data-buy-main>` +
     `<button type="button" class="btn-primary prg-live-try" data-live-try>${ICON_PLAY}${esc(fmt(t.liveTry, { d }))}</button>` +
