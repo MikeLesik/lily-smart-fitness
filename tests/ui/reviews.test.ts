@@ -24,7 +24,8 @@ function homeCards(path: string) {
   return [...html.matchAll(/<article class="testimonial-card">([\s\S]*?)<\/article>/g)].map((m) => ({
     photo: m[1].match(/reviews\/(\d+)\.jpg\?v=(\d+)/)!,
     alt: plain(m[1].match(/<img[^>]*alt="([^"]*)"/)![1]),
-    text: plain(m[1].match(/<p class="testimonial-text"[^>]*>([\s\S]*?)<\/p>/)![1]),
+    // у карточки Лили текста нет: слов от её имени сайт не выдумывает
+    text: plain(m[1].match(/<p class="testimonial-text"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''),
     // у одной карточки главной имени нет
     author: plain(m[1].match(/<p class="testimonial-author">([\s\S]*?)<\/p>/)?.[1] ?? ''),
   }));
@@ -37,7 +38,7 @@ describe('отзывы страницы программы совпадают с
     expect(PROGRAM_REVIEWS).toHaveLength(3);
     for (const [lang, path] of [['ru', 'src/index.html'], ['en', 'src/en/index.html']] as const) {
       const cards = homeCards(path);
-      expect(cards).toHaveLength(9);
+      expect(cards).toHaveLength(10);
       for (const r of PROGRAM_REVIEWS) {
         const card = cards.find((c) => c.photo[1] === r.photo);
         expect(card, `${lang} ${r.photo}`).toBeDefined();
@@ -49,19 +50,41 @@ describe('отзывы страницы программы совпадают с
     }
   });
 
+  // 28.12.2026, Михаил: «как первый отзыв вставить Лилю - Лиля, автор проекта» (фото до и после). Текста он не дал:
+  // карточка из фото и подписи, слов от имени Лили сайт не выдумывает.
+  it('первой на главной RU и EN стоит Лиля с фото 10 и подписью «Лиля, автор проекта», без текста и кнопки «Читать полностью»', () => {
+    const ru = homeCards('src/index.html');
+    const en = homeCards('src/en/index.html');
+    for (const cards of [ru, en]) {
+      expect(cards[0].photo[1]).toBe('10');
+      expect(cards[0].text).toBe('');
+    }
+    expect(ru[0].author).toBe('Лиля, автор проекта');
+    expect(en[0].author).toBe('Lily, founder of the project');
+    expect(ru[0].alt).toBe('Лиля: до и после');
+    expect(en[0].alt).toBe('Lily: before and after');
+    for (const path of ['src/index.html', 'src/en/index.html']) {
+      const first = read(path).match(/<article class="testimonial-card">([\s\S]*?)<\/article>/)![1];
+      expect(first).not.toContain('testimonial-more');
+      expect(first).toContain('width="720" height="576"');
+    }
+    for (const name of ['10.jpg', '10.webp']) expect(read(`src/assets/images/reviews/${name}`).length).toBeGreaterThan(1000);
+  });
+
   // 25.12.2026, Михаил: «Добавить как первый отзыв и фото до/после». Имени клиентки он не дал, на карточке его нет.
-  it('первой на главной RU и EN стоит отзыв о диастазе с фото 09, без имени; порядок карточек на двух языках один', () => {
+  // С 28.12.2026 он второй: первой стоит Лиля.
+  it('вторым на главной RU и EN стоит отзыв о диастазе с фото 09, без имени; порядок карточек на двух языках один', () => {
     const ru = homeCards('src/index.html');
     const en = homeCards('src/en/index.html');
     expect(ru.map((c) => c.photo[1])).toEqual(en.map((c) => c.photo[1]));
     for (const cards of [ru, en]) {
-      expect(cards[0].photo[1]).toBe('09');
-      expect(cards[0].author).toBe('');
+      expect(cards[1].photo[1]).toBe('09');
+      expect(cards[1].author).toBe('');
     }
-    expect(ru[0].text).toContain('диастаз в 2,5 см нужно только оперировать');
-    expect(ru[0].text).toContain('Спустя 4 месяца диастаз стал 0,8 см');
-    expect(en[0].text).toContain('2.5 cm');
-    expect(en[0].text).toContain('0.8 cm');
+    expect(ru[1].text).toContain('диастаз в 2,5 см нужно только оперировать');
+    expect(ru[1].text).toContain('Спустя 4 месяца диастаз стал 0,8 см');
+    expect(en[1].text).toContain('2.5 cm');
+    expect(en[1].text).toContain('0.8 cm');
     for (const name of ['09.jpg', '09.webp']) expect(read(`src/assets/images/reviews/${name}`).length).toBeGreaterThan(1000);
   });
 });
