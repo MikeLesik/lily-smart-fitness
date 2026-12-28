@@ -24,8 +24,7 @@ function homeCards(path: string) {
   return [...html.matchAll(/<article class="testimonial-card">([\s\S]*?)<\/article>/g)].map((m) => ({
     photo: m[1].match(/reviews\/(\d+)\.jpg\?v=(\d+)/)!,
     alt: plain(m[1].match(/<img[^>]*alt="([^"]*)"/)![1]),
-    // у карточки Лили текста нет: слов от её имени сайт не выдумывает
-    text: plain(m[1].match(/<p class="testimonial-text"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ''),
+    text: plain(m[1].match(/<p class="testimonial-text"[^>]*>([\s\S]*?)<\/p>/)![1]),
     // у одной карточки главной имени нет
     author: plain(m[1].match(/<p class="testimonial-author">([\s\S]*?)<\/p>/)?.[1] ?? ''),
   }));
@@ -50,23 +49,28 @@ describe('отзывы страницы программы совпадают с
     }
   });
 
-  // 28.12.2026, Михаил: «как первый отзыв вставить Лилю - Лиля, автор проекта» (фото до и после). Текста он не дал:
-  // карточка из фото и подписи, слов от имени Лили сайт не выдумывает.
-  it('первой на главной RU и EN стоит Лиля с фото 10 и подписью «Лиля, автор проекта», без текста и кнопки «Читать полностью»', () => {
+  // 28.12.2026, Михаил: «как первый отзыв вставить Лилю - Лиля, автор проекта» (фото до и после), затем
+  // «набор мышечной массы по собственной методике» и «структура у этой такая как и у остальных»: фото, текст, имя.
+  it('первой на главной RU и EN стоит Лиля: фото 10, текст о своей методике и подпись «Лиля, автор проекта», устроена как остальные карточки', () => {
     const ru = homeCards('src/index.html');
     const en = homeCards('src/en/index.html');
-    for (const cards of [ru, en]) {
-      expect(cards[0].photo[1]).toBe('10');
-      expect(cards[0].text).toBe('');
-    }
+    for (const cards of [ru, en]) expect(cards[0].photo[1]).toBe('10');
+    expect(ru[0].text).toBe('Это мой собственный результат: мышечную массу я набирала по своей методике.');
+    expect(en[0].text).toBe('This is my own result: I built the muscle with my own method.');
     expect(ru[0].author).toBe('Лиля, автор проекта');
     expect(en[0].author).toBe('Lily, founder of the project');
     expect(ru[0].alt).toBe('Лиля: до и после');
     expect(en[0].alt).toBe('Lily: before and after');
+    // Те же части и в том же порядке, что у карточки с именем (Карина, фото 01): фото, текст, кнопка, имя
+    const parts = (html: string) => [...html.matchAll(/<(picture|p|button)[^>]* class="(testimonial-[a-z]+)"/g)].map((m) => m[2]);
     for (const path of ['src/index.html', 'src/en/index.html']) {
-      const first = read(path).match(/<article class="testimonial-card">([\s\S]*?)<\/article>/)![1];
-      expect(first).not.toContain('testimonial-more');
-      expect(first).toContain('width="720" height="576"');
+      const all = [...read(path).matchAll(/<article class="testimonial-card">([\s\S]*?)<\/article>/g)].map((m) => m[1]);
+      const named = all.find((c) => c.includes('reviews/01.jpg'))!;
+      expect(parts(all[0])).toEqual(parts(named));
+      expect(parts(all[0])).toEqual(['testimonial-photo', 'testimonial-text', 'testimonial-more', 'testimonial-author']);
+      expect(all[0]).toContain('<p class="testimonial-text" id="review-10">');
+      expect(all[0]).toContain('aria-controls="review-10"');
+      expect(all[0]).toContain('width="720" height="576"');
     }
     for (const name of ['10.jpg', '10.webp']) expect(read(`src/assets/images/reviews/${name}`).length).toBeGreaterThan(1000);
   });
