@@ -254,6 +254,22 @@
   });
 
   /* -----------------------------------------
+     8б. Лента тарифов открывается на «Интеграции» (карточка «Популярное»)
+     Михаил 28.12.2026: «по умолчанию сделай эту программу». Порядок карточек прежний, «Старт» остаётся слева.
+     Где тарифы стоят сеткой или «Интеграция» и так целиком на экране (планшет), ничего не двигаем.
+     ----------------------------------------- */
+  (function () {
+    var list = document.querySelector('.pricing-list');
+    var featured = list && list.querySelector('.pricing-card--featured');
+    if (!featured || list.scrollWidth <= list.clientWidth + 1) return;
+    var card = featured.getBoundingClientRect();
+    var view = list.getBoundingClientRect();
+    if (card.left >= view.left && card.right <= view.right) return;
+    var pad = parseFloat(window.getComputedStyle(list).paddingLeft) || 0;
+    list.scrollLeft += card.left - view.left - pad;
+  })();
+
+  /* -----------------------------------------
      8a. Длинный текст (отзывы, история в «Обо мне»): свёрнут, кнопка раскрывает целиком
      -----------------------------------------
      Кнопка [data-more] управляет текстом из aria-controls. Число строк задаёт CSS

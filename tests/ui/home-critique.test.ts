@@ -86,8 +86,8 @@ describe('первый экран на телефоне', () => {
   });
 
   it('надзаголовок переносится после точки: «тренер» не остаётся один на второй строке', () => {
-    expect(RU).toContain('<p class="hero-eyebrow">Нутрициолог · персональный&nbsp;тренер</p>');
-    expect(EN).toContain('<p class="hero-eyebrow">Nutritionist · personal&nbsp;trainer</p>');
+    expect(RU).toMatch(/<p class="hero-eyebrow[^"]*">Нутрициолог · персональный&nbsp;тренер<\/p>/);
+    expect(EN).toMatch(/<p class="hero-eyebrow[^"]*">Nutritionist · personal&nbsp;trainer<\/p>/);
   });
 
   it('на телефоне подзаголовок идёт полным белым: на светлом окне в кадре он читается; на десктопе как был', () => {
