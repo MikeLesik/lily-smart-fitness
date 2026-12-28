@@ -626,6 +626,8 @@ describe('пришла за бесплатной тренировкой: её в
     expect(text(card.querySelector('.btn-primary'))).toBe('Смотреть');
     const img = card.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/assets/images/programs/free/02-480.jpg');
+    // первая карточка экрана: обложка грузится сразу, не «по мере прокрутки»
+    expect(img.getAttribute('loading')).toBe('eager');
     expect(card.className).toBe('cab-continue cab-continue--video');
     // Раздел с уроком остаётся ниже, строкой
     expect($$('a.cab-row').map((a) => a.getAttribute('href'))).toContain('#/c/free');
