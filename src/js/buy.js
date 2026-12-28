@@ -28,6 +28,10 @@
       // «Доступ 2 месяца» и сумма без этих слов читались как подписка
       once: 'Одна оплата, без подписки',
       note: 'Доступ откроется сразу после оплаты.',
+      // Разбор 28.12.2026: в окне не было сказано, кто принимает оплату, и не было выхода «спросить»
+      secure: 'Оплату принимает Stripe: карта, Apple Pay, Google Pay.',
+      ask: 'Вопрос перед оплатой',
+      askUrl: 'https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F%21%20%D0%A3%20%D0%BC%D0%B5%D0%BD%D1%8F%20%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81.',
       // Гостья платит кошельком без ввода email: говорим, на какую почту придёт доступ
       noteWallet: {
         apple: 'Доступ откроется сразу после оплаты, на почту из Apple Pay.',
@@ -49,6 +53,7 @@
       ownedTitle: 'Программа уже в твоём кабинете',
       errors: {
         invalid_email: 'Проверь email: кажется, в нём опечатка.',
+        empty_email: 'Введи email: на него придёт доступ.',
         already_owned: 'Эта программа уже есть в твоём кабинете.',
         rate_limited: 'Слишком много попыток. Попробуй через час.',
         payments_unavailable: 'Оплата временно недоступна. Напиши Лиле в Telegram: @LilyLesik.',
@@ -69,6 +74,9 @@
       total: 'Total',
       once: 'One payment, no subscription',
       note: 'Access opens right after payment.',
+      secure: 'Payment is handled by Stripe: card, Apple Pay, Google Pay.',
+      ask: 'Ask before you pay',
+      askUrl: 'https://t.me/LilyLesik?text=Hi%20Lily%21%20I%20have%20a%20question.',
       noteWallet: {
         apple: 'Access opens right after payment, on the email from Apple Pay.',
         google: 'Access opens right after payment, on the email from Google Pay.',
@@ -89,6 +97,7 @@
       ownedTitle: 'This program is in your account',
       errors: {
         invalid_email: 'Please check your email address.',
+        empty_email: 'Enter your email: access will open for it.',
         already_owned: 'This program is already in your account.',
         rate_limited: 'Too many attempts. Please try again in an hour.',
         payments_unavailable: 'Payment is temporarily unavailable. Message Lily on Telegram: @LilyLesik.',
@@ -658,6 +667,8 @@
           '<p class="buy-error" id="buy-error" role="alert" hidden></p>' +
           '<button type="submit" class="btn-primary buy-submit"></button>' +
           '<p class="buy-note"></p>' +
+          // Без скрипта чата это обычная ссылка на Telegram Лили; с ним нажатие открывает окно «Задать вопрос»
+          '<p class="buy-secure" data-buy-secure>' + T.secure + ' <a href="' + T.askUrl + '" target="_blank" rel="noopener" data-ask data-buy-ask>' + T.ask + '</a></p>' +
         '</div>' +
       '</form>';
     document.body.appendChild(dialog);
@@ -665,6 +676,8 @@
     // inert убирает его из обхода клавишей Tab и из чтения с экрана.
     dialog.addEventListener('close', function () { if (CAN_WARM) dialog.inert = true; });
     dialog.querySelector('[data-buy-close]').addEventListener('click', close);
+    // Окно покупки открыто поверх всего (верхний слой браузера): чат под ним не виден, поэтому сначала закрываем окно
+    dialog.querySelector('[data-buy-ask]').addEventListener('click', close);
     dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
     dialog.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -769,6 +782,11 @@
     note.hidden = !canPay || emailOn;
     // Гостья с кнопкой кошелька: доступ придёт на почту из кошелька
     note.textContent = ready && !c.loggedIn ? walletNote(w) : T.note;
+
+    q('[data-buy-secure]').hidden = !canPay;
+    var ask = q('[data-buy-ask]');
+    if (c.info.title) ask.setAttribute('data-ask-title', c.info.title);
+    else ask.removeAttribute('data-ask-title');
   }
 
   // Режим отладки (?walletdebug=1 в адресе, до конца вкладки): под окном строка с временем подготовки кошелька.
@@ -873,7 +891,7 @@
     }
     var email = c.loggedIn ? '' : q('#buy-email').value.trim();
     if (!c.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      c.error = 'invalid_email';
+      c.error = email ? 'invalid_email' : 'empty_email';
       render();
       q('#buy-email').focus();
       return;

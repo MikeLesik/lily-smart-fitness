@@ -144,13 +144,29 @@
         прячется, пока открыто меню
      ----------------------------------------- */
   var stickyCta = document.querySelector('.sticky-cta');
+  // Блоки со своей главной кнопкой (data-sticky-off: программы, бесплатный урок, сопровождение). Пока такой блок
+  // стоит под панелью, она прячется: иначе закрывает «Купить» на карточке и кнопку тарифа (разбор главной 28.12.2026).
+  var stickyOff = document.querySelectorAll('[data-sticky-off]');
+
+  function ownButtonUnderPanel() {
+    var line = window.innerHeight - 32; // середина панели, её высота 64 px
+    for (var i = 0; i < stickyOff.length; i++) {
+      var box = stickyOff[i].getBoundingClientRect();
+      if (box.top < line && box.bottom > line) return true;
+    }
+    return false;
+  }
 
   function handleStickyCta() {
     if (!stickyCta || !hero) return;
     var heroBottom = hero.offsetTop + hero.offsetHeight;
     var isMenuOpen = burger && burger.classList.contains('open');
-    var isVisible = window.scrollY > heroBottom - 80 && !isMenuOpen;
+    var past = window.scrollY > heroBottom - 80 && !isMenuOpen;
+    // is-parked: панель убрана ради кнопки блока; кнопка чата при этом остаётся маленькой (css/chat.css)
+    var parked = past && ownButtonUnderPanel();
+    var isVisible = past && !parked;
     stickyCta.classList.toggle('visible', isVisible);
+    stickyCta.classList.toggle('is-parked', parked);
     stickyCta.setAttribute('aria-hidden', String(!isVisible));
     stickyCta.inert = !isVisible;
   }

@@ -257,6 +257,32 @@
   color: var(--gold-light);
 }
 
+/* Телефон: ссылка под кнопкой стоит от левого края, как весь текст первого экрана. По центру её конец
+   закрывала кнопка чата в углу (360 px). Плотное затемнение держится до конца подзаголовка, а не до трети высоты. */
+@media (max-width: 767.98px) {
+  .hero--home .hero-link {
+    align-self: flex-start;
+    justify-content: flex-start;
+  }
+
+  /* полный белый: строка идёт по светлому окну в кадре видео */
+  .hero--home .hero-subtitle {
+    color: var(--white);
+  }
+
+  .hero--home .hero-media::after {
+    background: linear-gradient(
+      to bottom,
+      rgba(26, 23, 20, 0.92) 0%,
+      rgba(26, 23, 20, 0.8) max(34%, 19rem),
+      rgba(26, 23, 20, 0.28) max(54%, 25rem),
+      rgba(26, 23, 20, 0.22) max(66%, 26rem),
+      rgba(26, 23, 20, 0.82) 84%,
+      rgba(26, 23, 20, 0.94) 100%
+    );
+  }
+}
+
 /* --- Планшет и десктоп: видео карточкой слева, текст справа --- */
 @media (min-width: 768px) {
   .hero--home {

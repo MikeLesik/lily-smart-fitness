@@ -987,6 +987,18 @@ body:has(.cab-player) .chat-launcher {
   body:has(.prg-sticky.is-shown) .chat-launcher {
     bottom: calc(0.6875rem + env(safe-area-inset-bottom, 0px));
   }
+
+  /* Панель главной убрана ради кнопки блока (.is-parked, js/main.js): кнопка чата остаётся маленькой и на той же
+     высоте, чтобы не лечь на «Купить» и на кнопку тарифа */
+  body:has(.sticky-cta.is-parked) .chat-launcher {
+    width: 3rem;
+    height: 3rem;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.sticky-cta.is-parked) .chat-launcher img {
+    width: 1.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
