@@ -4,7 +4,8 @@ import { onRequestPost as leads } from '../functions/api/leads';
 import { onRequestPost as requestCode } from '../functions/api/auth/request-code';
 import { onRequestPost as verifyCode } from '../functions/api/auth/verify-code';
 import { saveLoginCode } from '../server/auth';
-import { call, freshEmail, freshIp } from './helpers';
+import { onRequestGet as meRoute } from '../functions/api/me';
+import { call, freshEmail, freshIp, loginAs } from './helpers';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -177,5 +178,19 @@ describe('язык писем и пользователя', () => {
     await saveLoginCode(env, email, '123456');
     await call(verifyCode, { body: { email, code: '123456', locale: 'en' } });
     expect((await userRow(email))!.locale).toBe('en');
+  });
+});
+
+describe('GET /api/me: за каким бесплатным видео пришла (user.leadVideo, 28.12.2026)', () => {
+  const leadVideoOf = async (cookie: string) => ((await (await call(meRoute, { path: '/api/me', cookie })).json()) as { user: { leadVideo?: unknown } }).user.leadVideo;
+
+  it('заявка со страницы тренировки: кабинет получает id её видео', async () => {
+    const email = freshEmail('lead-me');
+    await call(leads, { body: { email, consent: true, video: 'free-01' } });
+    expect(await leadVideoOf((await loginAs(email)).cookie)).toBe('free-01');
+  });
+
+  it('вошла без заявки на видео: null', async () => {
+    expect(await leadVideoOf((await loginAs(freshEmail('plain-me'))).cookie)).toBeNull();
   });
 });

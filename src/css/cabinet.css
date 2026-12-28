@@ -515,6 +515,20 @@ html {
   transform: translateX(0);
 }
 
+/* Карточка её бесплатной тренировки (пришла со страницы /free/<slug>/, с 28.12.2026): обложка самого видео.
+   Горизонтальное видео: обложка 16:9 во всю ширину карточки, название и кнопка под ней. */
+.cab-continue--video {
+  grid-template-columns: 4.25rem 1fr;
+}
+
+.cab-continue--video:has(.cab-video-cover--wide) {
+  grid-template-columns: 1fr;
+}
+
+.cab-continue--video .cab-video-cover--wide {
+  width: 100%;
+}
+
 /* --- Строки программ --- */
 .cab-row {
   display: grid;
@@ -1028,6 +1042,14 @@ a.cab-video:hover .cab-video-title {
     grid-column: auto;
     width: auto;
     min-width: 12rem;
+  }
+
+  .cab-continue--video {
+    grid-template-columns: 4.25rem 1fr auto;
+  }
+
+  .cab-continue--video:has(.cab-video-cover--wide) {
+    grid-template-columns: 15rem 1fr auto;
   }
 
   .cab-locked,
