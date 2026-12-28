@@ -20,6 +20,7 @@ import { recipeGroups, recipePhoto, recipes, recipesInGroup, type Recipe } from 
 import { SMALL_STYLE, TEXT_STYLE, buttonRow, formatDate, helpRow, letterShell, row, sendLetter, titleRow } from './email';
 import { accessText, dayMonth, duration, fmt, formatPrice, loc, plural, priceWithRise, STRINGS, TELEGRAM } from './pages/i18n';
 import { esc } from './pages/html';
+import { linkAllowed, linkMaker } from './login-link';
 
 /**
  * Письма-цепочки (декабрь 2026, этап B1 плана docs/PLAN-DEC-2026.md).
@@ -136,6 +137,34 @@ const RECIPE_FROM_WEEK = 3;
 const LEAD_WINDOW = 3 * DAY;
 const LEAD_FIRST = DAY;
 /**
+ * Напоминание в день заявки (28.12.2026, решение Михаила «Письмо с кнопкой»): пришла за бесплатной тренировкой и не
+ * запустила её. Первое письмо (lead-1-workout) уходит не через сутки, а в тот же вечер: не раньше чем через три часа
+ * после заявки и только с 18:00 до 21:00 по Мадриду; не успело в этот вечер, уходит со следующего утра, с 9:00.
+ * Через сутки после заявки действует обычное правило первого письма. Запустившей тренировку всё как раньше.
+ * Зачем: из трёх заявок, открывших страницу тренировки, запуск не нажала ни одна, а первое письмо приходило через сутки.
+ */
+const EARLY_AFTER = 3 * 3600;
+const EVENING_FROM = 18;
+const EVENING_TO = 21;
+const MORNING_FROM = 9;
+
+const MADRID = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' });
+
+/** День («2027-01-10») и час по времени Мадрида. */
+function madridTime(sec: number): { date: string; hour: number } {
+  const parts = MADRID.formatToParts(new Date(sec * 1000));
+  const get = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) };
+}
+
+/** Можно ли сейчас отправить напоминание в день заявки: вечер того же дня или любое время с 9:00 до 21:00 следующих дней. */
+function earlyHour(anchor: number, now: number): boolean {
+  if (now < anchor + EARLY_AFTER) return false;
+  const at = madridTime(now);
+  if (at.hour >= EVENING_TO) return false;
+  return at.hour >= EVENING_FROM || (at.hour >= MORNING_FROM && at.date > madridTime(anchor).date);
+}
+/**
  * Письмо о повышении цены: окно открывается за 2 дня и 14 часов до конца последнего дня старой цены, то есть утром
  * (около 10:00 по Мадриду) за три дня до повышения: «до 10 января» = утро 8 января.
  */
@@ -185,6 +214,11 @@ interface LetterText {
   also?: LinkLine;
   /** Строка о программе перед кнопкой; стоит, только когда программу сейчас можно купить (подстановка slug). */
   offer?: LinkLine;
+  /**
+   * Абзац о том, как войти (подстановка {signIn} в paragraphs): code, когда ссылки письма ведут в кабинет как есть
+   * и войти нужно по коду; link, когда кнопка письма сама входит без кода (server/login-link.ts).
+   */
+  signIn?: { code: string; link: string };
 }
 
 /** Строка со ссылкой перед кнопкой письма: текст, слова ссылки и адрес на сайте (в них работают подстановки письма). */
@@ -209,6 +243,8 @@ interface CommonText {
   recipeVideo: string;
   /** Напоминание о бесплатном видео тем, кто оставил почту и ни разу не вошёл по коду: строка со ссылкой перед кнопкой. */
   unopened: LinkLine;
+  /** То же напоминание, когда ссылка письма сама входит без кода (server/login-link.ts). */
+  unopenedOneTap: LinkLine;
   /** О программе, которая «Скоро» ({program}): конец оговорки в письме о программе у пришедших за уроком. */
   soonProgram: LinkLine;
 }
@@ -645,7 +681,8 @@ async function leadCandidates(env: Env, now: number, assumed?: Assumed): Promise
   const lastEnd = (Math.max(order.length, 1) + RECIPE_FROM_WEEK - 1) * WEEK + LEAD_WINDOW;
   const anchor = 'MAX(f.free_at, COALESCE(u.consent_at, 0))';
   const { results } = await env.DB.prepare(
-    `SELECT ${USER_COLS}, u.lead_video, u.verified_at, ${anchor} AS anchor
+    `SELECT ${USER_COLS}, u.lead_video, u.verified_at, ${anchor} AS anchor,
+       EXISTS (SELECT 1 FROM progress p WHERE p.user_id = u.id AND p.video_id = u.lead_video) AS started
      FROM users u
      JOIN (SELECT user_id, MIN(created_at) AS free_at FROM entitlements
            WHERE scope = ?2 AND source = 'free' AND status = 'active' GROUP BY user_id) f ON f.user_id = u.id
@@ -653,11 +690,11 @@ async function leadCandidates(env: Env, now: number, assumed?: Assumed): Promise
        AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
        AND NOT EXISTS (SELECT 1 FROM entitlements x WHERE x.user_id = u.id AND x.source IN ('stripe', 'manual'))
        AND ${NOT_RECENT}
-       AND ${anchor} <= ?1 - ${LEAD_FIRST}
+       AND ${anchor} <= ?1 - ${EARLY_AFTER}
        AND ${anchor} > ?1 - ?3`,
   )
     .bind(now, free.slug, lastEnd)
-    .all<UserCols & { anchor: number; lead_video: string | null; verified_at: number | null }>();
+    .all<UserCols & { anchor: number; lead_video: string | null; verified_at: number | null; started: number }>();
 
   const out: Candidate[] = [];
   for (const r of results) {
@@ -686,6 +723,11 @@ async function leadCandidates(env: Env, now: number, assumed?: Assumed): Promise
       const key = recipe && `lead-recipe:${recipe.slug}`;
       if (key && !sent.has(key)) out.push(candidate(r, 'lead-recipe', key, end, { ...recipeVars(recipe, program, l), ...extra }));
     };
+
+    // Напоминание в день заявки: тренировку не запустила, первое письмо о ней уходит уже вечером (см. EARLY_AFTER)
+    if (workout && !r.started && now < r.anchor + LEAD_FIRST && !sent.has('lead-1-workout') && !sent.has('lead-1') && earlyHour(r.anchor, now)) {
+      out.push(candidate(r, 'lead-1-workout', 'lead-1-workout', r.anchor + LEAD_FIRST + LEAD_WINDOW, leadVars('lead-1-workout', workout, program, l)));
+    }
 
     for (const slot of LEAD_WEEK) {
       const start = r.anchor + slot.day * DAY;
@@ -989,7 +1031,9 @@ export async function runEmailChains(env: Env, origin: string, now: number = now
     }
     try {
       const unsub = await unsubscribeUrl(env, origin, { id: d.userId, locale: d.locale });
-      const resendId = await sendLetter(env, d.email, renderLetter(d.letter, d.locale, d.vars, origin, unsub), unsub);
+      // Учётке без покупок ссылки письма в кабинет входят сами, без кода (server/login-link.ts); купившей и админу как раньше
+      const login = (await linkAllowed(env, { id: d.userId, email: d.email })) ? await linkMaker(env, origin, d.userId, now) : undefined;
+      const resendId = await sendLetter(env, d.email, renderLetter(d.letter, d.locale, d.vars, origin, unsub, login), unsub);
       sent += 1;
       // Номер письма в Resend: по нему придёт сообщение о доставке. Не записался: письмо всё равно ушло.
       if (resendId) {
@@ -1023,17 +1067,37 @@ function withUtm(url: string, letter: LetterKey): string {
 // Единственная строка письма системным шрифтом: 12 px у Cormorant не прочесть, а ссылка обязана быть видна.
 const UNSUB_STYLE = 'padding-top:16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#746A61;';
 
-/** Тема, текст и HTML письма. Вёрстка как у «Доступ открыт» (server/email.ts). Неизвестная подстановка остаётся как есть. */
-export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Record<string, string>, origin: string, unsubscribeUrl: string): Rendered {
+/** Адрес кабинета (RU и EN): только такие ссылки письма входят без кода, страницы сайта открыты и так. */
+const CABINET_PATH = /^\/(?:en\/)?account\//;
+
+/**
+ * Тема, текст и HTML письма. Вёрстка как у «Доступ открыт» (server/email.ts). Неизвестная подстановка остаётся как есть.
+ * login: ссылка входа без кода для этой получательницы (server/login-link.ts); с ней ссылки письма в кабинет входят
+ * сами, а письмо говорит о кнопке, а не о коде. Без неё (купившая, админ, пробное письмо) всё как раньше.
+ */
+export function renderLetter(
+  letter: LetterKey,
+  locale: 'ru' | 'en',
+  given: Record<string, string>,
+  origin: string,
+  unsubscribeUrl: string,
+  login?: (next: string) => string,
+): Rendered {
   const t = TEXTS[letter][locale];
   const c = TEXTS._common[locale];
+  const vars = t.signIn ? { ...given, signIn: login ? t.signIn.link : t.signIn.code } : given;
   const fill = (s: string) => s.replace(/\{(\w+)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m));
+  /** Ссылка на свой сайт с метками письма: в кабинет через вход без кода, если он есть. */
+  const site = (path: string) => {
+    const tagged = withUtm(path, letter);
+    return login && CABINET_PATH.test(path) ? login(tagged) : `${origin}${tagged}`;
+  };
   const subject = fill(t.subject);
   const preheader = fill(t.preheader ?? '');
   // Пустая подстановка в конце абзаца (у видео нет описания, в русском письме нет строки о языке) не оставляет пробел
   // Абзац, который целиком состоит из пустой подстановки (строка о программе, когда купить нечего), пропадает
   const paragraphs = t.paragraphs.map((p) => fill(p).trim()).filter(Boolean);
-  const href = withUtm(`${origin}${fill(t.button.href)}`, letter);
+  const href = site(fill(t.button.href));
   const image = t.imageAfter ? vars.image : '';
   if (t.style === 'personal') return personalLetter(locale, subject, paragraphs, { text: t.button.text, href }, [t.signature ?? '', t.sentFrom ?? ''], c.unsubscribe, unsubscribeUrl);
 
@@ -1041,8 +1105,8 @@ export function renderLetter(letter: LetterKey, locale: 'ru' | 'en', vars: Recor
   // вошедшей в письме с рецептом программа (подстановка programSlug).
   // Не вошедшей по коду (подстановка unopened) письмо начинается с напоминания о её бесплатном видео, а программу
   // рецепт ей не называет: двух зовущих строк разом письмо не несёт. У письма со своей второй ссылкой напоминания нет.
-  const link = (x: LinkLine) => ({ text: fill(x.text).trim(), link: fill(x.link), href: withUtm(`${origin}${fill(x.href)}`, letter) });
-  const first = (vars.unopened && !t.also ? [c.unopened] : []).map(link);
+  const link = (x: LinkLine) => ({ text: fill(x.text).trim(), link: fill(x.link), href: site(fill(x.href)) });
+  const first = (vars.unopened && !t.also ? [login ? c.unopenedOneTap : c.unopened] : []).map(link);
   const also = [
     ...(t.also ? [t.also] : []),
     ...(t.offer && vars.slug ? [t.offer] : []),

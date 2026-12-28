@@ -20,6 +20,11 @@
         "link": "открыть видео",
         "href": "/account/#/v/{freeVideoId}"
       },
+      "unopenedOneTap": {
+        "text": "Твоё бесплатное видео «{freeTitle}» ({freeLength}) ещё не открыто. По ссылке оно откроется сразу, без кода:",
+        "link": "открыть видео",
+        "href": "/account/#/v/{freeVideoId}"
+      },
       "soonProgram": {
         "text": "Программа «{soon}» скоро откроется:",
         "link": "оставить почту",
@@ -45,6 +50,11 @@
         "link": "open the video",
         "href": "/en/account/#/v/{freeVideoId}"
       },
+      "unopenedOneTap": {
+        "text": "Your free video “{freeTitle}” ({freeLength}) is still waiting. This link opens it right away, no code needed:",
+        "link": "open the video",
+        "href": "/en/account/#/v/{freeVideoId}"
+      },
       "soonProgram": {
         "text": "“{soon}” opens soon:",
         "link": "leave your email",
@@ -59,8 +69,12 @@
       "paragraphs": [
         "Ты оставила почту на lily.coach, и бесплатный урок «{lesson}» уже ждёт тебя в личном кабинете.",
         "В уроке Лиля объясняет, почему так происходит и что с этим делать. Пока смотришь, отметь для себя, что из этого похоже на твою историю: так проще понять, с чего начинать.",
-        "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен."
+        "{signIn}"
       ],
+      "signIn": {
+        "code": "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен.",
+        "link": "Кнопка ниже откроет урок сразу, без кода. Она работает 7 дней; потом войти можно по своей почте: мы пришлём код."
+      },
       "button": {
         "text": "Открыть урок",
         "href": "/account/"
@@ -72,8 +86,12 @@
       "paragraphs": [
         "You left your email on lily.coach, and the free lesson “{lesson}” is waiting for you in your account.",
         "In the lesson Lily explains why this happens and what to do about it. While you watch, notice what sounds like your own story: it makes it easier to see where to start.",
-        "You can sign in from any device: enter your email and we will send you a code. No password needed. The lesson is in Russian with English subtitles."
+        "{signIn} The lesson is in Russian with English subtitles."
       ],
+      "signIn": {
+        "code": "You can sign in from any device: enter your email and we will send you a code. No password needed.",
+        "link": "The button below opens the lesson right away, no code needed. It works for 7 days; after that, sign in with your email and we will send you a code."
+      },
       "button": {
         "text": "Open the lesson",
         "href": "/en/account/"
@@ -88,8 +106,12 @@
         "Ты оставила почту на lily.coach, и бесплатное видео «{workout}» уже ждёт тебя в личном кабинете.",
         "Тренировка занимает {length}. {about}",
         "Что понадобится: {equipment}.",
-        "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен."
+        "{signIn}"
       ],
+      "signIn": {
+        "code": "Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен.",
+        "link": "Кнопка ниже откроет тренировку сразу, без кода. Она работает 7 дней; потом войти можно по своей почте: мы пришлём код."
+      },
       "button": {
         "text": "Открыть тренировку",
         "href": "/account/#/v/{videoId}"
@@ -102,8 +124,12 @@
         "You left your email on lily.coach, and the free video “{workout}” is waiting for you in your account.",
         "It takes {length}. {about}",
         "What you need: {equipment}.",
-        "You can sign in from any device: enter your email and we will send you a code. No password needed. {language}"
+        "{signIn} {language}"
       ],
+      "signIn": {
+        "code": "You can sign in from any device: enter your email and we will send you a code. No password needed.",
+        "link": "The button below opens the workout right away, no code needed. It works for 7 days; after that, sign in with your email and we will send you a code."
+      },
       "button": {
         "text": "Open the workout",
         "href": "/en/account/#/v/{videoId}"

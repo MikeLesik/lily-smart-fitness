@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import emails from '../content/emails.json';
 import { onRequestGet as health } from '../functions/api/health';
+import { onRequestGet as loginByLink } from '../functions/api/auth/link';
 import {
   LETTERS,
   chainsEnabled,
@@ -164,6 +165,13 @@ const weekOne = (first = 'lead-1', story = 'lead-2', firstAt = T0 + 25 * HOUR): 
   'lead-4': T0 + 313 * HOUR,
 });
 
+/**
+ * Ссылки входа без кода (с 28.12.2026 ими идут ссылки в кабинет в письмах заявке) заменяет адресом, на который они
+ * ведут: так проверки «куда ведёт кнопка» читаются как раньше. Саму ссылку входа сверяют тесты в конце файла.
+ */
+const direct = (text: string) =>
+  text.replace(/https:\/\/lily\.coach\/api\/auth\/link\?u=[^&\s"]+&e=\d+&t=[0-9a-f]{32}&next=([^\s"<]+)/g, (_m, next: string) => ORIGIN + decodeURIComponent(next));
+
 const subjectOf = (letter: LetterKey, locale: 'ru' | 'en' = 'ru') =>
   renderLetter(letter, locale, sampleVars(letter, locale), ORIGIN, `${ORIGIN}/unsubscribe/?u=x&t=y`).subject;
 
@@ -217,7 +225,7 @@ describe('письма после бесплатной тренировки (lea
     expect(sent[0].text).toContain('5\u00a0мин');
     expect(sent[0].text).toContain('стена для опоры');
     // Кнопка ведёт сразу на тренировку в кабинете; метка письма стоит до решётки
-    expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
+    expect(direct(sent[0].text)).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
     // Пятый день: письмо о программе; седьмой: история Лили без ссылки на статью о животе после родов
     expect(sent[2].subject).toBe(subjectOf('lead-3'));
     expect(sent[3].subject).toBe(subjectOf('lead-2'));
@@ -232,7 +240,7 @@ describe('письма после бесплатной тренировки (lea
     expect(sent[0].subject).toBe('Your free workout is waiting in your account');
     expect(sent[0].text).toContain('“Glutes workout”');
     expect(sent[0].text).toContain('English subtitles');
-    expect(sent[0].text).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
+    expect(direct(sent[0].text)).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02`);
   });
 
   it('у тренировки нет английских субтитров: английское письмо о них не говорит', async () => {
@@ -304,7 +312,7 @@ describe('письма после бесплатного урока (lead-*)', (
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toEqual([u.email]);
     expect(sent[0].subject).toBe(subjectOf('lead-1'));
-    expect(sent[0].text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
+    expect(direct(sent[0].text)).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
     expect(Object.keys(await logged(u.id))).toEqual(['lead-1']);
   });
 
@@ -364,7 +372,7 @@ describe('письма после бесплатного урока (lead-*)', (
     const inside = await lead(T0);
     for (let h = 1; h <= 22 * 24; h += 12) await run(T0 + h * HOUR);
     const lesson = fixture.categories.find((c) => c.free)!.videos[0];
-    const reminder = `Твоё бесплатное видео «${lesson.title.ru}» (${duration(lesson.durationSec ?? 0, 'ru')}) ещё не открыто. Войди по своей почте, на неё придёт код: `;
+    const reminder = `Твоё бесплатное видео «${lesson.title.ru}» (${duration(lesson.durationSec ?? 0, 'ru')}) ещё не открыто. По ссылке оно откроется сразу, без кода: `;
     const recipes = recipeOrder();
     const reminded = sent.filter((x) => x.to[0] === out.email && x.text.includes(reminder)).map((x) => x.subject);
     // первое письмо само ведёт к видео, у письма с историей своя строка («по-прежнему ждёт»)
@@ -377,8 +385,8 @@ describe('письма после бесплатного урока (lead-*)', (
     ]);
     const about = sent.find((x) => x.to[0] === out.email && x.subject === subjectOf('lead-3'))!;
     // напоминание стоит первой строкой письма и ведёт прямо к видео
-    expect(about.text.startsWith(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3#/v/${lesson.id}\n\n`)).toBe(true);
-    expect(about.html.replace(/\u00a0/g, ' ')).toContain('на неё придёт код: <a class="lm-link" href="');
+    expect(direct(about.text).startsWith(`${reminder}${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-3#/v/${lesson.id}\n\n`)).toBe(true);
+    expect(about.html.replace(/\u00a0/g, ' ')).toContain('без кода: <a class="lm-link" href="');
     // рецепт третьей недели пришёл, но уже без напоминания
     expect(sent.some((x) => x.to[0] === out.email && x.subject === `Рецепт от Лили: ${recipes[1].title.ru}`)).toBe(true);
     expect(sent.filter((x) => x.to[0] === inside.email && x.text.includes(reminder))).toEqual([]);
@@ -798,7 +806,7 @@ describe('язык, подвал, тексты', () => {
     await run(T0 + DAY + 60);
     expect(sent).toHaveLength(1);
     expect(sent[0].subject).toBe(subjectOf('lead-1', 'en'));
-    expect(sent[0].text).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
+    expect(direct(sent[0].text)).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
     const page = await unsubscribeUrl({ ...(env as unknown as Env) }, ORIGIN, { id: u.id, locale: 'en' });
     expect(page).toMatch(new RegExp(`^${ORIGIN}/en/unsubscribe/\\?u=${u.id}&t=[0-9a-f]{32}$`));
     expect(sent[0].text).toContain(page);
@@ -1014,7 +1022,7 @@ describe('письмо о самой тренировке (lead-workout-tips)', 
     expect(tips.text).toContain('Стопа держит четыре точки опоры.');
     expect(tips.text).toContain('Возвращаясь, дави в стопу.');
     expect(tips.text).toContain('Это упражнение из первой тренировки программы.');
-    expect(tips.text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
+    expect(direct(tips.text)).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
     expect(tips.text).toContain(`${ORIGIN}/programs/${leadProgram()!.slug}/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips`);
     // цены в письме о тренировке нет: она в письме о программе на пятый день
     expect(tips.text).not.toContain('€');
@@ -1078,7 +1086,7 @@ describe('письмо о самой тренировке (lead-workout-tips)', 
     expect(sent[1].subject).toBe('Glutes workout: what to watch when you repeat it');
     expect(sent[1].text).toContain('The foot keeps four support points.');
     expect(sent[1].text).toContain('This exercise is from the first workout of the program.');
-    expect(sent[1].text).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
+    expect(direct(sent[1].text)).toContain(`${ORIGIN}/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-workout-tips#/v/free-02`);
   });
 
   it('купить сейчас нечего: письмо уходит без строки о программе', async () => {
@@ -1111,5 +1119,145 @@ describe('письмо о программе на пятый день (lead-3): 
     const en = sent.find((s) => s.subject === subjectOf('lead-3', 'en'))!;
     expect(ru.text).toContain(`стоит ${priceWithRise(program, 'ru')}, ${accessText(program, 'ru')}.`);
     expect(en.text).toContain(`costs ${priceWithRise(program, 'en')}, ${accessText(program, 'en')}.`);
+  });
+});
+
+describe('вход без кода из писем заявке (28.12.2026)', () => {
+  const linkIn = (text: string) => new URL(/https:\/\/lily\.coach\/api\/auth\/link\?[^\s"<]+/.exec(text)![0]);
+
+  it('кнопка письма о тренировке входит без кода и ведёт прямо на видео', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await workoutLead(T0, { verified: false });
+    await progress(u.id, 'free-02');
+    await run(T0 + DAY + 60);
+    expect(sent[0].subject).toBe('Твоя бесплатная тренировка ждёт в кабинете');
+    const url = linkIn(sent[0].text);
+    expect(url.searchParams.get('u')).toBe(u.id);
+    expect(url.searchParams.get('next')).toBe('/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02');
+    // та же ссылка стоит на кнопке
+    expect(sent[0].html).toContain(`class="lm-btn" href="${url.toString().replace(/&/g, '&amp;')}"`);
+    // письмо говорит о кнопке, а не о коде
+    expect(sent[0].text).toContain('без кода');
+    expect(sent[0].text).toContain('7 дней');
+    expect(sent[0].text).not.toContain('Пароль не нужен');
+
+    const res = await call(loginByLink, { path: url.pathname + url.search });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('https://cabinet.lily-smart-fitness.pages.dev/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02');
+    expect(res.headers.get('set-cookie')).toContain('lily_session=');
+  });
+
+  it('английское письмо ведёт в английский кабинет', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(T0, { locale: 'en' });
+    await run(T0 + DAY + 60);
+    expect(linkIn(sent[0].text).searchParams.get('next')).toBe('/en/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1-workout#/v/free-02');
+    expect(sent[0].text).toContain('no code needed');
+    expect(sent[0].text).toContain('7 days');
+  });
+
+  it('напоминание не вошедшей говорит о ссылке без кода и ведёт по ней', async () => {
+    const out = await lead(T0, { verified: false });
+    for (let h = 25; h <= 6 * 24; h += 12) await run(T0 + h * HOUR);
+    const about = sent.find((x) => x.to[0] === out.email && x.subject === subjectOf('lead-3'))!;
+    expect(about.text).toContain('ещё не открыто. По ссылке оно откроется сразу, без кода: https://lily.coach/api/auth/link?');
+    expect(about.text).not.toContain('на неё придёт код');
+    expect(linkIn(about.text).searchParams.get('next')).toMatch(/^\/account\/\?utm_source=email&utm_medium=chain&utm_campaign=lead-3#\/v\//);
+  });
+
+  it('ссылки на страницы сайта остаются прямыми: входят только ссылки в кабинет', async () => {
+    const u = await lead(T0);
+    for (let h = 25; h <= 6 * 24; h += 12) await run(T0 + h * HOUR);
+    const program = sent.find((x) => x.to[0] === u.email && x.subject === subjectOf('lead-3'))!;
+    expect(program.text).toContain(`${ORIGIN}/programs/`);
+    expect(program.text).not.toContain('/api/auth/link');
+  });
+
+  it('админу и купившей ссылки в письмах прямые, текст о коде прежний', async () => {
+    const admin = await lead(T0);
+    await env.DB.prepare("UPDATE users SET email = 'boss@example.com' WHERE id = ?").bind(admin.id).run();
+    const paid = await buyer('postpartum', T0);
+    for (let h = 25; h <= 4 * 24; h += 12) await run(T0 + h * HOUR);
+    const first = sent.find((x) => x.to[0] === 'boss@example.com' && x.subject === subjectOf('lead-1'))!;
+    expect(first.text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=lead-1`);
+    expect(first.text).toContain('мы пришлём код');
+    const nudge = sent.find((x) => x.to[0] === paid.email)!;
+    expect(nudge.text).toContain(`${ORIGIN}/account/?utm_source=email&utm_medium=chain&utm_campaign=start-nudge#/c/postpartum`);
+    for (const s of sent) if (s.to[0] === 'boss@example.com' || s === nudge) expect(s.text).not.toContain('/api/auth/link');
+  });
+
+  it('пробное письмо и просмотр текста (без ссылки входа) говорят о коде, как раньше', () => {
+    const r = renderLetter('lead-1-workout', 'ru', sampleVars('lead-1-workout', 'ru'), ORIGIN, `${ORIGIN}/unsubscribe/?u=x&t=y`);
+    expect(r.text).toContain('Войти можно с любого устройства: введи свою почту, и мы пришлём код. Пароль не нужен.');
+    expect(r.text).not.toContain('/api/auth/link');
+    expect(`${r.subject}\n${r.text}\n${r.html}`).not.toMatch(/\{\w+\}/);
+  });
+});
+
+describe('напоминание о бесплатной тренировке в день заявки (28.12.2026)', () => {
+  // T0 = 10 января 2027, 09:00 UTC = 10:00 по Мадриду
+  const madrid = (hour: number, minute = 0, day = 10) => Date.UTC(2027, 0, day, hour - 1, minute) / 1000;
+
+  it('не запустила тренировку: письмо уходит в тот же вечер, с 18:00 по Мадриду, и больше не повторяется', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await workoutLead(madrid(10));
+    expect(await run(madrid(14))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(17, 50))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(18, 5))).toEqual({ sent: 1, failed: 0 });
+    expect(sent[0].subject).toBe('Твоя бесплатная тренировка ждёт в кабинете');
+    expect(sent[0].to).toEqual([u.email]);
+    // на следующий день то же письмо второй раз не уходит
+    expect(await run(madrid(10, 5, 11))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(19, 0, 11))).toEqual({ sent: 0, failed: 0 });
+    expect(Object.keys(await logged(u.id))).toEqual(['lead-1-workout']);
+  });
+
+  it('запустила тренировку: вечернего письма нет, первое письмо приходит через сутки', async () => {
+    setCatalogForTests(withFreeWorkout());
+    const u = await workoutLead(madrid(10));
+    await progress(u.id, 'free-02');
+    expect(await run(madrid(18, 5))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(20, 55))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(10, 5, 11))).toEqual({ sent: 1, failed: 0 });
+  });
+
+  it('вечером письмо не раньше чем через три часа после заявки', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(madrid(17));
+    expect(await run(madrid(18, 5))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(19, 55))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(20, 5))).toEqual({ sent: 1, failed: 0 });
+  });
+
+  it('заявка поздно вечером: ночью писем нет, письмо уходит утром после 9:00 по Мадриду', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(madrid(18, 30));
+    expect(await run(madrid(21, 35))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(23, 30))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(3, 0, 11))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(8, 50, 11))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(9, 5, 11))).toEqual({ sent: 1, failed: 0 });
+  });
+
+  it('заявка ночью: письмо уходит вечером того же дня, а не в 9 утра', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(madrid(2));
+    expect(await run(madrid(9, 5))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(18, 5))).toEqual({ sent: 1, failed: 0 });
+  });
+
+  it('пришедшей за уроком, без своей тренировки, в день заявки письма нет', async () => {
+    await lead(madrid(10));
+    expect(await run(madrid(18, 5))).toEqual({ sent: 0, failed: 0 });
+    expect(await run(madrid(10, 5, 11))).toEqual({ sent: 1, failed: 0 });
+  });
+
+  it('отписавшейся и купившей вечернее письмо не уходит', async () => {
+    setCatalogForTests(withFreeWorkout());
+    await workoutLead(madrid(10), { unsubscribedAt: madrid(11) });
+    const b = await workoutLead(madrid(10));
+    await right(b.id, 'postpartum', 'manual', madrid(12));
+    await run(madrid(18, 5));
+    expect(sent.filter((x) => x.subject === 'Твоя бесплатная тренировка ждёт в кабинете')).toHaveLength(0);
   });
 });

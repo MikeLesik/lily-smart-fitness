@@ -152,9 +152,9 @@ export function titleRow(html: string): string {
 }
 
 /** Золотая кнопка-ссылка, как на сайте. */
-export function buttonRow(href: string, text: string, padding = '26px 0 24px'): string {
+export function buttonRow(href: string, text: string, padding = '26px 0 24px', center = false): string {
   return row(
-    `padding:${padding};`,
+    `padding:${padding};${center ? 'text-align:center;' : ''}`,
     `<a class="lm-btn" href="${href}" style="display:inline-block;background:#C4A265;color:#1A1714;text-decoration:none;${FONT}font-size:14px;font-weight:700;line-height:1.2;letter-spacing:0.14em;text-transform:uppercase;padding:15px 26px;border-radius:2px;">${text}</a>`,
   );
 }
@@ -216,6 +216,11 @@ const LOGIN_CODE = {
     where: ['в личный кабинет ', ''],
     ttl: 'Код действует 10 минут. Если ты не запрашивала вход, просто проигнорируй это письмо.',
     help: 'Вопросы можно задать Лиле в Telegram:',
+    open: {
+      lead: 'Или открой одной кнопкой, без кода:',
+      button: { workout: 'Открыть тренировку', lesson: 'Открыть урок', account: 'Открыть кабинет' },
+      note: 'Кнопка работает 7 дней. Не пересылай это письмо: по кнопке откроется твой кабинет.',
+    },
   },
   en: {
     subject: (code: string) => `Your sign-in code: ${code}`,
@@ -224,13 +229,31 @@ const LOGIN_CODE = {
     where: ['for your ', ' account'],
     ttl: 'The code is valid for 10 minutes. If you did not ask to sign in, just ignore this email.',
     help: 'Questions? Message Lily on Telegram:',
+    open: {
+      lead: 'Or open it in one tap, no code needed:',
+      button: { workout: 'Open the workout', lesson: 'Open the lesson', account: 'Open my account' },
+      note: 'The button works for 7 days. Please do not forward this email: the button opens your account.',
+    },
   },
 };
 
-export async function sendLoginCode(env: Env, email: string, code: string, locale: 'ru' | 'en' = 'ru'): Promise<void> {
+/**
+ * Кнопка входа без кода в письме с кодом (server/login-link.ts): что она открывает и готовая ссылка. Её получает
+ * только учётка без покупок: заявка на бесплатную тренировку или урок, кабинет без программ.
+ */
+export interface OpenButton {
+  kind: 'workout' | 'lesson' | 'account';
+  href: string;
+}
+
+export async function sendLoginCode(env: Env, email: string, code: string, locale: 'ru' | 'en' = 'ru', open?: OpenButton): Promise<void> {
   const t = LOGIN_CODE[locale];
   const site = mailAssets(env);
-  const text = `${t.intro}\n\n${code}\n\n${t.ttl}\n\n${t.help} ${TELEGRAM_URL}\n`;
+  const label = open ? t.open.button[open.kind] : '';
+  const text =
+    `${t.intro}\n\n${code}\n\n${t.ttl}\n\n` +
+    (open ? `${t.open.lead}\n${label}: ${open.href}\n${t.open.note}\n\n` : '') +
+    `${t.help} ${TELEGRAM_URL}\n`;
   // Цифры кода стоят в письме подряд, без пробела: так их находят кнопка «Скопировать код» в Gmail и автоподстановка
   // Apple. Зазор между половинами кода нарисован отступом. Первый отступ уравновешивает разрядку после последней цифры.
   const half = Math.ceil(code.length / 2);
@@ -244,6 +267,14 @@ export async function sendLoginCode(env: Env, email: string, code: string, local
       row(`padding-top:5px;${center}${FONT}font-size:19px;line-height:1.3;color:#746A61;`, `${t.where[0]}${link}${t.where[1]}`),
       plateRow(digits, 50, '0.14em', '24px 0'),
       row(`${center}${TEXT_STYLE}`, t.ttl),
+      // Кнопка входа без кода стоит ниже кода: письмо остаётся письмом с кодом (тему и цифры находят Gmail и Apple)
+      ...(open
+        ? [
+            row(`padding-top:22px;${center}${INK_STYLE}`, t.open.lead),
+            buttonRow(open.href.replace(/&/g, '&amp;'), label, '14px 0 12px', true),
+            row(`${center}${SMALL_STYLE}`, t.open.note),
+          ]
+        : []),
       helpRow(t.help, true),
     ],
     { assets: site },
