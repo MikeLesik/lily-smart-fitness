@@ -309,6 +309,43 @@ describe('оплата картой: кошельков нет', () => {
     expect(shown('[data-buy-email]')).toBe(true);
   });
 
+  it('гостья нажала оплату с пустым полем: просим ввести email, об опечатке не говорим', async () => {
+    const server = serverFor(GUEST, null);
+    await page(server);
+    await click($('#buy'));
+    await pay();
+    expect(text($('.buy-error'))).toBe('Введи email: на него придёт доступ.');
+    expect(cardRequests(server)).toEqual([]);
+  });
+
+  it('под кнопками сказано, кто принимает оплату, и есть выход «Вопрос перед оплатой»', async () => {
+    const server = serverFor(GUEST, null);
+    await page(server);
+    await click($('#buy'));
+    expect(text($('.buy-secure'))).toBe('Оплату принимает Stripe: карта, Apple Pay, Google Pay. Вопрос перед оплатой');
+    const ask = $('.buy-secure a');
+    expect(ask?.hasAttribute('data-ask')).toBe(true);
+    // Без скрипта чата это обычная ссылка на Telegram Лили
+    expect(ask?.getAttribute('href')).toMatch(/^https:\/\/t\.me\/LilyLesik/);
+    expect(ask?.getAttribute('data-ask-title')).toBe('Круглые ягодицы');
+  });
+
+  it('«Вопрос перед оплатой» закрывает окно покупки: чат открывается поверх страницы, а не поверх окна', async () => {
+    const server = serverFor(GUEST, null);
+    await page(server);
+    await click($('#buy'));
+    expect(dialog()?.open).toBe(true);
+    await click($('.buy-secure a'));
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('английская страница: строка об оплате и вопрос по-английски', async () => {
+    const server = serverFor(GUEST, null);
+    await page(server, 'en');
+    await click($('#buy'));
+    expect(text($('.buy-secure'))).toBe('Payment is handled by Stripe: card, Apple Pay, Google Pay. Ask before you pay');
+  });
+
   it('вошедшая: окно без email, оплата по кнопке (сама страница Stripe не открывается)', async () => {
     walletBrowser();
     const server = serverFor(MEMBER, null);

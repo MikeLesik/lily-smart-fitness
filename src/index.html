@@ -40,13 +40,13 @@
   <link rel="stylesheet" href="css/variables.css?v=4">
   <link rel="stylesheet" href="css/reset.css?v=3">
   <link rel="stylesheet" href="css/layout.css?v=6">
-  <link rel="stylesheet" href="css/hero.css?v=5">
-  <link rel="stylesheet" href="css/components.css?v=14">
+  <link rel="stylesheet" href="css/hero.css?v=6">
+  <link rel="stylesheet" href="css/components.css?v=15">
   <link rel="stylesheet" href="css/animations.css?v=6">
   <link rel="stylesheet" href="css/responsive.css?v=13">
-  <link rel="stylesheet" href="css/workouts.css?v=19">
-  <link rel="stylesheet" href="css/buy.css?v=10">
-  <link rel="stylesheet" href="css/chat.css?v=7">
+  <link rel="stylesheet" href="css/workouts.css?v=20">
+  <link rel="stylesheet" href="css/buy.css?v=11">
+  <link rel="stylesheet" href="css/chat.css?v=8">
   <!-- Без JavaScript: блоки с появлением видны сразу, ответы FAQ раскрыты, под карточки программ место не держим -->
   <noscript>
     <style>
@@ -121,7 +121,7 @@
       </div>
 
       <div class="hero-copy">
-        <p class="hero-eyebrow">Нутрициолог · персональный тренер</p>
+        <p class="hero-eyebrow">Нутрициолог · персональный&nbsp;тренер</p>
         <h1 class="hero-title" id="hero-title">25&nbsp;минут дома: сильное тело без&nbsp;зала и&nbsp;диет</h1>
         <p class="hero-subtitle">Видеопрограммы Лили Лесик, тренера Gray Institute и&nbsp;нутрициолога. За&nbsp;5&nbsp;лет 360+ клиенток.</p>
       </div>
@@ -147,13 +147,14 @@
       </div>
 
       <ul class="line-list reveal">
-        <li>в&nbsp;зал не&nbsp;вырваться, а&nbsp;заниматься хочется регулярно</li>
+        <li>в&nbsp;зал не&nbsp;вырваться, а&nbsp;заниматься хочется&nbsp;регулярно</li>
         <li>после родов живот и&nbsp;осанка так и&nbsp;не&nbsp;вернулись</li>
-        <li>начинала много раз и&nbsp;бросала через пару недель</li>
+        <li>начинала много раз и&nbsp;бросала через пару&nbsp;недель</li>
         <li>от&nbsp;сидячей работы устают спина и&nbsp;шея</li>
       </ul>
 
       <a href="#programs" class="text-link line-list-link">Выбрать программу <span aria-hidden="true">→</span></a>
+      <a href="/free/" class="text-link line-list-link line-list-link--more">После родов: бесплатный&nbsp;урок <span aria-hidden="true">→</span></a>
     </div>
   </section>
 
@@ -162,7 +163,7 @@
        3. ПРОГРАММЫ: карточки рендерит main.js из /api/catalog,
        «Купить» открывает покупку (js/buy.js)
        ======================================== -->
-  <section id="programs" class="section programs" aria-labelledby="programs-title">
+  <section id="programs" class="section programs" data-sticky-off aria-labelledby="programs-title">
     <span id="workouts" class="anchor-alias" aria-hidden="true"></span>
     <div class="container">
       <div class="section-header reveal">
@@ -172,7 +173,7 @@
     </div>
 
     <div class="scroll-peek programs-peek reveal">
-      <div class="programs-list horizontal-scroll" data-programs data-locale="ru" aria-live="polite"></div>
+      <div class="programs-list horizontal-scroll" data-programs data-locale="ru" data-loading="Загружаем программы…" aria-live="polite"></div>
     </div>
 
     <div class="container">
@@ -358,7 +359,7 @@
   <!-- ========================================
        7. БЕСПЛАТНЫЙ УРОК
        ======================================== -->
-  <section id="free" class="section free-lesson" aria-labelledby="free-title">
+  <section id="free" class="section free-lesson" data-sticky-off aria-labelledby="free-title">
     <div class="container">
       <div class="free-grid">
         <a href="/free/" class="free-photo reveal" tabindex="-1" aria-hidden="true">
@@ -374,7 +375,7 @@
         </div>
 
         <div class="free-body reveal reveal-delay-1">
-          <p class="free-text">Короткий урок про диастаз: три причины и&nbsp;что с&nbsp;этим делать. <span data-free-offer>Оставь email, и&nbsp;урок откроется в&nbsp;твоём кабинете.</span></p>
+          <p class="free-text">Короткий урок про диастаз: три причины и&nbsp;что с&nbsp;этим делать. <span data-free-offer>Оставь email, и&nbsp;урок откроется в&nbsp;твоём&nbsp;кабинете.</span></p>
           <a href="/free/" class="btn-primary free-cta">Получить урок</a>
         </div>
       </div>
@@ -385,7 +386,7 @@
   <!-- ========================================
        8. ПЕРСОНАЛЬНОЕ СОПРОВОЖДЕНИЕ (тарифы)
        ======================================== -->
-  <section id="services" class="section section--dark services" aria-labelledby="services-title">
+  <section id="services" class="section section--dark services" data-sticky-off aria-labelledby="services-title">
     <div class="container">
       <div class="section-header reveal">
         <p class="section-eyebrow">Персональное сопровождение</p>
@@ -473,22 +474,12 @@
       <div class="faq-list reveal">
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">
-            <span>Как открыть программу после оплаты?</span>
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">
+            <span>Можно ли заниматься после родов, кесарева или при диастазе?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer" id="faq-answer-1">
-            <p>Программа появится в&nbsp;личном кабинете сразу после оплаты. Входишь по&nbsp;email: приходит код из&nbsp;6&nbsp;цифр, пароль не&nbsp;нужен. Смотри с&nbsp;телефона, планшета или компьютера. Срок доступа указан на&nbsp;странице программы.</p>
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">
-            <span>Как оплатить из России?</span>
-            <span class="faq-toggle" aria-hidden="true">+</span>
-          </button>
-          <div class="faq-answer" id="faq-answer-2">
-            <p>Stripe не&nbsp;принимает российские карты. <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F!%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%BA%D1%83%D0%BF%D0%B8%D1%82%D1%8C%20%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%83%2C%20%D0%BD%D0%BE%20%D1%83%20%D0%BC%D0%B5%D0%BD%D1%8F%20%D1%80%D0%BE%D1%81%D1%81%D0%B8%D0%B9%D1%81%D0%BA%D0%B0%D1%8F%20%D0%BA%D0%B0%D1%80%D1%82%D0%B0." target="_blank" rel="noopener">Напиши Лиле в&nbsp;Telegram</a>, она подскажет, как оплатить, и&nbsp;откроет доступ.</p>
+          <div class="faq-answer" id="faq-answer-4">
+            <p>У&nbsp;Лили есть специальная программа по&nbsp;восстановлению после родов, которая поможет бережно закрыть белую линию живота. Сейчас она закрыта для покупки и&nbsp;скоро откроется: <a href="/programs/postpartum/#wait">оставь почту</a>, пришлём письмо о&nbsp;старте. А&nbsp;пока посмотри <a href="/free/">бесплатный урок о&nbsp;диастазе</a> или <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F%21%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%2C%20%D1%81%20%D0%BA%D0%B0%D0%BA%D0%BE%D0%B9%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20%D0%BD%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%20%D0%B4%D0%B8%D0%B0%D1%81%D1%82%D0%B0%D0%B7%D0%B5%3F" target="_blank" rel="noopener">напиши Лиле</a>: она подскажет, с&nbsp;чего начать. Начинать занятия можно, когда врач разрешил нагрузку.</p>
           </div>
         </div>
 
@@ -499,16 +490,6 @@
           </button>
           <div class="faq-answer" id="faq-answer-3">
             <p>Программы Лили подойдут даже тем, кто никогда не&nbsp;брал в&nbsp;руки гантели, потому что каждое движение сопровождается чёткими инструкциями.</p>
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">
-            <span>Можно ли заниматься после родов, кесарева или при диастазе?</span>
-            <span class="faq-toggle" aria-hidden="true">+</span>
-          </button>
-          <div class="faq-answer" id="faq-answer-4">
-            <p>У&nbsp;Лили есть специальная программа по&nbsp;восстановлению после родов, которая поможет бережно закрыть белую линию живота. Сейчас она закрыта для покупки и&nbsp;скоро откроется: <a href="/programs/postpartum/#wait">оставь почту</a>, пришлём письмо о&nbsp;старте. А&nbsp;пока посмотри <a href="/free/">бесплатный урок о&nbsp;диастазе</a> или <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F%21%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%2C%20%D1%81%20%D0%BA%D0%B0%D0%BA%D0%BE%D0%B9%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20%D0%BD%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%BF%D1%80%D0%B8%20%D0%B4%D0%B8%D0%B0%D1%81%D1%82%D0%B0%D0%B7%D0%B5%3F" target="_blank" rel="noopener">напиши Лиле</a>: она подскажет, с&nbsp;чего начать. Начинать занятия можно, когда врач разрешил нагрузку.</p>
           </div>
         </div>
 
@@ -529,6 +510,26 @@
           </button>
           <div class="faq-answer" id="faq-answer-6">
             <p>Коврик, резинка и&nbsp;гантель: вместо гантели подойдёт бутылка воды. В&nbsp;части тренировок ещё стул и&nbsp;слайдер (подойдут носки на&nbsp;гладком полу). Что нужно для конкретной тренировки, написано в&nbsp;её описании.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">
+            <span>Как открыть программу после оплаты?</span>
+            <span class="faq-toggle" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" id="faq-answer-1">
+            <p>Программа появится в&nbsp;личном кабинете сразу после оплаты. Входишь по&nbsp;email: приходит код из&nbsp;6&nbsp;цифр, пароль не&nbsp;нужен. Смотри с&nbsp;телефона, планшета или компьютера. Срок доступа указан на&nbsp;странице программы.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">
+            <span>Как оплатить из России?</span>
+            <span class="faq-toggle" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" id="faq-answer-2">
+            <p>Stripe не&nbsp;принимает российские карты. <a href="https://t.me/LilyLesik?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82%2C%20%D0%9B%D0%B8%D0%BB%D1%8F!%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%BA%D1%83%D0%BF%D0%B8%D1%82%D1%8C%20%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%83%2C%20%D0%BD%D0%BE%20%D1%83%20%D0%BC%D0%B5%D0%BD%D1%8F%20%D1%80%D0%BE%D1%81%D1%81%D0%B8%D0%B9%D1%81%D0%BA%D0%B0%D1%8F%20%D0%BA%D0%B0%D1%80%D1%82%D0%B0." target="_blank" rel="noopener">Напиши Лиле в&nbsp;Telegram</a>, она подскажет, как оплатить, и&nbsp;откроет доступ.</p>
           </div>
         </div>
 
@@ -622,8 +623,8 @@
 
 
   <!-- Scripts -->
-  <script src="js/main.js?v=20"></script>
-  <script src="js/buy.js?v=15"></script>
+  <script src="js/main.js?v=21"></script>
+  <script src="js/buy.js?v=16"></script>
   <script src="js/chat.js?v=8"></script>
 
 </body>

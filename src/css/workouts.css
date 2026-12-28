@@ -20,6 +20,20 @@
   min-height: 25rem;
 }
 
+/* Медленная связь: через секунду в пустом месте появляется строка из data-loading. При обычной загрузке её не видно. */
+.programs-list:empty::before {
+  content: attr(data-loading);
+  flex: 0 0 auto;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  animation: programs-wait 0.3s 1s both;
+}
+
+@keyframes programs-wait {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* Каталог не загрузился: вместо карточек одна кнопка на страницу программ, по ширине текста */
 .programs-list > .programs-fallback {
   flex: 0 0 auto;
@@ -190,6 +204,9 @@
 
 /* «Скоро» у программы ведёт к листу ожидания: «сообщить о старте» подчёркнуто золотом */
 .program-card-wait {
+  /* над накладкой карточки (.program-card-link::after), как «Купить»: иначе нажатие ведёт на верх страницы программы */
+  position: relative;
+  z-index: 2;
   min-height: 44px;
   text-decoration: none;
 }

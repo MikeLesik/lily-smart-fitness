@@ -39,13 +39,13 @@
   <link rel="stylesheet" href="../css/variables.css?v=4">
   <link rel="stylesheet" href="../css/reset.css?v=3">
   <link rel="stylesheet" href="../css/layout.css?v=6">
-  <link rel="stylesheet" href="../css/hero.css?v=5">
-  <link rel="stylesheet" href="../css/components.css?v=14">
+  <link rel="stylesheet" href="../css/hero.css?v=6">
+  <link rel="stylesheet" href="../css/components.css?v=15">
   <link rel="stylesheet" href="../css/animations.css?v=6">
   <link rel="stylesheet" href="../css/responsive.css?v=13">
-  <link rel="stylesheet" href="../css/workouts.css?v=19">
-  <link rel="stylesheet" href="../css/buy.css?v=10">
-  <link rel="stylesheet" href="../css/chat.css?v=7">
+  <link rel="stylesheet" href="../css/workouts.css?v=20">
+  <link rel="stylesheet" href="../css/buy.css?v=11">
+  <link rel="stylesheet" href="../css/chat.css?v=8">
   <!-- Without JavaScript: reveal blocks are visible at once, FAQ answers are open, no space is held for program cards -->
   <noscript>
     <style>
@@ -118,7 +118,7 @@
       </div>
 
       <div class="hero-copy">
-        <p class="hero-eyebrow">Nutritionist · personal trainer</p>
+        <p class="hero-eyebrow">Nutritionist · personal&nbsp;trainer</p>
         <h1 class="hero-title" id="hero-title">25&nbsp;minutes at&nbsp;home: a&nbsp;strong body without a&nbsp;gym or&nbsp;diets</h1>
         <p class="hero-subtitle">Video programs by Lily Lesik, Gray Institute trainer and nutritionist. 360+ clients in&nbsp;5&nbsp;years.</p>
       </div>
@@ -151,6 +151,7 @@
       </ul>
 
       <a href="#programs" class="text-link line-list-link">Choose a program <span aria-hidden="true">→</span></a>
+      <a href="/en/free/" class="text-link line-list-link line-list-link--more">After giving birth: a&nbsp;free&nbsp;lesson <span aria-hidden="true">→</span></a>
     </div>
   </section>
 
@@ -159,7 +160,7 @@
        3. PROGRAMS: cards rendered by main.js from /api/catalog,
        Buy opens the purchase dialog (js/buy.js)
        ======================================== -->
-  <section id="programs" class="section programs" aria-labelledby="programs-title">
+  <section id="programs" class="section programs" data-sticky-off aria-labelledby="programs-title">
     <span id="workouts" class="anchor-alias" aria-hidden="true"></span>
     <div class="container">
       <div class="section-header reveal">
@@ -169,7 +170,7 @@
     </div>
 
     <div class="scroll-peek programs-peek reveal">
-      <div class="programs-list horizontal-scroll" data-programs data-locale="en" aria-live="polite"></div>
+      <div class="programs-list horizontal-scroll" data-programs data-locale="en" data-loading="Loading programs…" aria-live="polite"></div>
     </div>
 
     <div class="container">
@@ -355,7 +356,7 @@
   <!-- ========================================
        7. FREE LESSON
        ======================================== -->
-  <section id="free" class="section free-lesson" aria-labelledby="free-title">
+  <section id="free" class="section free-lesson" data-sticky-off aria-labelledby="free-title">
     <div class="container">
       <div class="free-grid">
         <a href="/en/free/" class="free-photo reveal" tabindex="-1" aria-hidden="true">
@@ -382,7 +383,7 @@
   <!-- ========================================
        8. PERSONAL COACHING (plans)
        ======================================== -->
-  <section id="services" class="section section--dark services" aria-labelledby="services-title">
+  <section id="services" class="section section--dark services" data-sticky-off aria-labelledby="services-title">
     <div class="container">
       <div class="section-header reveal">
         <p class="section-eyebrow">Personal coaching</p>
@@ -470,22 +471,12 @@
       <div class="faq-list reveal">
 
         <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">
-            <span>How do I open a program after paying?</span>
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">
+            <span>Can I train after giving birth, a C-section or with diastasis?</span>
             <span class="faq-toggle" aria-hidden="true">+</span>
           </button>
-          <div class="faq-answer" id="faq-answer-1">
-            <p>The program appears in your account right after payment. You sign in with your email: you get a 6-digit code, no password needed. Watch on your phone, tablet or computer. Each program page shows how long access lasts.</p>
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">
-            <span>Can I pay with a Russian card?</span>
-            <span class="faq-toggle" aria-hidden="true">+</span>
-          </button>
-          <div class="faq-answer" id="faq-answer-2">
-            <p>Stripe does not accept Russian cards. <a href="https://t.me/LilyLesik?text=Hi%20Lily!%20I'd%20like%20to%20buy%20a%20video%20program%2C%20but%20my%20card%20is%20Russian." target="_blank" rel="noopener">Message Lily on Telegram</a> and she will tell you how to pay and open access for you.</p>
+          <div class="faq-answer" id="faq-answer-4">
+            <p>Lily has a dedicated postpartum recovery program that helps gently close the abdominal midline. It is closed for purchase right now and opens soon: <a href="/en/programs/postpartum/#wait">leave your email</a> and we will write when it opens. Meanwhile, watch the <a href="/en/free/">free lesson on diastasis</a> or <a href="https://t.me/LilyLesik?text=Hi%20Lily%21%20Which%20program%20should%20I%20start%20with%20if%20I%20have%20diastasis%3F" target="_blank" rel="noopener">message Lily</a>: she will tell you where to start. Start exercising once your doctor has cleared you.</p>
           </div>
         </div>
 
@@ -496,16 +487,6 @@
           </button>
           <div class="faq-answer" id="faq-answer-3">
             <p>Lily’s programs suit even those who have never picked up a dumbbell, because every movement comes with clear instructions.</p>
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-4">
-            <span>Can I train after giving birth, a C-section or with diastasis?</span>
-            <span class="faq-toggle" aria-hidden="true">+</span>
-          </button>
-          <div class="faq-answer" id="faq-answer-4">
-            <p>Lily has a dedicated postpartum recovery program that helps gently close the abdominal midline. It is closed for purchase right now and opens soon: <a href="/en/programs/postpartum/#wait">leave your email</a> and we will write when it opens. Meanwhile, watch the <a href="/en/free/">free lesson on diastasis</a> or <a href="https://t.me/LilyLesik?text=Hi%20Lily%21%20Which%20program%20should%20I%20start%20with%20if%20I%20have%20diastasis%3F" target="_blank" rel="noopener">message Lily</a>: she will tell you where to start. Start exercising once your doctor has cleared you.</p>
           </div>
         </div>
 
@@ -526,6 +507,26 @@
           </button>
           <div class="faq-answer" id="faq-answer-6">
             <p>A mat, a resistance band and a dumbbell; a water bottle works instead of the dumbbell. Some workouts also use a chair and a slider (socks on a smooth floor work). What you need for a specific workout is in its description.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-1">
+            <span>How do I open a program after paying?</span>
+            <span class="faq-toggle" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" id="faq-answer-1">
+            <p>The program appears in your account right after payment. You sign in with your email: you get a 6-digit code, no password needed. Watch on your phone, tablet or computer. Each program page shows how long access lasts.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" type="button" aria-expanded="false" aria-controls="faq-answer-2">
+            <span>Can I pay with a Russian card?</span>
+            <span class="faq-toggle" aria-hidden="true">+</span>
+          </button>
+          <div class="faq-answer" id="faq-answer-2">
+            <p>Stripe does not accept Russian cards. <a href="https://t.me/LilyLesik?text=Hi%20Lily!%20I'd%20like%20to%20buy%20a%20video%20program%2C%20but%20my%20card%20is%20Russian." target="_blank" rel="noopener">Message Lily on Telegram</a> and she will tell you how to pay and open access for you.</p>
           </div>
         </div>
 
@@ -618,8 +619,8 @@
 
 
   <!-- Scripts -->
-  <script src="../js/main.js?v=20"></script>
-  <script src="../js/buy.js?v=15"></script>
+  <script src="../js/main.js?v=21"></script>
+  <script src="../js/buy.js?v=16"></script>
   <script src="../js/chat.js?v=8"></script>
 
 </body>
