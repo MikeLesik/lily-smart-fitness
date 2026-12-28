@@ -28,6 +28,8 @@ const EVENTS: Record<string, string> = {
   // Замер: сколько были на странице и докуда долистали (js/analytics.js), с 24.12.2026; числа в MARKS ниже
   page_time: 'page_time',
   page_scroll: 'page_scroll',
+  // Страница видео в кабинете (js/account.js, с 28.12.2026): состояние в MARKS ниже
+  video_page: 'video_page',
 };
 
 /**
@@ -35,9 +37,14 @@ const EVENTS: Record<string, string> = {
  * пролистали (page_scroll). Скрипт шлёт отметки, каждую один раз на страницу; число принимается только из списка.
  * Списки те же, что TIME_MARKS и SCROLL_MARKS в src/js/analytics.js (сверяет tests/ui/analytics.test.ts).
  */
-const MARKS: Record<string, { prop: 'seconds' | 'percent'; values: readonly number[] }> = {
+const MARKS: Record<string, { prop: 'seconds' | 'percent' | 'state'; values: readonly (number | string)[] }> = {
   page_time: { prop: 'seconds', values: [5, 15, 30, 60, 120, 300] },
   page_scroll: { prop: 'percent', values: [10, 25, 50, 75, 100] },
+  // Страница видео в кабинете (с 28.12.2026): плеер показан (shown), скрипт плеера не подключился и запуск не виден
+  // (no_sdk), страница 10 и 30 секунд на экране без запуска (wait10, wait30), вместо плеера отказ: закрыто (locked),
+  // открыто на другом устройстве (elsewhere), видео недоступно (unavailable), нет связи (network).
+  // Зачем: заявки с рекламы открывали страницу тренировки и не запускали её, а что они видели, было неизвестно.
+  video_page: { prop: 'state', values: ['shown', 'no_sdk', 'wait10', 'wait30', 'locked', 'elsewhere', 'unavailable', 'network'] },
 };
 
 /** Событий в час с одного адреса: остальных и, отдельным счётчиком, отметок замера (их до 11 на страницу). */
@@ -90,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
   if (!name) return json({ error: 'unknown_event' }, 400);
   const raw = body.props && typeof body.props === 'object' ? body.props : {};
   const mark = MARKS[name];
-  if (mark && !mark.values.includes(raw[mark.prop] as number)) return json({ error: 'bad_mark' }, 400);
+  if (mark && !mark.values.includes(raw[mark.prop] as number | string)) return json({ error: 'bad_mark' }, 400);
   // Годная метка рекламного клика и событие, которое нужно Meta; на предпросмотре и без ключа Meta всегда null
   const metaName = typeof body.event === 'string' ? META_EVENTS[body.event] : undefined;
   const fbc = metaName && metaConfig(env) ? validFbc(raw.fbc) : null;

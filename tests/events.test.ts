@@ -231,6 +231,25 @@ describe('POST /api/events', () => {
     });
   });
 
+  describe('страница видео в кабинете (video_page, js/account.js)', () => {
+    it('уходит с состоянием, программой и видео', async () => {
+      const sent = posthogMock();
+      for (const state of ['shown', 'no_sdk', 'wait10', 'wait30', 'locked', 'elsewhere', 'unavailable', 'network']) {
+        expect((await call(events, { env: PH, body: { event: 'video_page', props: { path: '/account/', state, slug: 'free', video_id: 'free-02' } } })).status).toBe(204);
+      }
+      expect(sent.map((e) => e.properties.state)).toEqual(['shown', 'no_sdk', 'wait10', 'wait30', 'locked', 'elsewhere', 'unavailable', 'network']);
+      expect(sent[0]).toMatchObject({ event: 'video_page', properties: { slug: 'free', video_id: 'free-02', $pathname: '/account/' } });
+    });
+
+    it('незнакомое состояние: 400', async () => {
+      const sent = posthogMock();
+      for (const props of [{ state: 'playing' }, { state: 10 }, {}]) {
+        expect((await call(events, { env: PH, body: { event: 'video_page', props: { path: '/account/', ...props } } })).status).toBe(400);
+      }
+      expect(sent).toEqual([]);
+    });
+  });
+
   it('только события из плана; лишние свойства отбрасываются', async () => {
     const sent = posthogMock();
     expect((await call(events, { env: PH, body: { event: 'purchase', props: {} } })).status).toBe(400);

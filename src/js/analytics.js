@@ -34,7 +34,7 @@
   var ALLOWED = [
     'page_view', 'lead_submit', 'login_code_sent', 'login_success', 'preview_play', 'checkout_start', 'video_start', 'video_complete',
     'chat_open', 'chat_message', 'chat_lead', 'chat_buy_click', 'buy_open',
-    'page_time', 'page_scroll'
+    'page_time', 'page_scroll', 'video_page'
   ];
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
   var STORE_KEY = 'lily_utm';

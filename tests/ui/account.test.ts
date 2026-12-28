@@ -598,3 +598,75 @@ describe('под бесплатным видео: предложение про�
     expect(text(offer()?.querySelector('a.cab-secondary'))).toBe('About the program');
   });
 });
+
+describe('пришла за бесплатной тренировкой: её видео первым на главном экране (user.leadVideo, 28.12.2026)', () => {
+  /** Бесплатный раздел, как на lily.coach: урок о диастазе и тренировка на 5 минут. */
+  function withWorkout(): FxCatalog {
+    const cat = catalog();
+    const free = cat.categories.find((c) => c.slug === 'free')!;
+    free.title = { ru: 'Бесплатные видео', en: 'Free videos' };
+    free.videos.push(
+      video('free-02', { ru: 'Тренировка для ягодиц: 5 минут', en: 'Glutes workout: 5 minutes' }, {
+        durationSec: 301,
+        cover: '/assets/images/programs/free/02.jpg',
+        landscape: true,
+      }),
+    );
+    return cat;
+  }
+  const LEAD = me({ user: { ...USER, leadVideo: 'free-02' }, entitlements: [owns('free', null, 'free')] });
+
+  it('карточка наверху: обложка, название и длина её тренировки, кнопка ведёт прямо на видео', async () => {
+    await boot(FakeServer.with(LEAD, withWorkout()));
+
+    const card = $('.cab-continue')!;
+    expect(card.getAttribute('href')).toBe('#/v/free-02');
+    expect(text(card.querySelector('.cab-continue-title'))).toBe('Тренировка для ягодиц: 5 минут');
+    expect(text(card.querySelector('.cab-meta'))).toBe('5 мин');
+    expect(text(card.querySelector('.btn-primary'))).toBe('Смотреть');
+    const img = card.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('/assets/images/programs/free/02-480.jpg');
+    expect(card.className).toBe('cab-continue cab-continue--video');
+    // Раздел с уроком остаётся ниже, строкой
+    expect($$('a.cab-row').map((a) => a.getAttribute('href'))).toContain('#/c/free');
+  });
+
+  it('английский кабинет: Watch', async () => {
+    await boot(FakeServer.with(LEAD, withWorkout()), { lang: 'en' });
+
+    expect(text($('.cab-continue-title'))).toBe('Glutes workout: 5 minutes');
+    expect(text($('.cab-continue .btn-primary'))).toBe('Watch');
+  });
+
+  it('остановилась на середине: «Остановилась на…» и «Продолжить»', async () => {
+    await boot(FakeServer.with(LEAD, withWorkout(), [{ videoId: 'free-02', seconds: 80, completed: false, updatedAt: 1 }]));
+
+    expect($('.cab-continue')?.getAttribute('href')).toBe('#/v/free-02');
+    expect(text($('.cab-continue .cab-meta'))).toBe('Остановилась на 1:20 из 5 мин');
+    expect(text($('.cab-continue .btn-primary'))).toBe('Продолжить');
+  });
+
+  it('досмотрела тренировку: наверху снова раздел бесплатных видео', async () => {
+    await boot(FakeServer.with(LEAD, withWorkout(), [{ videoId: 'free-02', seconds: 301, completed: true, updatedAt: 1 }]));
+
+    expect(text($('.cab-continue-title'))).toBe('Бесплатные видео');
+    expect($('.cab-continue')?.className).toBe('cab-continue');
+  });
+
+  it('купила программу: наверху программа, а не бесплатная тренировка', async () => {
+    const buyer = me({ user: { ...USER, leadVideo: 'free-02' }, entitlements: [owns('free', null, 'free'), owns('glutes', GLUTES_UNTIL)] });
+    await boot(FakeServer.with(buyer, withWorkout()));
+
+    expect(text($('.cab-continue-title'))).toBe('Круглые ягодицы');
+  });
+
+  it('видео из заявки нет в каталоге или сервер поле не отдаёт: главный экран как раньше', async () => {
+    const gone = me({ user: { ...USER, leadVideo: 'free-99' }, entitlements: [owns('free', null, 'free')] });
+    await boot(FakeServer.with(gone, withWorkout()));
+    expect(text($('.cab-continue-title'))).toBe('Бесплатные видео');
+
+    await boot(FakeServer.with(me({ entitlements: [owns('free', null, 'free')] }), withWorkout()));
+    expect(text($('.cab-continue-title'))).toBe('Бесплатные видео');
+    expect($('.cab-continue')?.getAttribute('href')).toBe('#/v/free-01');
+  });
+});

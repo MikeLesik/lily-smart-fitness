@@ -15,7 +15,7 @@
   // Версия этого файла: то же число, что в адресе account.js?v=N на обеих страницах кабинета
   // (src/account/ и src/en/account/; равенство проверяет tests/ui/version.test.ts).
   // Сервер в /api/catalog отдаёт client: версию скрипта, которую он ждёт. Если она больше, вкладка открыта со старым скриптом.
-  var VERSION = 35;
+  var VERSION = 36;
 
   // Водяной знак: email зрительницы поверх платного видео. Выключен 01.12.2026 по решению Михаила («отключи знак для всех»).
   // Пока он выключен, платное видео разворачивается на весь экран кнопкой самого плеера, своя кнопка «На весь экран» не нужна.
@@ -45,6 +45,7 @@
       continueFrom: 'Продолжить с {time}',
       again: 'Смотреть снова',
       start: 'Начать',
+      watch: 'Смотреть',
       preview: 'Смотреть превью · {d}',
       buy: 'Купить · {price}',
       bundleTitle: 'Все программы',
@@ -168,6 +169,7 @@
       continueFrom: 'Continue from {time}',
       again: 'Watch again',
       start: 'Start',
+      watch: 'Watch',
       preview: 'Watch preview · {d}',
       buy: 'Buy · {price}',
       bundleTitle: 'All programs',
@@ -806,6 +808,33 @@
     '</a>';
   }
 
+  /**
+   * Бесплатное видео, за которым она пришла (страница /free/<slug>/ записала его в заявку, сервер отдаёт user.leadVideo):
+   * пока оно не досмотрено и программ у неё нет, оно стоит первой карточкой главного экрана вместо раздела
+   * «Бесплатные видео» (с 28.12.2026: карточка раздела вела на урок о диастазе, а не на её тренировку).
+   */
+  function leadVideo(cont) {
+    var id = state.user && state.user.leadVideo;
+    if (!id || !cont || !cont.free) return null;
+    var v = mainVideos(cont).find(function (x) { return x.id === id; });
+    return v && !isDone(v) ? v : null;
+  }
+
+  function leadCard(v, cat) {
+    var res = resumable(v);
+    var meta = res
+      ? fmt(t.stoppedAt, { time: clock(state.progress[v.id].seconds), total: duration(v.durationSec) })
+      : duration(v.durationSec);
+    return '<a class="cab-continue cab-continue--video" href="#/v/' + esc(v.id) + '">' +
+      videoThumb(v, isWide(v, cat)) +
+      '<div class="cab-continue-body">' +
+        '<h2 class="cab-continue-title">' + esc(L(v.title)) + '</h2>' +
+        '<span class="cab-meta">' + esc(meta) + '</span>' +
+      '</div>' +
+      '<span class="btn-primary">' + esc(res ? t.continue : t.watch) + '</span>' +
+    '</a>';
+  }
+
   function programRow(cat) {
     var open = hasCategory(cat);
     var until = open ? accessUntil(cat) : null;
@@ -845,14 +874,17 @@
   function renderPrograms() {
     var cats = state.catalog.categories;
     var cont = continueProgram();
-    var open = cats.filter(function (c) { return hasCategory(c) && c !== cont; });
+    var lead = leadVideo(cont);
+    // Её тренировка стоит карточкой: раздел бесплатных видео тогда идёт ниже строкой, урок в нём никуда не девается
+    var open = cats.filter(function (c) { return hasCategory(c) && (c !== cont || lead); });
     var locked = cats.filter(function (c) { return !hasCategory(c); });
     var hasAll = state.entitlements.some(function (e) { return e.scope === 'all'; });
     var bundle = state.catalog.bundles.find(function (b) { return b.slug === 'all'; });
     var lockedPaid = locked.filter(function (c) { return !c.free; }).length;
 
     var html = '<h1 class="cab-title">' + esc(t.programsTitle) + '</h1>' + paidNotice();
-    if (cont) html += continueCard(cont);
+    if (lead) html += leadCard(lead, cont);
+    else if (cont) html += continueCard(cont);
     if (open.length) html += '<ul class="cab-rows">' + open.map(programRow).join('') + '</ul>';
     if (locked.length) {
       html += '<h2 class="cab-section-title">' + esc(t.moreSection) + '</h2>' +
@@ -1015,10 +1047,30 @@
     el.hidden = res.ok;
   }
 
+  /**
+   * Замер страницы видео (с 28.12.2026), событие video_page { state }: плеер показан (shown), скрипт плеера не
+   * подключился и запуск не виден (no_sdk), 10 и 30 секунд на экране без запуска (wait10, wait30), вместо плеера отказ
+   * (locked, elsewhere, unavailable, network). Список состояний тот же, что MARKS.video_page в functions/api/events.ts.
+   */
+  function pageState(state, v, cat) {
+    if (window.track) window.track('video_page', { slug: cat ? cat.slug : undefined, video_id: v.id, state: state });
+  }
+
   function attachProgress(iframe, video, onEnded) {
     var found = findVideo(video.id);
+    var cat = found ? found.category : null;
     var meta = { slug: found ? found.category.slug : undefined, video_id: video.id };
     var started = false;
+    pageState('shown', video, cat);
+    // Страница на экране, а запуск так и не нажали: отметки через 10 и 30 секунд (свёрнутая вкладка не в счёт)
+    function waited(state) {
+      if (!started && iframe.isConnected && document.visibilityState === 'visible') pageState(state, video, cat);
+    }
+    var waits = [
+      setTimeout(function () { waited('wait10'); }, 10000),
+      setTimeout(function () { waited('wait30'); }, 30000)
+    ];
+    function stopWaits() { waits.forEach(clearTimeout); }
     var completed = false;
     function complete() {
       if (completed) return;
@@ -1038,6 +1090,11 @@
     window.addEventListener('pagehide', onHide);
 
     loadStreamSdk().then(function (Stream) {
+      if (!Stream && iframe.isConnected) {
+        // Без скрипта плеера запуск не виден: отметки ожидания были бы неправдой
+        stopWaits();
+        pageState('no_sdk', video, cat);
+      }
       if (!Stream || !iframe.isConnected) return;
       stream = Stream(iframe);
       function on(ev, fn) { stream.addEventListener(ev, fn); listeners.push([ev, fn]); }
@@ -1064,6 +1121,7 @@
     }).catch(function () { /* плеер не подключился: видео играет, прогресс не пишется */ });
 
     return function cleanup() {
+      stopWaits();
       flush(true);
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onHide);
@@ -1122,6 +1180,7 @@
 
   /** Видео без плеера: закрыто (знаем заранее или сервер ответил 403), открыто на другом устройстве или недоступно. */
   function renderVideoBlocked(v, cat, kind) {
+    pageState(kind, v, cat);
     document.body.classList.remove('cab-wide');
     var preview = firstPreview(cat);
     var ended = endedAt(cat);

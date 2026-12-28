@@ -69,8 +69,11 @@ export interface FxOrder {
 }
 
 export interface FxMe {
-  /** marketingConsent: галочка «Письма от Лили» в профиле; в ответе сервера до 06.12.2026 поля нет. */
-  user: { id: string; email: string; locale: string; marketingConsent?: boolean; unsubscribed?: boolean } | null;
+  /**
+   * marketingConsent: галочка «Письма от Лили» в профиле; в ответе сервера до 06.12.2026 поля нет.
+   * leadVideo: бесплатное видео, за которым пришла (страница /free/<slug>/); в ответе сервера до 28.12.2026 поля нет.
+   */
+  user: { id: string; email: string; locale: string; marketingConsent?: boolean; unsubscribed?: boolean; leadVideo?: string | null } | null;
   entitlements: FxEntitlement[];
   expired: { scope: string; expiresAt: number }[];
   orders: FxOrder[];
