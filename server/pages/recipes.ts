@@ -164,11 +164,12 @@ export function renderRecipePage(r: Recipe, lang: Lang): string {
       ? `<p class="prg-lead rcp-steps-video">${esc(t.recipeStepsVideo)}</p>`
       : '';
 
-  // Ссылка на запись в канале с датой; у рецептов по фото из закрытой группы строки нет
+  // Ссылка на запись в канале или на рилс в Instagram с датой; у рецептов по фото из закрытой группы строки нет
   const postUrl = recipePostUrl(r);
+  const sourceLabel = r.origin === 'instagram' ? t.recipeSourceInstagram : r.video ? t.recipeSourceVideo : t.recipeSource;
   const source = postUrl
     ? `<p class="prg-note rcp-source">` +
-      `<a href="${postUrl}" target="_blank" rel="noopener">${esc(r.video ? t.recipeSourceVideo : t.recipeSource)}</a>, ` +
+      `<a href="${postUrl}" target="_blank" rel="noopener">${esc(sourceLabel)}</a>, ` +
       `${esc(dayMonthYear(r.date, lang))}` +
       `</p>`
     : '';

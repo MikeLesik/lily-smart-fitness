@@ -1,5 +1,5 @@
 {
-  "_note": "Бесплатные рецепты Лили для /recipes/ (страницы рендерит server/pages/recipes.ts). origin: channel = её запись в Telegram-канале https://t.me/Lily_Smart_Fitness (post = номер записи; текст её, собран в состав и шаги, поправлены опечатки); photo = её фото тарелки из закрытой группы train.eat.sleep♻️repeat, рецепт к нему написан сайтом по фото и её подписям (ссылки на группу нет, группа закрытая). Английский перевод черновой. Всё черновик до согласования с Лилей. Фото: /assets/images/recipes/<slug>.jpg и <slug>-400.jpg (4:5, рядом .webp); photo = размер большого кадра. В каждой группе первыми стоят рецепты с лучшими фото.",
+  "_note": "Бесплатные рецепты Лили для /recipes/ (страницы рендерит server/pages/recipes.ts). origin: channel = её запись в Telegram-канале https://t.me/Lily_Smart_Fitness (post = номер записи; текст её, собран в состав и шаги, поправлены опечатки); photo = её фото тарелки из закрытой группы train.eat.sleep♻️repeat, рецепт к нему написан сайтом по фото и её подписям (ссылки на группу нет, группа закрытая). Английский перевод черновой. Всё черновик до согласования с Лилей. Фото: /assets/images/recipes/<slug>.jpg и <slug>-400.jpg (4:5, рядом .webp); photo = размер большого кадра. В каждой группе первыми стоят рецепты с лучшими фото. instagram = её рилс в Instagram (reel = код рилса, на странице ссылка на видео; текст её из подписи к рилсу). Рецепты, которые Михаил прислал текстом Лили с фото (бульон, сальса), записаны как photo: ссылки на источник у них нет. Новые рецепты ставятся последними в своей группе, чтобы очередь писем с рецептами (recipeOrder) не сдвигалась.",
   "groups": [
     {
       "id": "breakfast",
@@ -1253,6 +1253,61 @@
       }
     },
     {
+      "slug": "salsa-k-moreproduktam",
+      "group": "snacks",
+      "origin": "photo",
+      "date": "2026-12-28",
+      "video": false,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Сальса к морепродуктам",
+        "en": "Salsa for seafood"
+      },
+      "intro": {
+        "ru": "Зелёный соус из свежей зелени, лайма и киви или манго. Подаётся к рыбе и морепродуктам, готовится в блендере за пару минут.",
+        "en": "A green sauce of fresh herbs, lime and kiwi or mango. Serve it with fish and seafood; it takes a couple of minutes in a blender."
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "½ лайма",
+              "1 киви или половина манго",
+              "зелёный базилик",
+              "кинза или петрушка",
+              "мята, 2 листочка",
+              "оливковое масло",
+              "дижонская горчица, 1 чайная ложка",
+              "соль по вкусу"
+            ],
+            "en": [
+              "½ lime",
+              "1 kiwi or half a mango",
+              "green basil",
+              "cilantro or parsley",
+              "mint, 2 leaves",
+              "olive oil",
+              "Dijon mustard, 1 teaspoon",
+              "salt to taste"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Сложи всё в блендер и взбей.",
+          "Добавь воды, чтобы получилась консистенция соуса."
+        ],
+        "en": [
+          "Put everything into a blender and blend.",
+          "Add water until it has the consistency of a sauce."
+        ]
+      }
+    },
+    {
       "slug": "bananovyy-hleb",
       "group": "desserts",
       "origin": "channel",
@@ -1484,6 +1539,68 @@
         "en": [
           "Blitz the cherries in a blender.",
           "Mix with the coconut milk and put in the freezer for an hour."
+        ]
+      }
+    },
+    {
+      "slug": "konfety-iz-finikov-i-keshyu",
+      "group": "desserts",
+      "origin": "instagram",
+      "reel": "DVgmcEQiK2d",
+      "date": "2026-03-05",
+      "video": true,
+      "photo": {
+        "width": 720,
+        "height": 900
+      },
+      "title": {
+        "ru": "Конфеты из фиников и кешью в шоколаде",
+        "en": "Chocolate-coated date and cashew candies"
+      },
+      "intro": {
+        "ru": "Тот случай, когда ничего не было лишним: эти конфеты идеальны. В одной 5 г клетчатки (норма от 25 г) и 12 г белка (при норме от 80 г). Полезные жиры омега-3.",
+        "en": "One of those cases where nothing in it is extra: these candies are perfect. One has 5 g of fibre (the daily target starts at 25 g) and 12 g of protein (the target starts at 80 g). Healthy omega-3 fats, too."
+      },
+      "yield": {
+        "ru": "6 больших конфет",
+        "en": "6 large candies"
+      },
+      "ingredients": [
+        {
+          "items": {
+            "ru": [
+              "семена чиа, 25 г (сухие)",
+              "паста из кешью, 100 г",
+              "финики, 100 г (замочи заранее)",
+              "миндальная мука, 125 г",
+              "растительный коллаген с какао, 2 мерные ложки",
+              "шоколад для глазури, на твой вкус",
+              "грецкие орехи для украшения, по желанию"
+            ],
+            "en": [
+              "chia seeds, 25 g (dry)",
+              "cashew butter, 100 g",
+              "dates, 100 g (soak them in advance)",
+              "almond flour, 125 g",
+              "plant-based collagen with cocoa, 2 scoops",
+              "chocolate for coating, any you like",
+              "walnuts for the top, optional"
+            ]
+          }
+        }
+      ],
+      "steps": {
+        "ru": [
+          "Сложи в блендер чиа, пасту из кешью, финики, миндальную муку и коллаген, взбей до однородной массы.",
+          "Сформируй из массы 6 конфет.",
+          "Растопи шоколад на водяной бане и обмакни в него конфеты.",
+          "Сверху положи орехи и дай шоколаду застыть."
+        ],
+        "en": [
+          "Put the chia, cashew butter, dates, almond flour and collagen into a blender and blend until smooth.",
+          "Shape the mixture into 6 candies.",
+          "Melt the chocolate over a water bath and dip the candies in it.",
+          "Top with the nuts and let the chocolate set."
         ]
       }
     }

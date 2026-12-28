@@ -24,11 +24,15 @@ export interface Recipe {
   group: RecipeGroupId;
   /**
    * channel: запись Лили в Telegram-канале (текст её, есть ссылка на запись);
-   * photo: её фото тарелки из закрытой группы, рецепт к нему написан сайтом (ссылки нет, группа закрытая).
+   * instagram: её рилс в Instagram (текст её из подписи к рилсу, есть ссылка на видео);
+   * photo: её фото тарелки из закрытой группы, рецепт к нему написан сайтом (ссылки нет, группа закрытая);
+   * так же записаны рецепты, которые Михаил прислал её текстом с фото.
    */
-  origin: 'channel' | 'photo';
+  origin: 'channel' | 'instagram' | 'photo';
   /** Номер записи в канале t.me/Lily_Smart_Fitness; только у origin: channel. */
   post?: number;
+  /** Код рилса в адресе instagram.com/reel/<код>/; только у origin: instagram. */
+  reel?: string;
   /** Дата записи или фото, ГГГГ-ММ-ДД. */
   date: string;
   /** В записи есть видео приготовления. */
@@ -61,6 +65,7 @@ interface RecipesFile {
 const data = raw as unknown as RecipesFile;
 
 export const CHANNEL = 'https://t.me/Lily_Smart_Fitness';
+export const INSTAGRAM_REEL = 'https://www.instagram.com/reel';
 
 export const recipeGroups: RecipeGroup[] = data.groups;
 export const recipes: Recipe[] = data.recipes;
@@ -85,5 +90,6 @@ export function recipeStepPhoto(r: Recipe): string | null {
 
 /** Ссылка на запись в канале; у рецептов по фото из закрытой группы её нет. */
 export function recipePostUrl(r: Recipe): string | null {
+  if (r.origin === 'instagram' && r.reel) return `${INSTAGRAM_REEL}/${r.reel}/`;
   return r.origin === 'channel' && r.post ? `${CHANNEL}/${r.post}` : null;
 }
