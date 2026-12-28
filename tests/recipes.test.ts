@@ -25,6 +25,75 @@ async function text(res: Response): Promise<string> {
 }
 
 /** Объект JSON-LD страницы. */
+// 28.12.2026, Михаил: «нужно выложить рецепт конфет» (рилс Лили в Instagram) и «выложи рецепт сальсы к морепродуктам»
+// (текст Лили и фото). Новые рецепты стоят последними в своих разделах: порядок писем с рецептами (recipeOrder) не сдвигается.
+describe('рецепты от 28.12.2026: конфеты из рилса Instagram и сальса', () => {
+  const candy = recipes.find((r) => r.slug === 'konfety-iz-finikov-i-keshyu')!;
+  const salsa = recipes.find((r) => r.slug === 'salsa-k-moreproduktam')!;
+
+  it('конфеты: десерт из рилса Instagram, состав по тексту Лили, последний в разделе', () => {
+    expect(candy).toMatchObject({ group: 'desserts', origin: 'instagram', reel: 'DVgmcEQiK2d', date: '2026-03-05', video: true });
+    expect(candy.yield?.ru).toBe('6 больших конфет');
+    const items = candy.ingredients.flatMap((b) => b.items.ru).join(' | ');
+    for (const part of ['чиа, 25 г', 'паста из кешью, 100 г', 'финики, 100 г', 'миндальная мука, 125 г', 'коллаген с какао, 2']) expect(items).toContain(part);
+    expect(candy.steps.ru.join(' ')).toContain('на водяной бане');
+    const desserts = recipes.filter((r) => r.group === 'desserts');
+    expect(desserts[desserts.length - 1].slug).toBe(candy.slug);
+  });
+
+  it('страница конфет: ссылка на видео в Instagram Лили с датой рилса, ссылки на запись канала нет', async () => {
+    const res = await call(recipeRu, { path: `/recipes/${candy.slug}/`, params: { slug: candy.slug }, env });
+    expect(res.status).toBe(200);
+    const html = await text(res);
+    expect(html).toContain('<h1 class="prg-title rcp-title">Конфеты из фиников и кешью в шоколаде</h1>');
+    expect(html).toContain('<p class="prg-meta rcp-meta">Десерты и выпечка · 6 больших конфет</p>');
+    expect(html).toContain('<a href="https://www.instagram.com/reel/DVgmcEQiK2d/" target="_blank" rel="noopener">Видео в Instagram Лили</a>, 5 марта 2026');
+    expect(html).not.toMatch(/https:\/\/t\.me\/Lily_Smart_Fitness\/\d+/);
+    expect(html).toContain('/assets/images/recipes/konfety-iz-finikov-i-keshyu.webp?v=1');
+    expect(ld(html)).toMatchObject({ '@type': 'Recipe', name: 'Конфеты из фиников и кешью в шоколаде', datePublished: '2026-03-05' });
+  });
+
+  it('EN: страница конфет со ссылкой на видео в Instagram, без русских букв в основной части', async () => {
+    const html = await text(await call(recipeEn, { path: `/en/recipes/${candy.slug}/`, params: { slug: candy.slug }, env }));
+    expect(html).toContain('<a href="https://www.instagram.com/reel/DVgmcEQiK2d/" target="_blank" rel="noopener">Video on Lily’s Instagram (in Russian)</a>, 5 March 2026');
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+    expect(main).not.toMatch(/[а-яё]/i);
+  });
+
+  it('сальса: в закусках и соусах, последняя в разделе, состав и два шага по тексту Лили, без ссылки на источник', async () => {
+    expect(salsa).toMatchObject({ group: 'snacks', origin: 'photo', video: false });
+    const snacks = recipes.filter((r) => r.group === 'snacks');
+    expect(snacks[snacks.length - 1].slug).toBe(salsa.slug);
+    expect(salsa.ingredients.flatMap((b) => b.items.ru)).toEqual([
+      '½ лайма',
+      '1 киви или половина манго',
+      'зелёный базилик',
+      'кинза или петрушка',
+      'мята, 2 листочка',
+      'оливковое масло',
+      'дижонская горчица, 1 чайная ложка',
+      'соль по вкусу',
+    ]);
+    expect(salsa.steps.ru).toHaveLength(2);
+    const html = await text(await call(recipeRu, { path: `/recipes/${salsa.slug}/`, params: { slug: salsa.slug }, env }));
+    expect(html).toContain('<h1 class="prg-title rcp-title">Сальса к морепродуктам</h1>');
+    expect(html).not.toContain('rcp-source');
+    const en = await text(await call(recipeEn, { path: `/en/recipes/${salsa.slug}/`, params: { slug: salsa.slug }, env }));
+    expect(en).toContain('<h1 class="prg-title rcp-title">Salsa for seafood</h1>');
+  });
+
+  it('оба рецепта есть в списке, в карте сайта и в знаниях помощника', async () => {
+    const index = await text(await call(indexRu, { path: '/recipes/', env }));
+    const map = await text(await call(sitemap, { path: '/sitemap.xml', env }));
+    for (const r of [candy, salsa]) {
+      expect(index).toContain(`href="/recipes/${r.slug}/"`);
+      expect(map).toContain(`https://lily.coach/recipes/${r.slug}/`);
+      expect(map).toContain(`https://lily.coach/en/recipes/${r.slug}/`);
+      expect(recipesFacts()).toContain(r.title.ru);
+    }
+  });
+});
+
 function ld(html: string): Record<string, unknown> {
   const m = html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s);
   return JSON.parse(m![1]);
@@ -34,16 +103,19 @@ const omelette = recipes.find((r) => r.slug === 'omlet-pulyar')!;
 
 describe('данные рецептов', () => {
   it('у каждого рецепта RU и EN совпадают по составу и шагам, группа известна, адреса и записи не повторяются', () => {
-    expect(recipes.length).toBeGreaterThanOrEqual(25);
+    expect(recipes.length).toBeGreaterThanOrEqual(27);
     const ids = new Set(recipeGroups.map((g) => g.id));
     expect(new Set(recipes.map((r) => r.slug)).size).toBe(recipes.length);
     const posts = recipes.filter((r) => r.post).map((r) => r.post);
     expect(new Set(posts).size).toBe(posts.length);
     for (const r of recipes) {
       // Запись канала всегда со ссылкой на запись, рецепт по фото из закрытой группы без неё
+      // Рецепт из рилса Instagram: с кодом рилса, без номера записи канала
       if (r.origin === 'channel') expect(r.post, r.slug).toBeGreaterThan(0);
+      else if (r.origin === 'instagram') expect(r.reel, r.slug).toMatch(/^[A-Za-z0-9_-]{6,}$/);
       else expect(r.origin, r.slug).toBe('photo');
-      if (r.origin === 'photo') expect(r.post, r.slug).toBeUndefined();
+      if (r.origin !== 'channel') expect(r.post, r.slug).toBeUndefined();
+      if (r.origin !== 'instagram') expect(r.reel, r.slug).toBeUndefined();
       expect(ids.has(r.group), r.slug).toBe(true);
       expect(r.slug, r.slug).toMatch(/^[a-z0-9-]+$/);
       expect(r.date, r.slug).toMatch(/^20\d\d-\d\d-\d\d$/);
