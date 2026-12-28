@@ -769,11 +769,11 @@
    * Миниатюра обложки тренировки (копия -480): 9:16, у горизонтального видео (isWide) 16:9.
    * Название рядом текстом, поэтому alt пустой.
    */
-  function videoThumb(v, wide) {
+  function videoThumb(v, wide, eager) {
     if (!v.cover) return '';
     var small = v.cover.replace(/(\.[a-z0-9]+)$/i, '-480$1');
     return '<img class="cab-video-cover' + (wide ? ' cab-video-cover--wide' : '') + '" src="' + esc(small) + '" alt=""' +
-      (wide ? ' width="854" height="480"' : ' width="480" height="854"') + ' loading="lazy" decoding="async">';
+      (wide ? ' width="854" height="480"' : ' width="480" height="854"') + ' loading="' + (eager ? 'eager' : 'lazy') + '" decoding="async">';
   }
 
   function cover(src, eager) {
@@ -826,7 +826,7 @@
       ? fmt(t.stoppedAt, { time: clock(state.progress[v.id].seconds), total: duration(v.durationSec) })
       : duration(v.durationSec);
     return '<a class="cab-continue cab-continue--video" href="#/v/' + esc(v.id) + '">' +
-      videoThumb(v, isWide(v, cat)) +
+      videoThumb(v, isWide(v, cat), true) +
       '<div class="cab-continue-body">' +
         '<h2 class="cab-continue-title">' + esc(L(v.title)) + '</h2>' +
         '<span class="cab-meta">' + esc(meta) + '</span>' +
