@@ -21,9 +21,20 @@ import { STRINGS } from '../server/pages/i18n';
 import { call } from './helpers';
 
 const fixture: Catalog = structuredClone(catalog);
-afterEach(() => setCatalogForTests(fixture));
+afterEach(() => {
+  setCatalogForTests(fixture);
+  vi.useRealTimers();
+});
 
 const real = () => structuredClone(realCatalog) as unknown as Catalog;
+/** Настоящий каталог с повышением цены, которое Михаил отменил 31.12.2026 («Повышать цену не будем»): правила срока цены проверяются на копии. */
+const realWithRise = () => {
+  const next = real();
+  next.categories.find((c) => c.slug === 'glutes')!.priceRise = { after: '2027-01-10', amount: 8900 };
+  return next;
+};
+/** День, когда объявленное в копии повышение ещё впереди. */
+const BEFORE_RISE = new Date('2026-12-26T10:00:00Z');
 const plain = (s: string) => s.replace(/\u00a0/g, ' ').replace(/&nbsp;/g, ' ');
 const rendered = (id: Parameters<typeof sampleVars>[0], lang: 'ru' | 'en') =>
   renderLetter(id, lang, sampleVars(id, lang), 'https://lily.coach', 'https://lily.coach/unsubscribe/?u=x&t=y');
@@ -112,7 +123,9 @@ describe('помощник знает о письмах, о зачёркнуто
   });
 
   it('зачёркнутая цена это цена после срока, дороже программа раньше не стоила', () => {
-    setCatalogForTests(real());
+    setCatalogForTests(realWithRise());
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BEFORE_RISE);
     const facts = catalogFacts();
     expect(facts).toContain('Цена: €69 до 10 января включительно, с 11 января €89');
     expect(facts).toContain('Зачёркнутая на сайте €89 это цена, которая будет с 11 января: дороже €69 программа раньше не стоила');
@@ -180,7 +193,7 @@ describe('страница программы, подарок и отписка'
   });
 
   it('страница подарка пишет срок цены у программы, после срока строки нет', async () => {
-    setCatalogForTests(real());
+    setCatalogForTests(realWithRise());
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date('2026-12-26T10:00:00Z'));

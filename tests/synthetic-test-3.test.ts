@@ -1,6 +1,6 @@
 // Второй круг правок по синтетическому тесту 25.12.2026 (Михаил 26.12.2026: «надо максимально улучшить доходимость
 // в синтетическом тесте»). Каждая проверка здесь закрывает место, где роль остановилась: в скобках указана роль.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequest as programRu } from '../functions/programs/[slug]';
 import { onRequest as programEn } from '../functions/en/programs/[slug]';
 import { onRequest as programsEn } from '../functions/en/programs/index';
@@ -24,9 +24,20 @@ import { STRINGS } from '../server/pages/i18n';
 import { call } from './helpers';
 
 const fixture: Catalog = structuredClone(catalog);
-afterEach(() => setCatalogForTests(fixture));
+afterEach(() => {
+  setCatalogForTests(fixture);
+  vi.useRealTimers();
+});
 
 const real = () => structuredClone(realCatalog) as unknown as Catalog;
+/** Настоящий каталог с повышением цены, которое Михаил отменил 31.12.2026 («Повышать цену не будем»): правила срока цены проверяются на копии. */
+const realWithRise = () => {
+  const next = real();
+  next.categories.find((c) => c.slug === 'glutes')!.priceRise = { after: '2027-01-10', amount: 8900 };
+  return next;
+};
+/** День, когда объявленное в копии повышение ещё впереди. */
+const BEFORE_RISE = new Date('2026-12-26T10:00:00Z');
 const plain = (s: string) => s.replace(/\u00a0/g, ' ').replace(/&nbsp;/g, ' ');
 const rendered = (id: Parameters<typeof sampleVars>[0], lang: 'ru' | 'en') =>
   renderLetter(id, lang, sampleVars(id, lang), 'https://lily.coach', 'https://lily.coach/unsubscribe/?u=x&t=y');
@@ -40,7 +51,9 @@ const glutes = () => real().categories.find((c) => c.slug === 'glutes')!;
 describe('срок цены: рядом с зачёркнутой ценой везде сказано «потом €89»', () => {
   // A3, C3, D1, E1: на первом экране стояло «€89 €69 до 10 января» без слов о том, что €89 будет потом
   it('первый экран страницы программы (A3, C3, D1, E1)', async () => {
-    setCatalogForTests(real());
+    setCatalogForTests(realWithRise());
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BEFORE_RISE);
     const ru = await html(programRu, '/programs/glutes/', { slug: 'glutes' });
     expect(ru).toMatch(/<p class="prg-hero-terms"><s class="prg-price-was">.*?<\/s> €69 до 10 января, потом €89 · доступ 2 месяца<\/p>/);
     const en = await html(programEn, '/en/programs/glutes/', { slug: 'glutes' });
