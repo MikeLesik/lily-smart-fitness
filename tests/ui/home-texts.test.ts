@@ -34,6 +34,18 @@ describe('главная: цифры не спорят со страницей �
   });
 });
 
+describe('главная: заголовок первого экрана переносится по смыслу', () => {
+  // Заголовок выравнивается по строкам (text-wrap: balance). Без неразрывных пробелов он рвался «25 минут / дома: сильное / тело без диет».
+  // Склеенные пары дают три строки по смыслу на 360, 390, 768 и 1280 px: «25 минут дома: / сильное тело / без диет».
+  it('RU', () => {
+    expect(read('src/index.html')).toContain('id="hero-title">25&nbsp;минут&nbsp;дома: сильное&nbsp;тело без&nbsp;диет</h1>');
+  });
+
+  it('EN', () => {
+    expect(read('src/en/index.html')).toContain('id="hero-title">25&nbsp;minutes at&nbsp;home: a&nbsp;strong&nbsp;body without&nbsp;diets</h1>');
+  });
+});
+
 describe('английская главная', () => {
   it('кнопки Telegram открывают чат с английским текстом', () => {
     const en = read('src/en/index.html');
