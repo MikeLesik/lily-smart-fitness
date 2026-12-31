@@ -157,7 +157,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--warm-black) url("../assets/images/hero-poster.jpg?v=2") center 60% / cover no-repeat;
+  background: var(--warm-black) url("../assets/images/hero-poster.jpg?v=3") center 60% / cover no-repeat;
 }
 
 .hero--home .hero-media video {
