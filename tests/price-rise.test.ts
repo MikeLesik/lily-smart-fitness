@@ -1,15 +1,17 @@
 // Объявленное повышение цены (priceRise в каталоге): «€69 до 10 января, потом €89» (решение Михаила 25.12.2026).
+// 31.12.2026 Михаил повышение отменил: в настоящем каталоге priceRise нет, механизм проверяется на копии каталога.
 // До конца дня after по времени Мадрида действует прежняя цена, с полуночи новая: сама, без выкладки.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as getCatalog } from '../functions/api/catalog';
 import { onRequest as programRu } from '../functions/programs/[slug]';
 import { onRequest as programEn } from '../functions/en/programs/[slug]';
 import { onRequest as indexRu } from '../functions/programs/index';
+import { onRequest as giftRu } from '../functions/gift/index';
 import realCatalog from '../content/catalog.json';
 import { catalog, findSellable, priceRise, publishedCategories, setCatalogForTests, type Catalog } from '../server/catalog';
 import { catalogFacts } from '../server/chat-facts';
 import { llmsText } from '../server/llms';
-import { leadProgram, sampleVars } from '../server/email-chains';
+import { LETTERS, leadProgram, renderLetter, sampleVars } from '../server/email-chains';
 import { priceWithRise } from '../server/pages/i18n';
 import type { Env } from '../server/env';
 import { call } from './helpers';
@@ -165,9 +167,42 @@ describe('повышение цены по дате (priceRise)', () => {
     expect(sampleVars('lead-4', 'ru').price).toBe('€89');
   });
 
-  it('в настоящем каталоге «Круглые ягодицы» стоят €69 до 10 января 2027 включительно, потом €89', () => {
-    const glutes = (realCatalog as unknown as Catalog).categories.find((c) => c.slug === 'glutes')!;
+  // Михаил 31.12.2026: «Убери зачёркнутое 89 евро. Повышать цену не будем, останется та, что есть сейчас».
+  // Сам механизм priceRise остаётся в коде (тесты выше идут на копии каталога), в настоящем каталоге его нет.
+  it('в настоящем каталоге повышения цены нет: «Круглые ягодицы» стоят €69 без срока', () => {
+    const real = realCatalog as unknown as Catalog;
+    const glutes = real.categories.find((c) => c.slug === 'glutes')!;
     expect(glutes.price).toEqual({ amount: 6900, currency: 'eur' });
-    expect(glutes.priceRise).toEqual({ after: '2027-01-10', amount: 8900 });
+    for (const c of real.categories) expect(c.priceRise, c.slug).toBeUndefined();
+  });
+
+  it('с настоящим каталогом €89 и срока цены нет нигде: страницы, подарок, помощник, справка для ИИ, письма', async () => {
+    setCatalogForTests(structuredClone(realCatalog) as unknown as Catalog);
+    const env = { ASSETS: { fetch: async () => new Response('<html></html>', { status: 404 }) } } as unknown as Env;
+    const page = async (handler: unknown, path: string, params: Record<string, string> = {}) =>
+      (await (await call(handler as never, { path, params, env })).text()).replace(/&nbsp;|\u00a0/g, ' ');
+    const texts: Record<string, string> = {
+      'страница программы': await page(programRu, '/programs/glutes/', { slug: 'glutes' }),
+      'страница программы EN': await page(programEn, '/en/programs/glutes/', { slug: 'glutes' }),
+      'список программ': await page(indexRu, '/programs/'),
+      'подарок': await page(giftRu, '/gift/'),
+      'помощник': catalogFacts(),
+      'справка для ИИ': llmsText(),
+    };
+    for (const id of LETTERS) {
+      for (const lang of ['ru', 'en'] as const) {
+        const r = renderLetter(id, lang, sampleVars(id, lang), 'https://lily.coach', 'https://lily.coach/unsubscribe/?u=x&t=y');
+        // письмо о повышении цены без объявленного повышения никому не уходит (dueLetters его не выдаёт): его текст не сверяем
+        if (id !== 'price-rise') texts[`письмо ${id} ${lang}`] = `${r.subject}\n${r.text}`.replace(/\u00a0/g, ' ');
+      }
+    }
+    for (const [name, text] of Object.entries(texts)) {
+      expect(text, name).not.toContain('€89');
+      expect(text, name).not.toContain('10 января');
+      expect(text, name).not.toContain('10 January');
+      expect(text, name).not.toContain('prg-price-was');
+      expect(text, name).not.toContain('gift-program-term');
+    }
+    expect(texts['страница программы']).toContain('€69');
   });
 });

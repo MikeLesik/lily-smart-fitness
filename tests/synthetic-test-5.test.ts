@@ -1,6 +1,6 @@
 // Четвёртый круг правок по синтетическому тесту (26.12.2026, Михаил: «Ещё круг правок»): находки третьего прогона,
 // которые не требуют решений Михаила, Лили или юриста. В скобках роль, которая запнулась.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequest as programsRu } from '../functions/programs/index';
 import { onRequest as programsEn } from '../functions/en/programs/index';
 import { onRequest as recipesRu } from '../functions/recipes/index';
@@ -15,9 +15,20 @@ import { renderLetter, sampleVars } from '../server/email-chains';
 import { call } from './helpers';
 
 const fixture: Catalog = structuredClone(catalog);
-afterEach(() => setCatalogForTests(fixture));
+afterEach(() => {
+  setCatalogForTests(fixture);
+  vi.useRealTimers();
+});
 
 const real = () => structuredClone(realCatalog) as unknown as Catalog;
+/** Настоящий каталог с повышением цены, которое Михаил отменил 31.12.2026 («Повышать цену не будем»): правила срока цены проверяются на копии. */
+const realWithRise = () => {
+  const next = real();
+  next.categories.find((c) => c.slug === 'glutes')!.priceRise = { after: '2027-01-10', amount: 8900 };
+  return next;
+};
+/** День, когда объявленное в копии повышение ещё впереди. */
+const BEFORE_RISE = new Date('2026-12-26T10:00:00Z');
 const plain = (s: string) => s.replace(/\u00a0/g, ' ').replace(/&nbsp;/g, ' ');
 const ORIGIN = 'https://lily.coach';
 const utm = (letter: string) => `utm_source=email&utm_medium=chain&utm_campaign=${letter}`;
@@ -137,7 +148,9 @@ describe('помощник: кнопка бесплатной тренировк
   });
 
   it('о цене после срока ничего не обещает и знает, по какому времени кончается срок (роли A2, A3, C3)', () => {
-    setCatalogForTests(real());
+    setCatalogForTests(realWithRise());
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(BEFORE_RISE);
     const facts = plain(catalogFacts());
     expect(facts).toContain('Что будет с ценой позже, на сайте не сказано: не обещай, что она не изменится.');
     expect(facts).toContain('Срок считается по времени Мадрида: €69 действует до конца дня 10 января.');
