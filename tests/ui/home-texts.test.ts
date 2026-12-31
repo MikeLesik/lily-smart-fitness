@@ -9,9 +9,11 @@ describe('главная: цифры не спорят со страницей �
   it('RU: в заголовке 25 минут, в FAQ время с разминкой и тот же инвентарь, что у программы', () => {
     const ru = plain(read('src/index.html'));
     // 31.12.2026: на первом экране видео из зала, поэтому «без зала» из заголовка убрано (Михаил выбрал вариант «без диет»)
+    // В тот же вечер Михаил: «мы опять пишем дома… Давай без дома!». На экране и в подписи для соцсетей слова «дома» нет;
+    // заголовок вкладки (его видит поиск, видео там нет) остался с «дома»: по этому слову программы ищут.
     expect(ru).toContain('<title>Lily · 25 минут дома: сильное тело без диет</title>');
-    expect(ru).toContain('<meta property="og:title" content="25 минут дома: сильное тело без диет">');
-    expect(ru).toContain('id="hero-title">25 минут дома: сильное тело без диет</h1>');
+    expect(ru).toContain('<meta property="og:title" content="25 минут: сильное тело без диет">');
+    expect(ru).toContain('id="hero-title">25 минут: сильное тело без диет</h1>');
     expect(ru).not.toContain('без зала и диет');
     expect(ru).not.toContain('20 минут в день');
     expect(ru).toContain('Около 25 минут на тренировку плюс короткая разминка. Достаточно трёх раз в неделю.');
@@ -24,8 +26,8 @@ describe('главная: цифры не спорят со страницей �
   it('EN: то же по-английски', () => {
     const en = plain(read('src/en/index.html'));
     expect(en).toContain('<title>Lily · 25 minutes at home: a strong body without diets</title>');
-    expect(en).toContain('<meta property="og:title" content="25 minutes at home: a strong body without diets">');
-    expect(en).toContain('id="hero-title">25 minutes at home: a strong body without diets</h1>');
+    expect(en).toContain('<meta property="og:title" content="25 minutes: a strong body without diets">');
+    expect(en).toContain('id="hero-title">25 minutes: a strong body without diets</h1>');
     expect(en).not.toContain('without a gym or diets');
     expect(en).not.toContain('20 minutes a day');
     expect(en).toContain('About 25 minutes per workout plus a short warm-up.');
@@ -36,13 +38,13 @@ describe('главная: цифры не спорят со страницей �
 
 describe('главная: заголовок первого экрана переносится по смыслу', () => {
   // Заголовок выравнивается по строкам (text-wrap: balance). Без неразрывных пробелов он рвался «25 минут / дома: сильное / тело без диет».
-  // Склеенные пары дают три строки по смыслу на 360, 390, 768 и 1280 px: «25 минут дома: / сильное тело / без диет».
+  // Склеенные пары дают три строки по смыслу на 360, 390, 768 и 1280 px: «25 минут: / сильное тело / без диет».
   it('RU', () => {
-    expect(read('src/index.html')).toContain('id="hero-title">25&nbsp;минут&nbsp;дома: сильное&nbsp;тело без&nbsp;диет</h1>');
+    expect(read('src/index.html')).toContain('id="hero-title">25&nbsp;минут: сильное&nbsp;тело без&nbsp;диет</h1>');
   });
 
   it('EN', () => {
-    expect(read('src/en/index.html')).toContain('id="hero-title">25&nbsp;minutes at&nbsp;home: a&nbsp;strong&nbsp;body without&nbsp;diets</h1>');
+    expect(read('src/en/index.html')).toContain('id="hero-title">25&nbsp;minutes: a&nbsp;strong&nbsp;body without&nbsp;diets</h1>');
   });
 });
 
