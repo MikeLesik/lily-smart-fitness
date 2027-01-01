@@ -1104,6 +1104,24 @@ a.prg-item:hover .prg-item-title {
 }
 
 /* ============================================
+   «После родов»: строки случаев ниже, чем в FAQ, чтобы блок с открытым ответом помещался в экран 360 px
+   ============================================ */
+
+.prg-birth .prg-faq-item summary {
+  min-height: 3rem;
+  padding: 0.625rem 0;
+}
+
+.prg-birth .prg-faq-item p {
+  padding-bottom: 1rem;
+}
+
+.prg-birth .prg-note strong {
+  font-weight: 600;
+  color: var(--warm-black);
+}
+
+/* ============================================
    Каталог /programs/
    ============================================ */
 
