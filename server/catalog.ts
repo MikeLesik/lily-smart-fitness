@@ -112,6 +112,12 @@ export interface CatalogCategory {
    * о диастазе, а не за тренировкой для ягодиц (server/email-chains.ts, lead-3).
    */
   caution?: Localized;
+  /**
+   * Блок «После родов» на странице программы: ответы Лили на «а мне можно?». clearance: когда нужно разрешение врача
+   * (видно всегда), cases: случаи строками, ask: готовый вопрос Лиле в Telegram у случая, который решает она.
+   * Тексты от её лица: менять только её словами. Помощник в чате берёт их отсюда же (programFacts).
+   */
+  afterBirth?: { clearance: Localized; cases: { label: Localized; text: Localized; ask?: Localized }[] };
   /** Продающая страница /programs/<slug>/: meta description и описание товара (до ~160 символов). */
   description?: Localized;
   /** Кадр 9:16 для превью-плеера (/assets/images/programs/<slug>-preview.jpg), иначе обложка. */

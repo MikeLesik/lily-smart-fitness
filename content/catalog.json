@@ -46,6 +46,46 @@
         "ru": "Важно: это программа для ягодиц с гантелью и резинкой, не восстановительная. После родов и кесарева начинай, когда врач разрешил нагрузку; при диастазе сначала напиши Лиле.",
         "en": "One note: this is a glutes program with a dumbbell and a band, not a recovery program. After giving birth or a C-section, start once your doctor has cleared you for exercise; with diastasis, message Lily first."
       },
+      "afterBirth": {
+        "clearance": {
+          "ru": "Если после родов прошло меньше 8 недель, было кесарево или осложнения, есть диастаз, боль, подтекание или тяжесть внизу живота.",
+          "en": "If it has been less than 8 weeks since birth, you had a C-section or complications, or you have diastasis, pain, leaking or heaviness low in the belly."
+        },
+        "cases": [
+          {
+            "label": { "ru": "Обычные роды", "en": "Vaginal birth" },
+            "text": {
+              "ru": "Начинай, когда врач на осмотре разрешил нагрузку, обычно это 6–8 недель после родов.",
+              "en": "Start once your doctor has cleared you for exercise at the check-up, usually 6–8 weeks after birth."
+            }
+          },
+          {
+            "label": { "ru": "Кесарево", "en": "C-section" },
+            "text": {
+              "ru": "Не раньше 8–10 недель и только после того, как врач посмотрел шов и разрешил нагрузку. Первые две недели занимайся без веса.",
+              "en": "Not before 8–10 weeks, and only after your doctor has checked the scar and cleared you for exercise. Train without weights for the first two weeks."
+            }
+          },
+          {
+            "label": { "ru": "Диастаз", "en": "Diastasis" },
+            "text": {
+              "ru": "Напиши мне до покупки, скажу, подходит ли программа тебе сейчас.",
+              "en": "Message me before you buy, and I will tell you whether the program suits you right now."
+            },
+            "ask": {
+              "ru": "Привет, Лиля! У меня диастаз. Подойдут ли мне сейчас «Круглые ягодицы»?",
+              "en": "Hi Lily! I have diastasis. Is the Round Glutes program right for me now?"
+            }
+          },
+          {
+            "label": { "ru": "Подтекает или есть тяжесть внизу живота", "en": "Leaking or heaviness low in the belly" },
+            "text": {
+              "ru": "Сначала к врачу или специалисту по тазовому дну. Программу начни после.",
+              "en": "See a doctor or a pelvic floor specialist first. Start the program after that."
+            }
+          }
+        ]
+      },
       "freeWorkout": {
         "video": "free-02",
         "page": "/free/glutes/",
@@ -99,8 +139,8 @@
             "en": "Can I do it after giving birth, a C-section or with diastasis?"
           },
           "a": {
-            "ru": "Это программа для ягодиц с гантелью и резинкой, не восстановительная. После родов и кесарева начинай, когда врач разрешил нагрузку. При диастазе, болях или сомнениях сначала напиши Лиле в Telegram: она подскажет, с чего начать.",
-            "en": "This is a glutes program with a dumbbell and a band, not a recovery program. After giving birth or a C-section, start once your doctor has cleared you for exercise. With diastasis, pain or doubts, message Lily on Telegram first: she will tell you where to start."
+            "ru": "Это программа для ягодиц с гантелью и резинкой, не восстановительная. После обычных родов это обычно 6–8 недель, после кесарева не раньше 8–10, и только когда врач разрешил нагрузку. При диастазе, болях или сомнениях сначала напиши Лиле в Telegram: она подскажет, с чего начать. Каждый случай отдельно в блоке «После родов» на этой странице.",
+            "en": "This is a glutes program with a dumbbell and a band, not a recovery program. That is usually 6–8 weeks after a vaginal birth and not before 8–10 weeks after a C-section, and only once your doctor has cleared you for exercise. With diastasis, pain or doubts, message Lily on Telegram first: she will tell you where to start. Each case is covered in the “After birth” block on this page."
           }
         }
       ],
