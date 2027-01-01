@@ -514,32 +514,6 @@ function forWhomSection(cat: CatalogCategory, lang: Lang): string {
   );
 }
 
-/**
- * «После родов» (afterBirth в каталоге): первый вопрос мамы «а мне можно?». Когда нужен врач, видно сразу; случаи
- * раскрываются по одному (общий name у details), поэтому блок остаётся в один экран телефона.
- */
-function afterBirthSection(cat: CatalogCategory, lang: Lang): string {
-  const info = cat.afterBirth;
-  if (!info) return '';
-  const t = STRINGS[lang];
-  const cases = info.cases
-    .map((c) => {
-      const ask = c.ask
-        ? ` <a href="${esc(telegramLink(loc(c.ask, lang)))}" target="_blank" rel="noopener">${esc(t.birthAsk)}</a>`
-        : '';
-      return `<details class="prg-faq-item" name="after-birth"><summary>${esc(loc(c.label, lang))}</summary><p>${esc(loc(c.text, lang))}${ask}</p></details>`;
-    })
-    .join('');
-  return (
-    `<section class="prg-section prg-birth" aria-labelledby="prg-birth-title">` +
-    `<h2 class="prg-h2" id="prg-birth-title">${esc(t.birthTitle)}</h2>` +
-    `<p class="prg-meta">${esc(t.birthMeta)}</p>` +
-    `<div class="prg-faq-list">${cases}</div>` +
-    `<p class="prg-note"><strong>${esc(t.birthClearance)}</strong> ${esc(loc(info.clearance, lang))}</p>` +
-    `</section>`
-  );
-}
-
 function insideSection(cat: CatalogCategory, lang: Lang, preview: (CatalogVideo & { durationSec: number }) | null): string {
   const t = STRINGS[lang];
   const equipment = loc(cat.equipment, lang);
@@ -889,8 +863,8 @@ export function renderProgramPage(cat: CatalogCategory, lang: Lang): string {
         : heroSection(cat, lang, preview) + (preview ? previewSection(cat, lang, preview) : '')) +
     // Лента карточек идёт на всю ширину, «Для кого» тогда без пары
     (hasWorkoutCovers(cat)
-      ? forWhomSection(cat, lang) + afterBirthSection(cat, lang) + insideSection(cat, lang, preview)
-      : `<div class="prg-pair">` + forWhomSection(cat, lang) + insideSection(cat, lang, preview) + `</div>` + afterBirthSection(cat, lang)) +
+      ? forWhomSection(cat, lang) + insideSection(cat, lang, preview)
+      : `<div class="prg-pair">` + forWhomSection(cat, lang) + insideSection(cat, lang, preview) + `</div>`) +
     (live && preview ? previewSection(cat, lang, preview) : '') +
     aboutSection(lang) +
     reviewsSection(lang) +

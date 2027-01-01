@@ -151,12 +151,6 @@ function programFacts(cat: CatalogCategory): string {
   if (!soon && ready.some((v) => previewOfVideo(cat, v.id))) {
     lines.push('Превью: на странице программы у тренировок есть бесплатные короткие превью, смотреть можно без входа.');
   }
-  if (cat.afterBirth) {
-    const cases = cat.afterBirth.cases.map((c) => `${loc(c.label, 'ru')}: ${loc(c.text, 'ru')}`).join(' ');
-    lines.push(
-      `После родов, ответы Лили (от её лица, пересказывай близко к тексту, сроки не меняй): ${cases} Когда нужно разрешение врача: ${loc(cat.afterBirth.clearance, 'ru')}`,
-    );
-  }
   for (const f of cat.faq ?? []) lines.push(`Вопрос со страницы: «${loc(f.q, 'ru')}» Ответ: ${loc(f.a, 'ru')}`);
   return lines.join('\n');
 }

@@ -9,7 +9,7 @@ export const ASSET_VERSIONS = {
   cabinet: 20,
   fonts: 1,
   buyCss: 11,
-  programsCss: 35,
+  programsCss: 34,
   moreJs: 1,
   buyJs: 16,
   programJs: 9,

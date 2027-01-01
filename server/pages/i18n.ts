@@ -104,10 +104,6 @@ const ru = {
 
   // Для кого, что внутри
   forWhomTitle: 'Для кого',
-  birthTitle: 'После родов',
-  birthMeta: 'Отвечает Лиля',
-  birthClearance: 'Когда нужно разрешение врача?',
-  birthAsk: 'Написать Лиле',
   insideTitle: 'Что внутри',
   freeMark: 'бесплатно',
   lockedLabel: 'Закрыто, откроется после покупки',
@@ -356,10 +352,6 @@ const en: Strings = {
   epAlt: '{title}, {d}',
 
   forWhomTitle: 'Who it is for',
-  birthTitle: 'After birth',
-  birthMeta: 'Lily answers',
-  birthClearance: 'When do you need your doctor’s clearance?',
-  birthAsk: 'Message Lily',
   insideTitle: 'What is inside',
   freeMark: 'free',
   lockedLabel: 'Locked, opens after purchase',
